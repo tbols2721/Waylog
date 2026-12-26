@@ -33,6 +33,7 @@ public final class TrackingService extends Service implements LocationListener {
     private long startElapsedNs;
     private long lastElapsedNs;
     private boolean active;
+    private int seconds;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -51,7 +52,7 @@ public final class TrackingService extends Service implements LocationListener {
         String text = switch (state) {
             case NO_GPS -> "Location is off. Turn it on to resume.";
             case WAITING -> "Waiting for a GPS signal";
-            default -> "Saving GPS points every 5 seconds";
+            default -> "GPS interval · " + PowerLog.label(seconds);
         };
         Notification.Builder builder = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_route).setContentTitle("Waylog tracking is on")
@@ -70,7 +71,14 @@ public final class TrackingService extends Service implements LocationListener {
             shutdown();
             return START_NOT_STICKY;
         }
-        if (active) return START_STICKY;
+        int requested = Prefs.seconds(this);
+        if (active && seconds == requested) return START_STICKY;
+        if (active) {
+            gps.removeUpdates(this);
+            app.power.stop();
+        }
+        seconds = requested;
+
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             app.message("Precise location is required to record a track.");
             shutdown();
@@ -85,15 +93,17 @@ public final class TrackingService extends Service implements LocationListener {
                 startForeground(NOTIFICATION, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
             } else startForeground(NOTIFICATION, note);
             active = true;
+            app.power.start(seconds);
+            Prefs.prefs(this).edit().putBoolean("active",true).apply();
             app.setStatus(Status.WAITING);
             if (Build.VERSION.SDK_INT >= 31) {
-                LocationRequest request = new LocationRequest.Builder(Track.INTERVAL_MS)
-                        .setMinUpdateIntervalMillis(Track.INTERVAL_MS)
+                LocationRequest request = new LocationRequest.Builder(seconds * 1000L)
+                        .setMinUpdateIntervalMillis(seconds * 1000L)
                         .setQuality(LocationRequest.QUALITY_HIGH_ACCURACY)
                         .setMinUpdateDistanceMeters(0).setMaxUpdateDelayMillis(0).build();
                 gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, request, getMainExecutor(), this);
             } else {
-                gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, Track.INTERVAL_MS, 0f, this,
+                gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, seconds * 1000L, 0f, this,
                         Looper.getMainLooper());
             }
             if (!gps.isProviderEnabled(LocationManager.GPS_PROVIDER)) update(Status.NO_GPS);
@@ -116,13 +126,16 @@ public final class TrackingService extends Service implements LocationListener {
                 location.getTime() <= 0 || !Double.isFinite(location.getLatitude()) ||
                 !Double.isFinite(location.getLongitude())) return;
         lastElapsedNs = elapsed;
+        app.power.fixes++;
+        app.power.lastFix = SystemClock.elapsedRealtime();
+        int interval = seconds;
         Location sample = new Location(location);
         long recording = session;
         app.main.removeCallbacks(signalTimeout);
-        app.main.postDelayed(signalTimeout, Track.MAX_GAP_MS);
+        app.main.postDelayed(signalTimeout, Math.max(Track.MAX_GAP_MS, seconds * 2500L));
         app.writes.execute(() -> {
             try {
-                Track.Fix fix = app.store.save(recording, sample);
+                Track.Fix fix = app.store.save(recording, sample, interval);
                 app.main.post(() -> {
                     if (active && recording == session && app.status != Status.NO_GPS) update(Status.RECORDING);
                     if (app.observer != null) app.observer.onNewFix(fix);
@@ -152,6 +165,8 @@ public final class TrackingService extends Service implements LocationListener {
     private void shutdown() {
         if (active) gps.removeUpdates(this);
         active = false;
+        app.power.stop();
+        Prefs.prefs(this).edit().putBoolean("active",false).apply();
         app.main.removeCallbacks(signalTimeout);
         app.setStatus(Status.OFF);
         stopForeground(STOP_FOREGROUND_REMOVE);

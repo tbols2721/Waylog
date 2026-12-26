@@ -149,6 +149,7 @@ final class Ui {
             LinearLayout heading = stack(false);
             TextView name = text(title, 23, INK, true);
             name.setTypeface(Typeface.DEFAULT_BOLD);
+            singleLine(name,15,23);
             heading.addView(name, flex(54));
             ImageView close = icon(R.drawable.ic_close, "Close", 48);
             close.setOnClickListener(v -> dialog.dismiss());
@@ -191,7 +192,43 @@ final class Ui {
             content.addView(item, row(WRAP_CONTENT));
         }
 
+        TextView line(String value, boolean heading) {
+            TextView t = text(value, heading ? 17 : 14, heading ? INK : MUTED, heading);
+            t.setPadding(dp(6), dp(heading ? 14 : 6), dp(6), dp(6));
+            t.setLineSpacing(dp(2),1.05f);
+            content.addView(t,row(WRAP_CONTENT));
+            return t;
+        }
+
+        TextView action(String label,Runnable run) {
+            TextView t = button(label,0,PINE,WHITE);
+            t.setOnClickListener(v -> run.run());
+            LinearLayout.LayoutParams lp = row(52);
+            lp.topMargin=dp(12);
+            content.addView(t,lp);
+            return t;
+        }
+
+        android.widget.EditText input(String hint,String value,boolean secret) {
+            android.widget.EditText field=new android.widget.EditText(activity);
+            field.setTextSize(16);
+            field.setHint(hint);
+            field.setSingleLine(true);
+            field.setText(value);
+            field.setContentDescription(hint);
+            if (secret) {
+                field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+                field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+                field.setSaveEnabled(false);
+                dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            }
+            content.addView(field,row(54));
+            return field;
+        }
+
         void show() {
+            if (activity.isDestroyed() || activity.isFinishing()) return;
+            if (activity instanceof MainActivity main && !main.guard.show(dialog)) return;
             dialog.show();
             dialog.getWindow().setLayout(Math.min(dp(530), activity.getResources()
                     .getDisplayMetrics().widthPixels), WRAP_CONTENT);

@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://tile.openstreetmap.org; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<title>Waylog · Desktop viewer</title>
+<style>
+:root{--pine:#006449;--ink:#101f2c;--muted:#526370;--rule:#d3dcde;--mint:#cef8e6;--route:#2755fb;font:15px/1.35 system-ui,sans-serif;color:var(--ink)}
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:grid;grid-template-rows:70px 1fr}
+header,header div,button,label,.metrics,.player,.brand{display:flex;align-items:center}
+header{justify-content:space-between;padding:0 20px;border-bottom:1px solid var(--rule)}
+header div{gap:20px}.privacy{gap:8px}svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:2}
+.brand{gap:14px;font-size:32px;letter-spacing:-1.4px;font-weight:800}.brand svg{background:var(--pine);border-radius:10px;color:white;padding:7px;width:44px;height:44px;stroke-width:2.8}
+.subtitle{border-left:1px solid #abbabb;padding:5px 0 5px 24px;color:var(--muted);font-size:19px}
+button,input,select{font:inherit;color:inherit;background:white;border:1px solid #bdcbd0;border-radius:6px;padding:6px 10px;min-width:0}
+button,select{cursor:pointer;justify-content:center;gap:9px}button:hover{background:#ecf7f2}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #278ed2}
+.primary{background:var(--pine);color:white;border:0;font-weight:600;padding:12px 19px;border-radius:8px;font-size:16px}
+.primary:hover{background:#014b39}button:disabled{opacity:.45;cursor:default}
+main{display:grid;grid-template-columns:366px minmax(0,1fr);min-height:0}
+aside{border-right:1px solid var(--rule);display:flex;flex-direction:column;min-height:0;background:#fff}
+.filters,h2{margin:16px 20px 8px}
+#name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font-weight:500}
+h1{margin:4px 0 18px;font-size:26px;letter-spacing:-.8px}h2{font-size:20px;letter-spacing:-.5px}
+label{display:grid;grid-template-columns:43px 1fr;gap:6px;margin:10px 0}
+input{width:100%;accent-color:var(--pine)}#reset{padding:4px 17px}
+.metrics{border-block:1px solid var(--rule);padding:16px 0;margin:10px 20px 0;justify-content:space-between;color:var(--muted)}
+strong{display:block;font-size:20px;color:var(--ink);margin-top:4px}
+#list{overflow:auto;padding:0 10px 12px;flex:1;scrollbar-width:thin;min-height:0}
+#list button{display:block;width:100%;border:0;position:relative;padding:7px 5px 7px 54px;text-align:left;font-size:14px}
+#list button:before{content:"";display:block;background:white;width:11px;height:11px;border:3px solid var(--pine);border-radius:50%;position:absolute;left:18px;top:14px;z-index:1}
+#list button:after{content:"";background:var(--pine);width:2px;height:100%;position:absolute;left:25px;top:0}
+#list button[aria-current=true]{background:var(--mint)}#list b{display:block;font-size:15px}
+#map{position:relative;overflow:hidden;background:#d9e6e7;isolation:isolate;min-width:0}
+#tiles{transform-origin:0 0;filter:saturate(.75) contrast(.87) brightness(1.07)}#tiles img{position:absolute;display:block}canvas{position:absolute;inset:0;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+.zoom{position:absolute;right:16px;top:18px;display:grid;gap:12px}
+.zoom div,.zoom>button,.player{box-shadow:0 3px 14px #092a3840;background:white;border-radius:10px;overflow:hidden}
+.zoom button{width:44px;height:44px;border:0}.zoom div button+button{border-top:1px solid var(--rule);border-radius:0}
+.player{position:absolute;bottom:36px;left:50%;transform:translateX(-50%);width:min(90%,940px);gap:20px;padding:10px 16px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#play{border-radius:50%;flex:0 0 48px;height:48px;padding:0}#seek{flex:1;cursor:pointer;padding:0}.player select{width:90px}
+footer{position:absolute;right:5px;bottom:3px;background:#ffffffe8;padding:2px 6px;border-radius:4px;font-size:12px}
+a{color:var(--pine)}#notice{position:absolute;left:16px;top:14px;background:white;padding:10px;border-radius:8px;max-width:68%;box-shadow:0 2px 8px #0002}
+@media(max-width:950px){main{grid-template-columns:320px 1fr}.player{gap:12px;width:95%}#elapsed{display:none}}
+@media(max-width:720px){body{height:auto;grid-template-rows:60px auto}header{padding:0 12px}.brand{font-size:24px;gap:8px}.brand svg{width:34px;height:34px}.primary{font-size:14px;padding:9px 12px}.subtitle,.privacy{display:none}main{display:flex;flex-direction:column}aside{border:0}#map{order:-1;height:50dvh;min-height:320px}.player{padding:7px 9px;bottom:26px;gap:8px;font-size:13px}.player select{width:66px;padding:4px}#play{height:38px;flex-basis:38px}.filters{margin-top:12px}h1{font-size:21px;margin:0}#list{flex:auto;max-height:460px}.zoom{top:10px;right:10px}}
+header div{gap:14px}
+#github{padding:11px 15px;border-radius:8px;font-weight:600}
+#github svg{stroke-width:1.7}
+#map{background-color:#e1eceb;background-image:linear-gradient(#50747515 1px,transparent 1px),linear-gradient(90deg,#50747515 1px,transparent 1px);background-size:48px 48px}
+#maps{position:absolute;top:16px;left:16px;box-shadow:0 2px 7px #00182720;font-size:14px}
+#notice{top:65px}
+nav,.tools,.dialogTitle{display:flex;align-items:center;justify-content:space-between;gap:8px}
+nav{margin:0 20px 6px;gap:0;border-bottom:1px solid var(--rule)}
+nav button{border:0;border-radius:0;font-weight:600;color:var(--muted);flex:1;padding:12px 4px;border-bottom:3px solid transparent}
+nav button[aria-pressed=true]{color:var(--pine);border-color:var(--pine)}
+.tools button{padding:5px 10px}
+.tools svg{width:17px;height:17px}
+#report{padding:4px 20px;overflow:auto}
+#report button{display:block;text-align:left;width:100%;border:0;border-bottom:1px solid var(--rule);border-radius:0;padding:12px 5px}
+#report b,#report small{display:block}
+#report small{font-size:14px;color:var(--muted);margin-top:4px}
+#report h3{margin:14px 0;font-size:18px}
+#report .meter{display:block;border-radius:3px;height:6px;background:var(--pine);margin-top:8px}
+#report p{margin-block:10px;line-height:1.5}
+dialog{border:1px solid var(--rule);border-radius:14px;padding:24px;max-width:min(460px,95%);color:var(--ink);box-shadow:0 12px 60px #0a242c44}
+dialog::backdrop{background:#101f2c66}
+dialog h2{margin:0}dialog p{color:var(--muted)}dialog label{grid-template-columns:100px minmax(0,1fr)}
+dialog .primary{width:100%;margin-top:15px}dialog .error{color:#a03317}
+dialog .close{padding:4px 10px;font-size:18px}dialog button{width:100%}.close{width:auto}
+#downloadDialog button:not(.close){margin:8px 0;padding:12px}
+#githubStatus:empty{display:none}
+@media(max-width:850px){.privacy{display:none}}
+@media(max-width:720px){header div{gap:6px}#github{padding:8px}#github svg,#open svg{display:none}#report{max-height:480px}}
+@media(max-width:380px){.brand{font-size:20px}.brand svg{width:28px;height:28px}header{padding:0 6px}#github,#open{padding:8px;font-size:13px}.filters{margin-inline:12px}}
+</style>
+<header>
+<div><span class="brand"><svg viewBox="0 0 24 24"><path d="M4 19h11c5 0 5-7 0-7H9C4 12 4 5 9 5h11m-4-3 4 3-4 3"/><circle cx="4" cy="19" r="1.6"/></svg>Waylog</span><span class="subtitle">Desktop viewer</span></div>
+<div><div class="privacy" title="Files are read locally. Map tiles and optional GitHub imports use the network."><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>Local file</div>
+<button id="github"><svg viewBox="0 0 24 24"><path d="M6 6v12m0-6c7 0 12 0 12-6"/><circle cx="6" cy="4" r="2"/><circle cx="6" cy="20" r="2"/><circle cx="18" cy="4" r="2"/></svg>GitHub</button>
+<button id="open" class="primary"><svg viewBox="0 0 24 24"><path d="M2 19V5a1 1 0 0 1 1-1h6l3 3h8a2 2 0 0 1 2 2v10a1 1 0 0 1-1 1H3zM2 10h20"/></svg>Open JSON</button>
+<input type="file" multiple id="file" accept=".json,application/json" hidden></div>
+</header>
+<main>
+<aside>
+<div class="filters"><div id="name"></div><h1 id="date"></h1>
+<label>From<input id="from" type="datetime-local" step="1"></label>
+<label>To<input id="to" type="datetime-local" step="1"></label>
+<div class="tools"><button id="reset">Reset</button>
+<button id="download"><svg viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M4 15v6h16v-6"/></svg>Export selection</button></div></div>
+<div class="metrics"><div>Distance<strong id="distance"></strong></div><div>Time<strong id="time"></strong></div><div>Points<strong id="points"></strong></div></div>
+<nav aria-label="View history"><button id="timeline" aria-pressed="true">Timeline</button><button id="trips">Trips</button><button id="insights">Insights</button></nav>
+<div id="list"></div><div id="report" hidden></div>
+</aside>
+<section id="map" aria-label="Route map">
+<div id="tiles"></div><canvas id="track"></canvas>
+<button id="maps" title="Request map tiles from OpenStreetMap">Map tiles on</button>
+<div class="zoom">
+<div><button id="in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></button>
+<button id="out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg></button></div>
+<button id="fit" aria-label="Fit route"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+</div>
+<div id="notice" role="status" hidden></div>
+<div class="player">
+<button class="primary" id="play" aria-label="Play"><svg viewBox="0 0 24 24" fill="currentColor"><path id="playIcon" d="M6 4v16l14-8z"/></svg></button>
+<b id="stamp"></b><input type="range" id="seek" aria-label="Playback position" min="0" step="1" value="0">
+<span id="elapsed"></span>
+<select id="rate" aria-label="Speed"><option value="1">1×</option><option value="5">5×</option><option selected value="10">10×</option><option value="60">60×</option><option value="300">300×</option></select>
+</div>
+<footer>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></footer>
+</section>
+</main>
+<dialog id="connect">
+<div class="dialogTitle"><h2>Open private archive</h2><button class="close" aria-label="Close">×</button></div>
+<p>Read daily Waylog files directly from GitHub. Use a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">fine-grained token</a> with read-only Contents access to one repository. The token is sent only to GitHub and forgotten after this import.</p>
+<label>Repository<input id="repo" placeholder="owner/repository" autocomplete="off" spellcheck="false"></label>
+<label>Token<input id="token" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+<label>From<input id="gitFrom" type="date"></label>
+<label>Through<input id="gitTo" type="date"></label>
+<p id="githubStatus" role="status"></p>
+<button id="fetch" class="primary">Open daily files</button>
+</dialog>
+<dialog id="downloadDialog">
+<div class="dialogTitle"><h2>Export selection</h2><button class="close" aria-label="Close">×</button></div>
+<p>Save the selected period on your computer. These files contain the precise locations in the current view.</p>
+<button id="json">Waylog JSON</button>
+<button id="csv">CSV spreadsheet</button>
+<button id="summary">Trip summary CSV</button>
+</dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), canvas=$('track'), ctx=canvas.getContext('2d'), map=$('map');
+const demo=[{"id":1,"sessionId":1798322674528,"timestampMs":1798322678414,"timestampUtc":"2026-12-26T22:04:38.414Z","timestampLocal":"2026-12-26T16:04:38.414-06:00","latitude":41.88269833333333,"longitude":-87.62433,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":2,"sessionId":1798322674528,"timestampMs":1798322683415,"timestampUtc":"2026-12-26T22:04:43.415Z","timestampLocal":"2026-12-26T16:04:43.415-06:00","latitude":41.88269833333333,"longitude":-87.62369833333334,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":3,"sessionId":1798322674528,"timestampMs":1798322688415,"timestampUtc":"2026-12-26T22:04:48.415Z","timestampLocal":"2026-12-26T16:04:48.415-06:00","latitude":41.88268,"longitude":-87.62296,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":4,"sessionId":1798322674528,"timestampMs":1798322693416,"timestampUtc":"2026-12-26T22:04:53.416Z","timestampLocal":"2026-12-26T16:04:53.416-06:00","latitude":41.882668333333335,"longitude":-87.62214,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":5,"sessionId":1798322674528,"timestampMs":1798322698416,"timestampUtc":"2026-12-26T22:04:58.416Z","timestampLocal":"2026-12-26T16:04:58.416-06:00","latitude":41.88266,"longitude":-87.62153,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":6,"sessionId":1798322674528,"timestampMs":1798322703417,"timestampUtc":"2026-12-26T22:05:03.417Z","timestampLocal":"2026-12-26T16:05:03.417-06:00","latitude":41.88327833333334,"longitude":-87.62148833333333,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":7,"sessionId":1798322674528,"timestampMs":1798322708418,"timestampUtc":"2026-12-26T22:05:08.418Z","timestampLocal":"2026-12-26T16:05:08.418-06:00","latitude":41.883948333333336,"longitude":-87.62148833333333,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":8,"sessionId":1798322674528,"timestampMs":1798322713418,"timestampUtc":"2026-12-26T22:05:13.418Z","timestampLocal":"2026-12-26T16:05:13.418-06:00","latitude":41.884548333333335,"longitude":-87.62148,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":9,"sessionId":1798322674528,"timestampMs":1798322718419,"timestampUtc":"2026-12-26T22:05:18.419Z","timestampLocal":"2026-12-26T16:05:18.419-06:00","latitude":41.88461,"longitude":-87.62219,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":10,"sessionId":1798322674528,"timestampMs":1798322723419,"timestampUtc":"2026-12-26T22:05:23.419Z","timestampLocal":"2026-12-26T16:05:23.419-06:00","latitude":41.884618333333336,"longitude":-87.62291,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":11,"sessionId":1798322674528,"timestampMs":1798322728420,"timestampUtc":"2026-12-26T22:05:28.420Z","timestampLocal":"2026-12-26T16:05:28.420-06:00","latitude":41.884658333333334,"longitude":-87.62362,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":12,"sessionId":1798322674528,"timestampMs":1798322733420,"timestampUtc":"2026-12-26T22:05:33.420Z","timestampLocal":"2026-12-26T16:05:33.420-06:00","latitude":41.88468833333334,"longitude":-87.62412,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":13,"sessionId":1798322674528,"timestampMs":1798322738421,"timestampUtc":"2026-12-26T22:05:38.421Z","timestampLocal":"2026-12-26T16:05:38.421-06:00","latitude":41.88522833333333,"longitude":-87.62417833333333,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":14,"sessionId":1798322674528,"timestampMs":1798322743421,"timestampUtc":"2026-12-26T22:05:43.421Z","timestampLocal":"2026-12-26T16:05:43.421-06:00","latitude":41.885918333333336,"longitude":-87.6242,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":15,"sessionId":1798322674528,"timestampMs":1798322748422,"timestampUtc":"2026-12-26T22:05:48.422Z","timestampLocal":"2026-12-26T16:05:48.422-06:00","latitude":41.885918333333336,"longitude":-87.6242,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":16,"sessionId":1798322674528,"timestampMs":1798322753422,"timestampUtc":"2026-12-26T22:05:53.422Z","timestampLocal":"2026-12-26T16:05:53.422-06:00","latitude":41.885918333333336,"longitude":-87.6242,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":17,"sessionId":1798322674528,"timestampMs":1798322758423,"timestampUtc":"2026-12-26T22:05:58.423Z","timestampLocal":"2026-12-26T16:05:58.423-06:00","latitude":41.885918333333336,"longitude":-87.6242,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0}];
+const clock=new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit',second:'2-digit'});
+const date=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',year:'numeric'});
+const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
+const pad=n=>String(n).padStart(2,'0');
+const elapsed=ms=>Math.floor(ms/60000)+':'+pad(Math.floor(ms/1000)%60);
+const dateInput=t=>new Date(t-new Date(t).getTimezoneOffset()*60000).toISOString().slice(0,19);
+let source=[],points=[],selected=-1,centerX=.5,centerY=.5,zoom=2,width=0,height=0;
+let timer=0,drag=null,frame=0;
+let tilesOn=location.protocol!=='file:',tab='timeline',journeys=[];
+const measure=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(2)+' km';
+const durationLabel=ms=>(ms>=3600000?Math.floor(ms/3600000)+'h ':'')+Math.floor(ms/60000)%60+'m '+Math.floor(ms/1000)%60+'s';
+function notice(msg=''){
+  $('notice').textContent=msg;
+  $('notice').hidden=!msg;
+}
+function load(data,name){
+  if(data.schemaVersion!==1||!Array.isArray(data.points)) throw Error();
+  const parsed=data.points.map(p=>{
+    const {latitude:lat,longitude:lon,timestampMs:t}=p;
+    if(![lat,lon,t].every(Number.isFinite)||Math.abs(lat)>90||Math.abs(lon)>180||t<0||t>253402300799000) throw Error();
+    const x=(lon+180)/360,y=.5-Math.asinh(Math.tan(clamp(lat,-85.05112878,85.05112878)*Math.PI/180))/(2*Math.PI);
+    return {raw:p,x,y,lat,lon,t,session:p.sessionId,interval:Number.isFinite(p.intervalSeconds)?clamp(p.intervalSeconds,1,300):5,
+            split:p.segmentStart||p.breakBefore,speed:p.speedMetersPerSecond,accuracy:Number.isFinite(p.accuracyMeters)?p.accuracyMeters:5};
+  }).sort((a,b)=>a.t-b.t);
+  source=parsed.filter((p,i)=>{
+    const a=parsed[i-1];
+    return !a||p.t!==a.t||p.session!==a.session||a.lat!==p.lat||a.lon!==p.lon;
+  });
+  $('name').textContent=name;
+  reset();
+}
+function reset(){
+  $('from').value=source.length?dateInput(source[0].t):'';
+  $('to').value=source.length?dateInput(source.at(-1).t):'';
+  filter(true);
+}
+function filter(all=false){
+  pause();
+  const from=all||!$('from').value?-Infinity:Date.parse($('from').value);
+  const to=all||!$('to').value?Infinity:Date.parse($('to').value)+999;
+  let distance=0,duration=0,prev;
+  points=source.filter(p=>p.t>=from&&p.t<=to);
+  for(const p of points){
+    if(prev) p.x-=Math.round(p.x-prev.x); // Unwrap short trips across the antimeridian.
+    p.join=prev&&!p.split&&p.session===prev.session&&p.t-prev.t<=Math.max(30000,2500*Math.max(p.interval,prev.interval));
+    p.velocity=p.speed;
+    p.leg=0;
+    if(p.join){
+      const k=Math.PI/180;
+      const h=Math.sin((prev.lat-p.lat)*k/2)**2+Math.cos(prev.lat*k)*Math.cos(p.lat*k)*Math.sin((prev.lon-p.lon)*k/2)**2;
+      const d=12742000*Math.asin(Math.sqrt(Math.min(1,h)));
+      p.leg=d;
+      distance+=d;
+      duration+=p.t-prev.t;
+      if((!Number.isFinite(p.speed)||(p.speed===0&&d>Math.max(10,p.accuracy+prev.accuracy)))&&p.t>prev.t) p.velocity=d*1000/(p.t-prev.t);
+    }
+    p.elapsed=duration;
+    prev=p;
+  }
+  $('distance').textContent=measure(distance);
+  $('time').textContent=durationLabel(duration);
+  $('points').textContent=points.length.toLocaleString();
+  const first=points[0],last=points.at(-1);
+  $('date').textContent=first?date.format(first.t)+(date.format(last.t)===date.format(first.t)?'':' – '+date.format(last.t)):'No points';
+  $('play').disabled=$('seek').disabled=points.length<2;
+  $('seek').max=Math.max(0,points.length-1);
+  $('seek').value=0;
+  $('stamp').textContent=$('elapsed').textContent='—';
+  notice(first?'':from>to?'Choose an end time after the start.':'No GPS points in this period.');
+  journeys=trips();
+  $('download').disabled=!first;
+  renderReport();
+  selected=-1;
+  $('list').scrollTop=0;
+  renderRows();
+  fit();
+  if(first) select(0);
+}
+// Keep the number of timeline elements bounded even for multi-day files.
+const rowHeight=56;
+function renderRows(){
+  if(tab!=='timeline') return;
+  const list=$('list'),start=Math.max(0,Math.floor(list.scrollTop/rowHeight)-5);
+  const end=Math.min(points.length,start+Math.ceil(list.clientHeight/rowHeight)+12);
+  const rows=document.createDocumentFragment(),before=document.createElement('div'),after=document.createElement('div');
+  before.style.height=start*rowHeight+'px';
+  after.style.height=(points.length-end)*rowHeight+'px';
+  rows.append(before);
+  for(let i=start;i<end;i++){
+    const p=points[i],row=document.createElement('button'),title=document.createElement('b');
+    row.style.height=rowHeight+'px';
+    row.dataset.index=i;
+    row.setAttribute('aria-current',String(i===selected));
+    title.textContent=(date.format(points[0].t)!==date.format(points.at(-1).t)?date.format(p.t)+' · ':'')+clock.format(p.t);
+    row.append(title,p.lat.toFixed(5)+', '+p.lon.toFixed(5)+(Number.isFinite(p.velocity)?' · '+(p.velocity*3.6).toFixed(1)+' km/h':''));
+    row.onclick=()=>{pause();select(i)};
+    rows.append(row);
+  }
+  rows.append(after);
+  list.replaceChildren(rows);
+}
+$('list').onscroll=renderRows;
+function select(i){
+  const p=points[i];
+  if(!p) return;
+  selected=i;
+  $('seek').value=i;
+  $('stamp').textContent=clock.format(p.t);
+  $('elapsed').textContent=elapsed(p.elapsed)+' / '+elapsed(points.at(-1).elapsed);
+  const list=$('list');
+  if(tab==='timeline'&&(i*rowHeight<list.scrollTop||(i+1)*rowHeight>list.scrollTop+list.clientHeight)) list.scrollTop=i*rowHeight-list.clientHeight/2;
+  list.querySelector('[aria-current=true]')?.setAttribute('aria-current','false');
+  list.querySelector('[data-index="'+i+'"]')?.setAttribute('aria-current','true');
+  if(p.sx<14||p.sx>width-14||p.sy<65||p.sy>height-100){centerX=p.x;centerY=p.y;draw()}
+  else paint();
+}
+function fit(){
+  if(points.length){
+    let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity;
+    for(const p of points){l=Math.min(l,p.x);r=Math.max(r,p.x);t=Math.min(t,p.y);b=Math.max(b,p.y)}
+    zoom=clamp(Math.log2(Math.min(Math.max(50,width-135)/(r-l),Math.max(50,height-220)/(b-t))/256),1,18);
+    centerX=(l+r)/2;
+    centerY=(t+b)/2+28/(256*2**zoom);
+  }
+  draw();
+}
+function draw(){
+  const level=Math.round(zoom),n=2**level,factor=2**(zoom-level);
+  const world=256*n,left=centerX*world-width/2/factor,top=centerY*world-height/2/factor;
+  $('tiles').style.transform='scale('+factor+')';
+  const tiles=$('tiles'),old=new Map(Array.from(tiles.children,img=>[img.dataset.key,img]));
+  if(tilesOn) for(let y=Math.max(0,Math.floor(top/256));y<Math.min(n,(top+height/factor)/256);y++){
+    for(let x=Math.floor(left/256);x<(left+width/factor)/256;x++){
+      const key=level+'/' +x+'/'+y;
+      let img=old.get(key);
+      if(!img){
+        img=new Image(256,256);
+        img.alt='';
+        img.dataset.key=key;
+        img.src='https://tile.openstreetmap.org/'+level+'/' +((x%n+n)%n)+'/'+y+'.png';
+        tiles.append(img);
+      }
+      old.delete(key);
+      img.style.left=Math.round(x*256-left)+'px';
+      img.style.top=Math.round(y*256-top)+'px';
+    }
+  }
+  for(const tile of old.values()) tile.remove();
+  for(const p of points){p.sx=(p.x*world-left)*factor;p.sy=(p.y*world-top)*factor}
+  paint();
+}
+function paint(){
+  ctx.clearRect(0,0,width,height);
+  if(!points.length) return;
+  const blue='#244dff';
+  ctx.lineJoin=ctx.lineCap='round';
+  ctx.beginPath();
+  for(const p of points){
+    if(p.join) ctx.lineTo(p.sx,p.sy);
+    else ctx.moveTo(p.sx,p.sy);
+  }
+  ctx.strokeStyle='white';ctx.lineWidth=11;ctx.stroke();
+  ctx.strokeStyle=blue;ctx.lineWidth=6;ctx.stroke();
+  function dot(p,r,fill,stroke){
+    ctx.beginPath();ctx.arc(p.sx,p.sy,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();
+    ctx.strokeStyle=stroke;ctx.lineWidth=3;ctx.stroke();
+  }
+  let prev;
+  for(const p of points){
+    if(!p.join||Math.hypot(p.sx-prev.sx,p.sy-prev.sy)>24){dot(p,6,'white',blue);prev=p}
+  }
+  dot(points[0],10,'#00a164','white');dot(points.at(-1),10,blue,'white');
+  const p=points[selected];
+  if(!p) return;
+  dot(p,11,'#ffab00','white');
+  const label=clock.format(p.t);
+  ctx.font='600 16px system-ui';
+  const w=ctx.measureText(label).width+26,x=clamp(p.sx,w/2+4,width-w/2-4),y=p.sy-22;
+  ctx.fillStyle='#10202bee';
+  ctx.beginPath();ctx.roundRect(x-w/2,y-38,w,38,9);ctx.moveTo(x-7,y);ctx.lineTo(x,y+8);ctx.lineTo(x+7,y);ctx.fill();
+  ctx.fillStyle='white';ctx.textAlign='center';ctx.fillText(label,x,y-13);
+}
+function pick(x,y){
+  let nearest=-1,best=24*24;
+  points.forEach((p,i)=>{
+    const a=p.join?points[i-1]:p,dx=p.sx-a.sx,dy=p.sy-a.sy;
+    const t=clamp(((x-a.sx)*dx+(y-a.sy)*dy)/(dx*dx+dy*dy||1),0,1);
+    const d=(x-a.sx-t*dx)**2+(y-a.sy-t*dy)**2;
+    if(d<best){best=d;nearest=p.join&&t<.5?i-1:i}
+  });
+  if(nearest>=0){pause();select(nearest)}
+}
+canvas.onpointerdown=e=>{
+  canvas.setPointerCapture(e.pointerId);
+  drag={x:e.offsetX,y:e.offsetY,cx:centerX,cy:centerY};
+};
+canvas.onpointermove=e=>{
+  if(!drag) return;
+  const scale=256*2**zoom;
+  centerX=drag.cx-(e.offsetX-drag.x)/scale;
+  centerY=clamp(drag.cy-(e.offsetY-drag.y)/scale,0,1);
+  cancelAnimationFrame(frame);frame=requestAnimationFrame(draw);
+};
+canvas.onpointerup=e=>{
+  if(drag&&Math.hypot(e.offsetX-drag.x,e.offsetY-drag.y)<5) pick(e.offsetX,e.offsetY);
+  drag=null;
+};
+canvas.onpointercancel=()=>{drag=null};
+function scale(step,x=width/2,y=height/2){
+  const next=clamp(zoom+step,1,19),delta=(2**(-zoom)-2**(-next))/256;
+  centerX+=(x-width/2)*delta;centerY=clamp(centerY+(y-height/2)*delta,0,1);
+  zoom=next;draw();
+}
+canvas.onwheel=e=>{e.preventDefault();scale(-Math.sign(e.deltaY),e.offsetX,e.offsetY)};
+$('in').onclick=()=>scale(1);
+$('out').onclick=()=>scale(-1);
+$('fit').onclick=fit;
+$('reset').onclick=reset;
+$('to').onchange=$('from').onchange=()=>filter();
+function pause(){
+  clearTimeout(timer);timer=0;
+  $('play').setAttribute('aria-label','Play');
+  $('playIcon').setAttribute('d','M6 4v16l14-8z');
+}
+function play(){
+  if(selected>=points.length-1) return pause();
+  $('play').setAttribute('aria-label','Pause');
+  $('playIcon').setAttribute('d','M5 4h5v16H5zM14 4h5v16h-5z');
+  const next=points[selected+1];
+  const delay=next.join?(next.t-points[selected].t)/Number($('rate').value):250;
+  timer=setTimeout(()=>{select(selected+1);play()},Math.max(16,delay));
+}
+$('play').onclick=()=>{
+  if(timer) return pause();
+  if(selected===points.length-1) select(0);
+  play();
+};
+$('rate').onchange=()=>{if(timer){pause();play()}};
+$('seek').oninput=()=>{pause();select(Number($('seek').value))};
+new ResizeObserver(()=>{
+  width=map.clientWidth;height=map.clientHeight;
+  canvas.width=width*devicePixelRatio;canvas.height=height*devicePixelRatio;
+  canvas.style.width=width+'px';canvas.style.height=height+'px';
+  ctx.scale(devicePixelRatio,devicePixelRatio);
+  fit();renderRows();
+}).observe(map);
+// A stop is at least three minutes within 60 m of an anchor. Respect session and privacy breaks.
+function trips(){
+  const result=[];
+  let start=0,anchor=0,meters=0,pending=0;
+  function add(a,b,d,stop){
+    const ms=points[b].t-points[a].t,speed=ms?1000*d/ms:0;
+    const mode=stop?'Stop':speed<.5?'Stationary':speed<2.4?'Walking':speed<7.5?'Cycling':'Driving';
+    result.push({a,b,d,ms,mode,stop});
+  }
+  for(let i=1;i<=points.length;i++){
+    const p=points[i],q=points[anchor];
+    if(p?.join){
+      const dy=(p.lat-q.lat)*111195,dx=(p.x-q.x)*360*111195*Math.cos(q.lat*Math.PI/180);
+      if(Math.hypot(dx,dy)<=60){pending+=p.leg;continue}
+    }
+    if(points[i-1].t-q.t>=180000){
+      if(start<anchor) add(start,anchor,meters,false);
+      add(anchor,i-1,0,true);
+      start=i-1;
+      meters=0;
+    }else meters+=pending;
+    pending=0;
+    if(!p?.join){
+      if(start<i-1||start===anchor) add(start,i-1,meters,false);
+      start=i;
+      meters=0;
+    }else meters+=p.leg;
+    anchor=i;
+  }
+  return result;
+}
+function chooseRange(a,b){
+  $('from').value=dateInput(points[a].t);
+  $('to').value=dateInput(points[b].t);
+  changeTab('timeline');filter();
+}
+function changeTab(next){
+  tab=next;
+  for(const key of ['timeline','trips','insights']) $(key).setAttribute('aria-pressed',String(key===tab));
+  $('list').hidden=tab!=='timeline';
+  $('report').hidden=tab==='timeline';
+  if(tab==='timeline'){renderRows();select(selected)}
+  else renderReport();
+}
+for(const key of ['timeline','trips','insights']) $(key).onclick=()=>changeTab(key);
+function renderReport(){
+  const report=$('report');
+  report.replaceChildren();
+  report.scrollTop=0;
+  if(tab==='timeline'||!points.length) return;
+  function element(tag,text,parent=report){
+    const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;
+  }
+  function row(label,detail,a,b,fraction){
+    const button=element('button','');
+    element('b',label,button);element('small',detail,button);
+    if(fraction>0){
+      const bar=element('span','',button);
+      bar.className='meter';bar.style.width=(fraction*100)+'%';
+    }
+    button.onclick=()=>chooseRange(a,b);
+  }
+  if(tab==='trips'){
+    element('p','Select a trip or stop to see its route. Activity is estimated from speed.');
+    for(const j of journeys){
+      const p=points[j.a],q=points[j.b];
+      row(j.mode+' · '+(j.stop?'':measure(j.d)+' · ')+durationLabel(j.ms),
+          date.format(p.t)+' · '+clock.format(p.t)+' – '+clock.format(q.t),j.a,j.b);
+    }
+    return;
+  }
+  const days=new Map();
+  let meters=0,peak=0,best=0;
+  points.forEach((p,i)=>{
+    const key=date.format(p.t);
+    const day=days.get(key)||{a:i,d:0,ms:0};
+    day.d+=p.leg;day.b=i;day.ms=p.elapsed-points[day.a].elapsed;
+    days.set(key,day);
+    meters+=p.leg;
+    if(Number.isFinite(p.velocity)) peak=Math.max(peak,p.velocity);
+    best=Math.max(best,day.d);
+  });
+  const ms=points.at(-1).elapsed,stops=journeys.filter(j=>j.stop).length;
+  element('h3','Speed and stops');
+  element('p','Average '+(ms?(meters*3600/ms).toFixed(1):'0')+' km/h · Peak '+(peak*3.6).toFixed(1)+' km/h');
+  element('p',stops+' stops of at least 3 minutes within 60 m');
+  element('h3','Distance by day');
+  for(const [day,v] of days) row(day,measure(v.d)+' · '+durationLabel(v.ms),v.a,v.b,v.d/best);
+}
+function maps(){
+  $('maps').textContent=tilesOn?'Map tiles on':'Map tiles off';
+  $('maps').setAttribute('aria-pressed',String(tilesOn));
+  $('maps').title='OpenStreetMap receives your IP address and the areas shown when tiles are on.';
+}
+maps();
+$('maps').onclick=()=>{
+  if(location.protocol==='file:'){
+    notice('For street maps, start Waylog.py in the viewer folder. You can use this file offline.');
+    return;
+  }
+  tilesOn=!tilesOn;maps();draw();
+};
+function combine(files,name){
+  let rows=[];
+  for(const file of files){
+    if(file.schemaVersion!==1||!Array.isArray(file.points)||file.pointCount!==file.points.length) throw Error();
+    for(const p of file.points) rows.push(p);
+  }
+  load({schemaVersion:1,points:rows},name);
+  changeTab('timeline');
+}
+$('open').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  const files=Array.from(e.target.files);
+  if(!files.length) return;
+  e.target.value='';
+  try{
+    const data=[];
+    for(const file of files) data.push(JSON.parse(await file.text()));
+    combine(data,files.length===1?files[0].name:files.length+' local files');
+  }catch{notice('Could not open this file. Choose a Waylog JSON export.')}
+};
+$('download').onclick=()=>{pause();$('downloadDialog').showModal()};
+document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+function download(content,ext){
+  const a=document.createElement('a');
+  const url=URL.createObjectURL(new Blob([content],{type:ext==='json'?'application/json':'text/csv'}));
+  a.href=url;
+  a.download='waylog-'+dateInput(points[0].t).slice(0,10)+'.'+ext;
+  a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  $('downloadDialog').close();
+}
+$('json').onclick=()=>{
+  const iso=t=>new Date(t).toISOString();
+  download(JSON.stringify({schemaVersion:1,exportedAtUtc:iso(Date.now()),requestedIntervalSeconds:points[0].interval,
+    coordinateSystem:'WGS84',range:{label:'Custom range',fromInclusiveUtc:iso(points[0].t),toExclusiveUtc:iso(points.at(-1).t+1)},
+    points:points.map((p,i)=>({...p.raw,segmentStart:!p.join,breakBefore:!!p.raw.breakBefore||!!(i&&!p.join)})),
+    pointCount:points.length}),'json');
+};
+$('csv').onclick=()=>download('timestamp_utc,latitude,longitude,speed_kmh,interval_s,segment_start\r\n'+
+  points.map(p=>[new Date(p.t).toISOString(),p.lat,p.lon,Number.isFinite(p.velocity)?(p.velocity*3.6).toFixed(2):'',p.interval,!p.join].join(',')).join('\r\n'),'csv');
+$('summary').onclick=()=>download('start_utc,end_utc,activity,miles,kilometers,duration_seconds\r\n'+
+  journeys.map(j=>[new Date(points[j.a].t).toISOString(),new Date(points[j.b].t).toISOString(),j.mode,
+    (j.d/1609.344).toFixed(4),(j.d/1000).toFixed(4),Math.round(j.ms/1000)].join(',')).join('\r\n'),'csv');
+// GET-only archive access. Never persist a token or pass it to a redirected URL.
+let request;
+$('github').onclick=()=>{
+  pause();
+  const today=new Date(),start=new Date();
+  start.setDate(start.getDate()-7);
+  $('gitFrom').value=dateInput(start.getTime()).slice(0,10);
+  $('gitTo').value=dateInput(today.getTime()).slice(0,10);
+  $('githubStatus').textContent='';
+  $('connect').showModal();
+};
+$('connect').onclose=()=>{request?.abort();$('token').value=''};
+$('fetch').onclick=async()=>{
+  const repo=$('repo').value.trim(),token=$('token').value.trim();
+  const from=$('gitFrom').value,to=$('gitTo').value,status=$('githubStatus');
+  status.className='error';
+  if(!/^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}\/[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,99}$/.test(repo)||
+      !/^github_pat_[a-zA-Z0-9_]{20,}$/.test(token)){
+    status.textContent='Enter owner/repository and a fine-grained token.';return;
+  }
+  if(!from||!to||from>to){status.textContent='Choose a valid date range.';return}
+  $('token').value='';
+  $('fetch').disabled=true;
+  const controller=new AbortController();
+  request=controller;
+  async function get(path,raw=false){
+    const response=await fetch('https://api.github.com/repos/'+repo+path,{
+      method:'GET',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal,
+      headers:{Accept:raw?'application/vnd.github.raw+json':'application/vnd.github+json',Authorization:'Bearer '+token}
+    });
+    if(!response.ok) throw Error();
+    return response.json();
+  }
+  try{
+    status.className='';status.textContent='Checking repository…';
+    const info=await get('');
+    if(!info.private||info.visibility!=='private'||info.full_name.toLowerCase()!==repo.toLowerCase()){
+      status.textContent='Choose your private repository. No files were opened.';return;
+    }
+    if(info.size===0&&!info.pushed_at){status.textContent='Your archive is empty.';return}
+    const tree=await get('/git/trees/'+encodeURIComponent(info.default_branch)+'?recursive=1');
+    if(tree.truncated){status.textContent='Archive too large to list. Open downloaded JSON files instead.';return}
+    const files=tree.tree.filter(f=>{
+      const m=/^waylog\/[a-f0-9-]+\/(\d{4}-\d{2}-\d{2})\.json$/.exec(f.path);
+      return f.type==='blob'&&f.mode==='100644'&&m&&m[1]>=from&&m[1]<=to;
+    });
+    if(!files.length){status.textContent='No daily files for these dates.';return}
+    if(files.reduce((n,f)=>n+f.size,0)>96*1024*1024){status.textContent='Choose fewer days to load under 96 MB.';return}
+    const data=[];
+    for(const f of files){
+      status.textContent='Opening file '+(data.length+1)+' of '+files.length+'…';
+      data.push(await get('/contents/'+f.path,true));
+    }
+    if(!controller.signal.aborted){
+      combine(data,repo+' · '+files.length+' daily files');
+      $('connect').close();
+    }
+  }catch{
+    status.className='error';
+    status.textContent='Could not read the archive. Check for a first upload, repository access and a valid token.';
+  }finally{
+    $('fetch').disabled=false;
+    request=null;
+  }
+};
+
+load({schemaVersion:1,points:demo},'Simulated route');
+select(3);
+</script>
+</html>

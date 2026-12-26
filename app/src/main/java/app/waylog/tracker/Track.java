@@ -14,10 +14,18 @@ final class Track {
         final long time;
         final double lat, lon;
         final float accuracy;
+        final int interval;
+        float speed;
         final double x, y; // Normalized Web Mercator for pan, zoom and hit testing.
-        boolean connected;
+        boolean connected, breakBefore;
 
         Fix(long id, long session, long time, double lat, double lon, float accuracy) {
+            this(id, session, time, lat, lon, accuracy, Float.NaN, 5);
+        }
+
+        Fix(long id, long session, long time, double lat, double lon, float accuracy, float speed, int interval) {
+            this.speed = speed;
+            this.interval = interval;
             this.id = id;
             this.session = session;
             this.time = time;
@@ -32,6 +40,7 @@ final class Track {
 
     final ArrayList<Fix> fixes = new ArrayList<>();
     long count, duration;
+    double maxSpeed;
     double distance, minX, maxX, minY, maxY;
     private int stride = 1;
     private double unwrappedX;
@@ -51,9 +60,15 @@ final class Track {
             minY = Math.min(minY, fix.y);
             maxY = Math.max(maxY, fix.y);
             long delta = fix.time - prev.time;
-            fix.connected = fix.session == prev.session && delta >= 0 && delta <= MAX_GAP_MS;
+            fix.connected = joins(prev, fix);
             if (fix.connected) {
-                distance += meters(prev, fix);
+                double leg = meters(prev, fix);
+                distance += leg;
+                // Some providers return a constant zero speed despite clear displacement.
+                double uncertainty = (Float.isFinite(fix.accuracy) ? fix.accuracy : 5) +
+                        (Float.isFinite(prev.accuracy) ? prev.accuracy : 5);
+                if (delta > 0 && (Float.isNaN(fix.speed) || (fix.speed == 0 && leg > Math.max(10, uncertainty))))
+                    fix.speed = (float) (leg * 1000 / delta);
                 duration += delta;
                 // Preserve each segment's endpoints while thinning long routes for display.
                 if (prev.connected && (count - 1) % stride != 0) {
@@ -61,6 +76,7 @@ final class Track {
                 }
             }
         }
+        if (Float.isFinite(fix.speed)) maxSpeed = Math.max(maxSpeed, fix.speed);
         fixes.add(fix);
         count++;
         if (fixes.size() > MAX_DRAW_POINTS && stride < (1 << 28)) {
@@ -77,10 +93,20 @@ final class Track {
         }
     }
 
+    static boolean joins(Fix a, Fix b) {
+        long gap = b.time - a.time;
+        return !b.breakBefore && a.session == b.session && gap >= 0 &&
+                gap <= Math.max(MAX_GAP_MS, 2500L * Math.max(a.interval, b.interval));
+    }
+
     static double meters(Fix a, Fix b) {
-        double dy = Math.sin(Math.toRadians(b.lat - a.lat) / 2);
-        double dx = Math.sin(Math.toRadians(b.lon - a.lon) / 2);
-        double h = dy * dy + Math.cos(Math.toRadians(a.lat)) * Math.cos(Math.toRadians(b.lat)) * dx * dx;
+        return meters(a.lat, a.lon, b.lat, b.lon);
+    }
+
+    static double meters(double lat, double lon, double otherLat, double otherLon) {
+        double dy = Math.sin(Math.toRadians(otherLat - lat) / 2);
+        double dx = Math.sin(Math.toRadians(otherLon - lon) / 2);
+        double h = dy * dy + Math.cos(Math.toRadians(lat)) * Math.cos(Math.toRadians(otherLat)) * dx * dx;
         return 12_742_000.0 * Math.asin(Math.sqrt(Math.min(1.0, h)));
     }
 

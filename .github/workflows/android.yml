@@ -48,7 +48,7 @@ jobs:
           retention-days: 14
 
   device:
-    name: Android 15 database and JSON tests
+    name: Android 15 storage, backups and exports
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -77,3 +77,16 @@ jobs:
           name: device-test-reports
           path: app/build/reports/androidTests/connected/
           retention-days: 14
+
+  viewer:
+    name: Local viewer in Chrome
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test desktop import, filters, replay and private archive access
+        run: |
+          npm install --no-audit --no-fund --ignore-scripts --no-package-lock --prefix "$RUNNER_TEMP/viewer" playwright-core@1.56.1
+          NODE_PATH="$RUNNER_TEMP/viewer/node_modules" node scripts/test-viewer.cjs

@@ -31,6 +31,19 @@ final class RouteOverlay extends Overlay {
     private float[] xs = new float[0], ys = new float[0];
     private long left, top;
     private double world;
+    String mode="Route";
+    java.util.function.BiConsumer<Double,Double> longPress;
+    private final Path[] speeds={new Path(),new Path(),new Path()};
+    private static final int[] COLORS={0xff06885a,BLUE,0xffe45c0b};
+    private int lastCount;
+    private final java.util.HashMap<Integer,Long> dwell=new java.util.HashMap<>();
+    private int columns;
+    private long peak;
+    @Override public boolean onLongPress(MotionEvent event,MapView map) {
+        org.osmdroid.api.IGeoPoint p=map.getProjection().fromPixels((int)event.getX(),(int)event.getY());
+        longPress.accept(p.getLatitude(),p.getLongitude());
+        return true;
+    }
 
     RouteOverlay(float density, IntConsumer select, Runnable stopFollowing) {
         this.dp = density;
@@ -49,10 +62,11 @@ final class RouteOverlay extends Overlay {
     }
 
     void display(Track data, int index, String time) {
+        if (track!=data || lastCount!=data.fixes.size() || data.count!=lastCount) world=0;
+        lastCount=data.fixes.size();
         track = data;
         selected = index;
         label = time;
-        world = 0;
     }
 
     void fit(MapView map) {
@@ -82,12 +96,31 @@ final class RouteOverlay extends Overlay {
             ys = new float[n + 512];
         }
         line.rewind();
+        for (Path path:speeds) path.rewind();
+        dwell.clear();
+        float cell=20*dp;
+        columns=1+(int)(p.getWidth()/cell);
+        peak=1;
         float drawnX = 0, drawnY = 0;
         for (int i = 0; i < n; i++) {
             Track.Fix fix = track.fixes.get(i);
             double rawX = fix.x * world - x0;
             float x = xs[i] = (float) (rawX - world * Math.rint((rawX - p.getWidth() * .5) / world));
             float y = ys[i] = (float) (fix.y * world - y0);
+            if (hasLine(i)) {
+                Track.Fix before=track.fixes.get(i-1);
+                long elapsed=fix.time-before.time;
+                double speed=Float.isNaN(fix.speed)?0:fix.speed*3.6;
+                Path path=speeds[speed<9?0:speed<27?1:2];
+                path.moveTo(xs[i-1],ys[i-1]);
+                path.lineTo(x,y);
+                if (x>=0 && y>=0 && x<p.getWidth() && y<p.getHeight()) {
+                    int key=(int)(y/cell)*columns+(int)(x/cell);
+                    long total=dwell.getOrDefault(key,0L)+elapsed;
+                    dwell.put(key,total);
+                    peak=Math.max(peak,total);
+                }
+            }
             if (!hasLine(i)) {
                 line.moveTo(x, y);
             } else if (Math.abs(drawnX - x) + Math.abs(drawnY - y) >= 1 ||
@@ -112,8 +145,27 @@ final class RouteOverlay extends Overlay {
         paint.setColor(0xeeffffff);
         canvas.drawPath(line, paint);
         paint.setStrokeWidth(4.5f * dp);
-        paint.setColor(BLUE);
-        canvas.drawPath(line, paint);
+        if ("Speed".equals(mode)) {
+            for (int k=0;k<speeds.length;k++) {
+                paint.setColor(COLORS[k]);
+                canvas.drawPath(speeds[k],paint);
+            }
+        } else if ("Time heatmap".equals(mode)) {
+            paint.setStyle(Paint.Style.FILL);
+            for (java.util.Map.Entry<Integer,Long> entry:dwell.entrySet()) {
+                float x=(entry.getKey()%columns+.5f)*20*dp;
+                float y=(entry.getKey()/columns+.5f)*20*dp;
+                float strength=(float)Math.sqrt((double)entry.getValue()/peak);
+                int color=Color.HSVToColor(205,new float[]{190*(1-strength),.98f,.96f});
+                float radius=(21+strength*16)*dp;
+                paint.setShader(new android.graphics.RadialGradient(x,y,radius,color,color&0xffffff,android.graphics.Shader.TileMode.CLAMP));
+                canvas.drawCircle(x,y,radius,paint);
+            }
+            paint.setShader(null);
+        } else {
+            paint.setColor(BLUE);
+            canvas.drawPath(line, paint);
+        }
         paint.setStyle(Paint.Style.FILL);
         for (int i = 0; i < n; i++) {
             if (!track.fixes.get(i).connected && i < n - 1) {

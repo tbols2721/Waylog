@@ -27,7 +27,8 @@ tag="v$metadata"
 
 mkdir -p build/distribution
 cp "$apk" build/distribution/Waylog.apk
-(cd build/distribution && sha256sum Waylog.apk > Waylog.apk.sha256)
+git archive --format=zip --prefix=Waylog-viewer/ --output=build/distribution/Waylog-viewer.zip "$commit:viewer"
+(cd build/distribution && sha256sum Waylog.apk > Waylog.apk.sha256 && sha256sum Waylog-viewer.zip > Waylog-viewer.zip.sha256)
 
 cat > build/distribution/notes.md <<NOTES
 [**Download Waylog.apk**](https://github.com/$repo/releases/download/$tag/Waylog.apk) for Android 8.0 or later.
@@ -37,11 +38,21 @@ cat > build/distribution/notes.md <<NOTES
 3. Lock the screen and walk a short route. Reopen Waylog or use the notification to stop.
 4. Use the calendar to select a period, tap the route for timestamps, and try **Export** for that period or all history.
 
-Tracking requests GPS every five seconds. Your phone stores the history locally. Protect exported files because they contain precise locations.
+**New in this release**
+
+- Change GPS intervals from one second to five minutes. Compare observed phone battery drain and turn on battery saver.
+- Explore trips, stops, saved places, playback, activity estimates, heatmaps, satellite imagery and mileage reports.
+- Import JSON, export CSV, GPX or GeoJSON, lock the app, set private zones and schedule encrypted backups.
+- Optionally save each completed day to a private GitHub repository. Daily uploads are off until you enable them.
+
+[**Download the local desktop viewer**](https://github.com/$repo/releases/download/$tag/Waylog-viewer.zip). Extract the ZIP. Run Waylog.py with Python 3 for street maps or open Waylog.html directly for an offline route view. Local files stay in your browser. Map requests reveal the viewed area to the tile provider.
+
+Install over the previous signed release to keep your history. Protect exported files because they contain precise locations.
 
 [User guide and screenshots](https://github.com/$repo/blob/$tag/README.md) · [Sample export with simulated points](https://github.com/$repo/blob/$tag/examples/simulated-route.json)
 NOTES
 
 gh release create "$tag" --repo "$repo" --target "$commit" --latest \
   --title "Waylog $metadata for Android" --notes-file build/distribution/notes.md \
-  build/distribution/Waylog.apk build/distribution/Waylog.apk.sha256
+  build/distribution/Waylog.apk build/distribution/Waylog.apk.sha256 \
+  build/distribution/Waylog-viewer.zip build/distribution/Waylog-viewer.zip.sha256

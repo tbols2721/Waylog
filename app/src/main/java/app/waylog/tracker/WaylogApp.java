@@ -31,15 +31,17 @@ public final class WaylogApp extends Application {
     final ExecutorService exports = Executors.newSingleThreadExecutor();
     final Handler main = new Handler(Looper.getMainLooper());
     TrackStore store;
+    PowerLog power;
     Observer observer;
     Status status = Status.OFF;
     boolean exporting;
 
     @Override public void onCreate() {
         super.onCreate();
+        power = new PowerLog(this);
         store = new TrackStore(this, "waylog.db");
         IConfigurationProvider maps = Configuration.getInstance();
-        maps.setUserAgentValue("Waylog/1.0 (" + getPackageName() + ")");
+        maps.setUserAgentValue("Waylog/1.3 (" + getPackageName() + ")");
         maps.setOsmdroidBasePath(new File(getCacheDir(), "map"));
         maps.setOsmdroidTileCache(new File(getCacheDir(), "map/tiles"));
         maps.setTileDownloadThreads((short) 2);
@@ -56,7 +58,7 @@ public final class WaylogApp extends Application {
         Toast.makeText(this, text, Toast.LENGTH_LONG).show();
     }
 
-    void export(Uri uri, TimeRange range) {
+    void export(Uri uri, TimeRange range, Exchange.Format format) {
         exporting = true;
         if (observer != null) observer.onStateChanged();
         exports.execute(() -> {
@@ -65,14 +67,14 @@ public final class WaylogApp extends Application {
                 if (stream == null) throw new IOException("No output stream");
                 try (BufferedWriter writer = new BufferedWriter(
                         new OutputStreamWriter(stream, StandardCharsets.UTF_8))) {
-                    count = store.export(range, writer);
+                    count = Exchange.write(store,range,writer,format,Prefs.places(this),Prefs.prefs(this));
                 }
             } catch (IOException | RuntimeException e) {
                 main.post(() -> finishExport("Export failed. Check free space or choose another folder."));
                 return;
             }
             main.post(() -> finishExport(String.format(java.util.Locale.getDefault(),
-                    "Saved %,d GPS points to JSON", count)));
+                    "Saved %,d rows · %s", count,format.label)));
         });
     }
 

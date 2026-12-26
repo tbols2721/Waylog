@@ -34,7 +34,10 @@ final class TrackerView {
     final LinearLayout root;
     final MapView map;
     final RouteOverlay overlay;
-    final TextView record, export, period, status, attribution;
+    final TextView record, export, period, status, attribution, timeline, replay, insights, battery, layers;
+    final LinearLayout playback;
+    final TextView play,rate,done;
+    final android.widget.SeekBar scrub;
     final ImageView more, fit, latest;
     private final View dot;
     private final LinearLayout summary, overview, empty, selection;
@@ -88,6 +91,16 @@ final class TrackerView {
         bar.addView(more);
         root.addView(bar, ui.row(split ? 54 : 66));
 
+        LinearLayout nav = ui.stack(false);
+        nav.setPadding(ui.dp(10),0,ui.dp(10),ui.dp(4));
+        timeline=tab(nav,"Timeline");
+        replay=tab(nav,"Replay");
+        insights=tab(nav,"Insights");
+        battery=tab(nav,"5 s");
+        battery.setBackground(ui.box(MINT,12));
+        battery.setContentDescription("GPS interval and battery");
+        root.addView(nav,ui.row(split ? 40 : 48));
+
         LinearLayout body = ui.stack(!split);
         root.addView(body, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
         FrameLayout panel = new FrameLayout(a);
@@ -120,6 +133,13 @@ final class TrackerView {
         FrameLayout.LayoutParams filter = ui.floating(Gravity.TOP | Gravity.START, 16);
         filter.height = ui.dp(48);
         panel.addView(period, filter);
+
+        layers=ui.button("Layers",0,WHITE,PINE);
+        layers.setElevation(ui.dp(4));
+        FrameLayout.LayoutParams layersLp=ui.floating(Gravity.TOP|Gravity.START,16);
+        layersLp.topMargin=ui.dp(74);
+        layersLp.height=ui.dp(43);
+        panel.addView(layers,layersLp);
 
         LinearLayout zoom = ui.stack(true);
         zoom.setBackground(ui.box(WHITE, 15));
@@ -227,6 +247,19 @@ final class TrackerView {
         selection.addView(coord, ui.row(52));
         summary.addView(selection, ui.row(MATCH_PARENT));
 
+        playback=ui.stack(false);
+        play=ui.button("Play",0,PINE,WHITE);
+        rate=ui.button("10×",0,CLOUD,INK);
+        done=ui.button("End",0,CLOUD,INK);
+        scrub=new android.widget.SeekBar(a);
+        scrub.setContentDescription("Replay position");
+        playback.addView(play,ui.dp(72),ui.dp(48));
+        playback.addView(scrub,ui.flex(48));
+        playback.addView(rate,ui.dp(65),ui.dp(48));
+        playback.addView(done,ui.dp(59),ui.dp(48));
+        playback.setVisibility(View.GONE);
+        sheet.addView(playback,ui.row(56));
+
         LinearLayout buttons = ui.stack(false);
         record = ui.button("", R.drawable.ic_record, PINE, WHITE);
         buttons.addView(record, ui.flex(56));
@@ -235,6 +268,14 @@ final class TrackerView {
         save.setMarginStart(ui.dp(12));
         buttons.addView(export, save);
         sheet.addView(buttons, ui.row(62));
+    }
+
+    private TextView tab(LinearLayout nav,String name) {
+        TextView t=ui.button(name,0,WHITE,PINE);
+        t.setPadding(ui.dp(2),0,ui.dp(2),0);
+        ui.singleLine(t,11,14);
+        nav.addView(t,ui.flex(MATCH_PARENT));
+        return t;
     }
 
     private ImageView step(LinearLayout parent, int image, String description, int offset) {
@@ -297,6 +338,8 @@ final class TrackerView {
 
     void display(Track track, TimeRange range, int selected, Status state, boolean loading) {
         index = selected;
+        int interval = Prefs.seconds(ui.activity);
+        battery.setText("GPS · "+PowerLog.label(interval));
         boolean hasPoints = track.count > 0;
         period.setText(rangeTitle(range));
         period.setContentDescription("Choose time period, " + rangeTitle(range));
@@ -315,7 +358,7 @@ final class TrackerView {
             String accuracy = Float.isNaN(point.accuracy) ? "" : "   ·   ±" + Math.round(point.accuracy) + " m";
             coord.setText(ui.activity.getString(R.string.coordinates,
                     format(point.time, "EEE, MMM d, yyyy  ·  z"), accuracy,
-                    String.format(Locale.US, "%.6f,  %.6f", point.lat, point.lon)));
+                    String.format(Locale.US, "%.5f, %.5f", point.lat, point.lon)+"   ·   "+Journey.speed(point.speed)));
             coord.setTextIsSelectable(true);
         } else if (hasPoints) {
             String distance = track.distance < 1000 ? Math.round(track.distance) + " m" :
@@ -340,7 +383,7 @@ final class TrackerView {
         } else if (state != Status.OFF) {
             message("Waiting for GPS", "Your route will appear here as soon as a signal is available.");
         } else {
-            message("Ready to track", "Save a GPS point every 5 seconds, even when your screen is off.");
+            message("Ready to track", "GPS interval · "+PowerLog.label(interval)+". Keep tracking even when your screen is off.");
         }
     }
 

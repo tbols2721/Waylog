@@ -21,14 +21,20 @@ import org.osmdroid.util.GeoPoint;
 import static app.waylog.tracker.TimeRange.Kind;
 import static app.waylog.tracker.WaylogApp.Status;
 
-public final class MainActivity extends Activity implements WaylogApp.Observer {
+public final class MainActivity extends androidx.fragment.app.FragmentActivity implements WaylogApp.Observer {
     private static final int LOCATION = 10, NOTIFY = 11, SAVE = 12;
-    private WaylogApp app;
-    private Ui ui;
-    private TrackerView screen;
-    private TimeRange range, pendingExport;
-    private Track track = new Track();
-    private int selected = -1;
+    WaylogApp app;
+    Ui ui;
+    TrackerView screen;
+    TimeRange range, pendingExport;
+    Track track = new Track();
+    int selected = -1;
+    Guard guard;
+    DataPanel data;
+    Explore explore;
+    PowerPanel power;
+    Replay player;
+    private Exchange.Format format=Exchange.Format.JSON;
     private long restoreId = -1;
     private CancellationSignal loading;
     private boolean reloadAfterRead;
@@ -48,12 +54,26 @@ public final class MainActivity extends Activity implements WaylogApp.Observer {
             restoreId = saved.getLong("fixId", -1);
         }
         setContentView(screen.root);
+        guard=new Guard(this);
+        data=new DataPanel(this);
+        explore=new Explore(this);
+        power=new PowerPanel(this);
+        player=new Replay(this);
+        if (saved!=null) format=Exchange.Format.valueOf(saved.getString("format","JSON"));
+        screen.timeline.setOnClickListener(v->explore.timeline(null));
+        screen.insights.setOnClickListener(v->explore.stats());
+        screen.battery.setOnClickListener(v->power.show());
+        screen.layers.setOnClickListener(v->explore.layers());
+        screen.replay.setOnClickListener(v->player.begin());
+        screen.overlay.longPress=(lat,lon)->explore.editPlace(null,lat,lon);
+        explore.applyLayers();
         screen.period.setOnClickListener(v -> new RangePicker(ui, screen, this::changeRange).show(range));
         screen.more.setOnClickListener(v -> menu());
         screen.record.setOnClickListener(v -> {
             if (app.status != Status.OFF) {
                 startService(new Intent(this, TrackingService.class).setAction(TrackingService.STOP));
-            } else requestTracking();
+            } else if (app.exporting) app.message("Wait for the file operation to finish.");
+            else requestTracking();
         });
         screen.status.setOnClickListener(v -> {
             if (app.status == Status.NO_GPS) openSettings(Settings.ACTION_LOCATION_SOURCE_SETTINGS, null);
@@ -72,7 +92,7 @@ public final class MainActivity extends Activity implements WaylogApp.Observer {
         });
         screen.attribution.setOnClickListener(v -> {
             try {
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.openstreetmap.org/copyright")));
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(explore.creditLink())));
             } catch (ActivityNotFoundException e) {
                 app.message("© OpenStreetMap contributors · openstreetmap.org/copyright");
             }
@@ -96,6 +116,7 @@ public final class MainActivity extends Activity implements WaylogApp.Observer {
 
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
+        out.putString("format",format.name());
         saveRange(out, "selected", range);
         saveRange(out, "export", pendingExport);
         out.putLong("fixId", selected >= 0 ? track.fixes.get(selected).id : restoreId);
@@ -113,6 +134,7 @@ public final class MainActivity extends Activity implements WaylogApp.Observer {
     @Override protected void onResume() {
         super.onResume();
         screen.map.onResume();
+        guard.requireUnlock();
     }
 
     @Override protected void onPause() {
@@ -121,6 +143,8 @@ public final class MainActivity extends Activity implements WaylogApp.Observer {
     }
 
     @Override protected void onStop() {
+        guard.stop();
+        player.pause();
         if (follow && selected < 0) fitOnLoad = true;
         if (app.observer == this) app.observer = null;
         app.main.removeCallbacks(refreshTime);
@@ -146,7 +170,8 @@ public final class MainActivity extends Activity implements WaylogApp.Observer {
         }
     }
 
-    private void changeRange(TimeRange value) {
+    void changeRange(TimeRange value) {
+        player.end();
         range = value;
         selected = -1;
         restoreId = -1;
@@ -229,10 +254,12 @@ public final class MainActivity extends Activity implements WaylogApp.Observer {
 
     private void display() {
         screen.display(track, range, selected, app.status, loading != null);
+        if (player!=null) player.sync();
     }
 
-    private void select(int position) {
+    void select(int position) {
         if (position >= track.fixes.size()) return;
+        if (position<0 && player!=null) player.end();
         selected = position;
         if (position >= 0) {
             follow = false;
@@ -326,21 +353,22 @@ public final class MainActivity extends Activity implements WaylogApp.Observer {
     }
 
     private void exportOptions() {
-        Ui.Sheet sheet = ui.new Sheet("Export JSON");
+        Ui.Sheet sheet = ui.new Sheet("Export data");
         sheet.option("Selected period", screen.rangeTitle(range) + "  ·  " +
                         String.format(java.util.Locale.getDefault(), "%,d points", track.count), R.drawable.ic_calendar, false,
-                () -> createFile(range.refreshed()));
+                () -> data.choose(range.refreshed()));
         sheet.option("All history", "Every saved GPS point across all dates", R.drawable.ic_history,
-                false, () -> createFile(TimeRange.preset(Kind.ALL)));
+                false, () -> data.choose(TimeRange.preset(Kind.ALL)));
         sheet.show();
     }
 
-    private void createFile(TimeRange window) {
+    void createFile(TimeRange window,Exchange.Format selectedFormat) {
+        format=selectedFormat;
         pendingExport = window;
         String suffix = window.kind == Kind.ALL ? "all" : screen.format(window.start, "yyyyMMdd-HHmm");
         Intent pick = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                .setType("application/json")
-                .putExtra(Intent.EXTRA_TITLE, "waylog-" + suffix + ".json");
+                .setType(format.mime)
+                .putExtra(Intent.EXTRA_TITLE, "waylog-" + suffix + "." + format.extension);
         try { startActivityForResult(pick, SAVE); }
         catch (ActivityNotFoundException e) {
             pendingExport = null;
@@ -350,29 +378,41 @@ public final class MainActivity extends Activity implements WaylogApp.Observer {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request != SAVE) return;
+        if (request != SAVE) {
+            if (result==RESULT_OK && data!=null && data.getData()!=null) {
+                Uri uri=data.getData();
+                guard.afterUnlock(()->this.data.result(request,uri));
+            }
+            return;
+        }
         if (result == RESULT_OK && pendingExport != null && data != null && data.getData() != null) {
-            app.export(data.getData(), pendingExport);
+            TimeRange chosen=pendingExport;
+            Exchange.Format kind=format;
+            guard.afterUnlock(()->app.export(data.getData(), chosen,kind));
         }
         pendingExport = null;
     }
 
     private void menu() {
-        PopupMenu menu = new PopupMenu(this, screen.more);
-        menu.getMenu().add("Tracking & privacy").setOnMenuItemClickListener(item -> { about(); return true; });
-        menu.getMenu().add("Delete history…").setOnMenuItemClickListener(item -> { deleteAll(); return true; });
-        menu.show();
+        Ui.Sheet sheet=ui.new Sheet("Waylog");
+        sheet.option("GPS & battery","Interval, battery saver and measured drain",0,false,power::show);
+        sheet.option("Saved places & visits","Search an area and manage private zones",0,false,explore::places);
+        sheet.option("Data & privacy","GitHub, backups, import and app lock",0,false,data::options);
+        sheet.option("Resume after restart",Prefs.prefs(this).getBoolean("resume",false) ? "On" : "Off",0,false,power::reboot);
+        sheet.option("Tracking & privacy",null,0,false,this::about);
+        sheet.option("Delete history…",null,0,false,this::deleteAll);
+        sheet.show();
     }
 
     private void about() {
         new AlertDialog.Builder(this).setTitle("Tracking & privacy")
-                .setMessage("Waylog requests a GPS fix every 5 seconds while tracking, including when the screen is off. " +
+                .setMessage("Waylog requests fixes at your selected interval, including when the screen is off. " +
                         "GPS availability and battery settings can cause gaps. Frequent GPS use consumes battery. " +
-                        "Stop tracking here or in the notification. Start again after a reboot.\n\n" +
-                        "Your track history stays in this app until you export or delete it. OpenStreetMap receives " +
+                        "Stop tracking here or in the notification. Enable resume after restart to continue after a reboot.\n\n" +
+                        "Your history stays in this app unless you enable a backup or export. Your map provider receives " +
                         "requests for the map areas you view. Exported files contain precise locations.\n\n" +
                         "Times on the map use your phone’s current time zone. Tap a line for the nearest saved point. " +
-                        "Distance and tracked time exclude breaks longer than 30 seconds.")
+                        "Distance and tracked time exclude breaks longer than 30 seconds or 2.5 sampling intervals, whichever is longer.")
                 .setPositiveButton("Done", null).show();
     }
 
@@ -381,7 +421,7 @@ public final class MainActivity extends Activity implements WaylogApp.Observer {
             app.message("Stop tracking and finish any export before deleting history.");
             return;
         }
-        new AlertDialog.Builder(this).setTitle("Delete all GPS history?")
+        AlertDialog confirm=new AlertDialog.Builder(this).setTitle("Delete all GPS history?")
                 .setMessage("This permanently deletes every recorded point on this device, across all dates. " +
                         "Exported files won’t be affected.")
                 .setNegativeButton("Cancel", null)
@@ -395,6 +435,7 @@ public final class MainActivity extends Activity implements WaylogApp.Observer {
                     } catch (RuntimeException e) {
                         app.main.post(() -> app.message("Couldn’t delete history. Please try again."));
                     }
-                })).show();
+                })).create();
+        if (guard.show(confirm)) confirm.show();
     }
 }

@@ -1,0 +1,264 @@
+package app.waylog.tracker;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.location.Location;
+import android.database.sqlite.SQLiteDatabase;
+import android.util.Xml;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.xmlpull.v1.XmlPullParser;
+import java.io.*;
+import java.net.URL;
+import java.net.HttpURLConnection;
+import android.util.Base64;
+import java.util.Collections;
+import java.util.function.BooleanSupplier;
+import java.time.LocalDate;
+import java.time.ZoneId;
+
+import static org.junit.Assert.*;
+
+@RunWith(AndroidJUnit4.class)
+public class ExchangeTest {
+    private static final String FILE = "exchange-test.db";
+    private static final long START = 1_800_000_000_000L;
+    private final TimeRange all = TimeRange.preset(TimeRange.Kind.ALL);
+    private final Journey.Place home = new Journey.Place("Private", 41.882, -87, 30, true);
+    private Context context;
+    private TrackStore store;
+    private SharedPreferences tags;
+
+    @Before public void setup() {
+        context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        context.deleteDatabase(FILE);
+        store = new TrackStore(context, FILE);
+        tags = context.getSharedPreferences("test-tags", Context.MODE_PRIVATE);
+    }
+    @After public void cleanup() {
+        store.close();
+        context.deleteDatabase(FILE);
+        tags.edit().clear().commit();
+    }
+    private void save(int seconds, double latitude) {
+        Location loc = new Location("gps");
+        loc.setTime(START + seconds*1000L);
+        loc.setLatitude(latitude);
+        loc.setLongitude(-87);
+        store.save(4, loc, 60);
+    }
+    private String export(Exchange.Format format, int expected) throws IOException {
+        StringWriter doc = new StringWriter();
+        assertEquals(expected, Exchange.write(store, all, doc, format, Collections.singletonList(home), tags));
+        assertFalse(doc.toString().contains("41.882"));
+        return doc.toString();
+    }
+
+    @Test public void privatePointsNeverAppearOrBridgeSegments() throws Exception {
+        save(0, 41.880);
+        save(60, 41.882);
+        save(120, 41.885);
+        String doc = export(Exchange.Format.JSON, 2);
+        JSONObject second = new JSONObject(doc).getJSONArray("points").getJSONObject(1);
+        assertTrue(second.getBoolean("segmentStart"));
+        assertTrue(second.getBoolean("breakBefore"));
+        assertEquals(60, second.getInt("intervalSeconds"));
+        assertEquals(3, export(Exchange.Format.CSV, 2).split("\r\n").length);
+        JSONArray features = new JSONObject(export(Exchange.Format.GEOJSON, 2)).getJSONArray("features");
+        assertEquals(-87, features.getJSONObject(0).getJSONObject("geometry").getJSONArray("coordinates").getDouble(0), 0);
+        assertEquals(2, features.length());
+        String gpx = export(Exchange.Format.GPX, 2);
+        XmlPullParser parser = Xml.newPullParser();
+        parser.setInput(new StringReader(gpx));
+        int segments = 0;
+        while (parser.next()!=XmlPullParser.END_DOCUMENT)
+            if (parser.getEventType()==XmlPullParser.START_TAG && "trkseg".equals(parser.getName())) segments++;
+        assertEquals(2, segments);
+        export(Exchange.Format.MILEAGE, 0);
+        store.delete(all);
+        assertEquals(2, Exchange.merge(store, new StringReader(doc)));
+        assertEquals(0, Exchange.merge(store, new StringReader(doc)));
+        assertEquals(0, store.load(all, null).duration);
+    }
+
+    @Test public void reportsUseTripPurpose() throws Exception {
+        save(0, 41.88);
+        save(60, 41.89);
+        tags.edit().putString("trip.4."+START, "Business").commit();
+        assertTrue(export(Exchange.Format.MILEAGE, 1).contains(",Driving,Business,"));
+    }
+
+    @Test public void invalidFilesRollBackAllInserts() throws Exception {
+        save(0, 41.8);
+        save(60, 41.9);
+        JSONObject data = new JSONObject(export(Exchange.Format.JSON, 2));
+        store.delete(all);
+        data.put("pointCount", 3);
+        assertThrows(IOException.class, () -> Exchange.merge(store, new StringReader(data.toString())));
+        assertEquals(0, store.load(all, null).count);
+        data.put("pointCount", 2);
+        data.getJSONArray("points").getJSONObject(1).put("latitude", 91);
+        assertThrows(IOException.class, () -> Exchange.merge(store, new StringReader(data.toString())));
+        assertEquals(0, store.load(all, null).count);
+    }
+
+    @Test public void backupProtectsFullHistoryAndRejectsCorruption() throws Exception {
+        for (int i=0; i<250; i++) save(i, 41.882);
+        String password = "demo passphrase for this test";
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (Writer writer = Vault.encrypt(out, password)) { store.export(all, writer); }
+        byte[] bytes = out.toByteArray();
+        assertTrue(bytes.length>65536);
+        assertFalse(out.toString("ISO-8859-1").contains("41.882"));
+        store.delete(all);
+        assertThrows(IOException.class, () -> restore(bytes, "wrong passphrase"));
+        assertEquals(250, restore(bytes, password));
+        store.delete(all);
+        bytes[bytes.length-1] ^= 1;
+        assertThrows(IOException.class, () -> restore(bytes, password));
+        assertEquals(0, store.load(all, null).count);
+    }
+    private long restore(byte[] bytes, String password) throws Exception {
+        try (Reader r = Vault.decrypt(new ByteArrayInputStream(bytes), password)) {
+            return Exchange.merge(store, r);
+        }
+    }
+
+    @Test public void androidKeystoreRoundTrip() throws Exception {
+        String purpose = "exchange-test-secret";
+        String plain = "synthetic credential for testing";
+        String sealed = Vault.seal(purpose, plain);
+        assertFalse(sealed.contains(plain));
+        Prefs.prefs(context).edit().putString(purpose, sealed).commit();
+        try { assertEquals(plain, Vault.open(context, purpose)); }
+        finally { Prefs.prefs(context).edit().remove(purpose).commit(); }
+    }
+
+    @Test public void upgradeRetainsOriginalCadenceAndFixes() {
+        try (SQLiteDatabase db = context.openOrCreateDatabase(FILE, 0, null)) {
+            db.execSQL("CREATE TABLE fixes(id INTEGER PRIMARY KEY,session INTEGER,time_ms INTEGER,latitude REAL,longitude REAL,"+
+                    "accuracy_m REAL,altitude_m REAL,speed_mps REAL,bearing_deg REAL,offset_seconds INTEGER)");
+            db.execSQL("INSERT INTO fixes VALUES(1,4,1000,42,-87,3,NULL,NULL,NULL,0)");
+            db.setVersion(1);
+        }
+        Track t = store.load(all, null);
+        assertEquals(1, t.count);
+        assertEquals(5, t.last().interval);
+        assertFalse(t.last().breakBefore);
+    }
+
+    @Test public void dailyUploadRetriesLostReplySkipsPrivateAndEmptyDaysAndWaitsForMidnight() throws Exception {
+        ZoneId zone = ZoneId.of("America/Chicago");
+        LocalDate day = LocalDate.of(2026, 3, 8); // 23-hour day
+        long start = day.atStartOfDay(zone).toInstant().toEpochMilli();
+        tags.edit().putString("folder", "abc").putLong("repoId", 7).putString("next", day.toString()).commit();
+        for (int hour : new int[]{-1, 0, 1, 22, 23, 96}) {
+            Location loc = new Location("gps");
+            loc.setLatitude(hour == 1 || hour == 23 ? 41.882 : 41.9);
+            loc.setLongitude(-87);
+            loc.setTime(start + hour*3600000L);
+            store.save(4, loc, 5);
+        }
+        class Server implements DailyExport.Destination {
+            String saved;
+            int attempts;
+            @Override public boolean alreadySaved(String path, long id, String digest) {
+                assertEquals("waylog/abc/2026-03-08.json", path);
+                return digest.equals(saved);
+            }
+            @Override public void upload(File file, String path, long id, BooleanSupplier active) throws Exception {
+                assertEquals(7, id);
+                assertEquals("waylog/abc/2026-03-08.json", path);
+                assertTrue(active.getAsBoolean());
+                String json = new String(java.nio.file.Files.readAllBytes(file.toPath()), "UTF-8");
+                assertFalse(json.contains("41.882"));
+                assertEquals(2, new JSONObject(json).getInt("pointCount"));
+                try (InputStream in = new FileInputStream(file)) { saved = DailyExport.digest(in); }
+                attempts++;
+                throw new IOException("Connection dropped after commit");
+            }
+            void runUntil(LocalDate today, boolean active) throws Exception {
+                DailyExport.send(store, tags, context.getCacheDir(), () -> Collections.singletonList(home),
+                        today, zone, this, () -> active);
+            }
+        }
+        Server server = new Server();
+        server.runUntil(day, true);
+        server.runUntil(day.plusDays(4), false);
+        assertEquals(0, server.attempts);
+        assertThrows(IOException.class, () -> server.runUntil(day.plusDays(4), true));
+        assertEquals(day.toString(), tags.getString("next", ""));
+        assertNotNull(tags.getString("pending", null));
+        server.runUntil(day.plusDays(4), true);
+        assertEquals(1, server.attempts);
+        assertEquals(day.plusDays(4).toString(), tags.getString("next", ""));
+        assertFalse(tags.contains("pending"));
+    }
+    @Test public void githubSendsOnlyVerifiedPrivateFilesAndDoesNotFollowRedirects() throws Exception {
+        class Server extends HttpURLConnection {
+            final ByteArrayOutputStream sent = new ByteArrayOutputStream();
+            final boolean privateRepo;
+            Server(URL url, boolean privateRepo) { super(url); this.privateRepo = privateRepo; }
+            public void connect() {}
+            public void disconnect() {}
+            public boolean usingProxy() { return false; }
+            public int getResponseCode() {
+                assertFalse(getInstanceFollowRedirects());
+                assertEquals("https", getURL().getProtocol());
+                assertEquals("api.github.com", getURL().getHost());
+                if (getRequestMethod().equals("PUT")) {
+                    assertEquals("/repos/test/private/contents/waylog/abc/2026-12-01.json", getURL().getPath());
+                    assertEquals(sent.size(), fixedContentLengthLong);
+                    return 201;
+                }
+                return 200;
+            }
+            public OutputStream getOutputStream() { return sent; }
+            public InputStream getInputStream() throws IOException {
+                String reply = "{\"full_name\":\"test/private\",\"id\":42,\"visibility\":\"private\",\"private\":"+privateRepo+"}";
+                return new ByteArrayInputStream(reply.getBytes("UTF-8"));
+            }
+        }
+        java.util.List<Server> calls = new java.util.ArrayList<>();
+        String path = "waylog/abc/2026-12-01.json";
+        File file = File.createTempFile("test", ".json", context.getCacheDir());
+        try {
+            byte[] payload = new byte[90001];
+            new java.util.Random(43).nextBytes(payload);
+            try (FileOutputStream out = new FileOutputStream(file)) { out.write(payload); }
+            GithubExport github = new GithubExport("test/private", "synthetic_test_credential", url -> {
+                Server s = new Server(url, calls.isEmpty());
+                calls.add(s);
+                return s;
+            });
+            github.upload(file, path, 42, () -> true);
+            assertEquals(2, calls.size());
+            JSONObject body = new JSONObject(calls.get(1).sent.toString("UTF-8"));
+            assertArrayEquals(payload, Base64.decode(body.getString("content"), Base64.DEFAULT));
+            assertThrows(GithubExport.Rejected.class, () -> github.upload(file, path, 42, () -> true));
+            assertEquals(3, calls.size());
+            assertEquals(0, calls.get(2).sent.size());
+        } finally { file.delete(); }
+    }
+
+    @Test public void batteryRankingIgnoresUnlearnedSettings() {
+        SharedPreferences data = context.getSharedPreferences("battery-test", Context.MODE_PRIVATE);
+        data.edit().clear().putLong("time5", 3600000).putInt("drop5", 6)
+                .putLong("time1", 60000).putInt("drop1", 3).commit();
+        PowerLog log = new PowerLog(context, data);
+        assertEquals(0, log.fastest());
+        data.edit().putLong("time60", 3600000).putInt("drop60", 4).commit();
+        assertEquals(5, log.fastest());
+        data.edit().putLong("time1", 1800000).putInt("drop1", 4).commit();
+        assertEquals(1, log.fastest());
+        log.clear();
+        assertEquals(0, log.fastest());
+    }
+}
