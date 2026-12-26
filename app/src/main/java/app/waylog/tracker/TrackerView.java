@@ -324,7 +324,7 @@ final class TrackerView {
                 waiting ? 0xffffefcf : MINT, 20));
         status.setTextColor(tone);
         status.setText(switch (state) {
-            case WAITING -> "Finding GPS";
+            case WAITING -> ((WaylogApp)ui.activity.getApplication()).inPrivateZone ? "Private" : "Finding GPS";
             case RECORDING -> "Tracking";
             case NO_GPS -> "GPS off";
             case OFF -> "Stopped";
@@ -338,8 +338,9 @@ final class TrackerView {
 
     void display(Track track, TimeRange range, int selected, Status state, boolean loading) {
         index = selected;
-        int interval = Prefs.seconds(ui.activity);
-        battery.setText("GPS · "+PowerLog.label(interval));
+        WaylogApp current=(WaylogApp) ui.activity.getApplication();
+        int interval = current.activeSeconds>0 ? current.activeSeconds : Prefs.seconds(ui.activity);
+        battery.setText((Prefs.prefs(ui.activity).getBoolean("adaptive",false)?"Auto · ":"GPS · ")+PowerLog.label(interval));
         boolean hasPoints = track.count > 0;
         period.setText(rangeTitle(range));
         period.setContentDescription("Choose time period, " + rangeTitle(range));

@@ -12,13 +12,17 @@ final class Journey {
         final String name;
         final double lat, lon;
         final int radius;
-        final boolean hidden;
+        final boolean hidden, block;
         Place(String name, double lat, double lon, int radius, boolean hidden) {
+            this(name,lat,lon,radius,hidden,false);
+        }
+        Place(String name, double lat, double lon, int radius, boolean hidden, boolean block) {
+            this.block = block;
             this.name = name;
             this.lat = lat;
             this.lon = lon;
             this.radius = radius;
-            this.hidden = hidden;
+            this.hidden = hidden || block;
         }
         boolean contains(Track.Fix f) {
             return Track.meters(lat, lon, f.lat, f.lon) <= radius;
@@ -50,7 +54,9 @@ final class Journey {
     private Leg moving, candidate, visit;
     private Track.Fix last;
     private final Place target;
-    Journey(Place target) { this.target = target; }
+    private final android.content.SharedPreferences edits;
+    Journey(Place target) { this(target,null); }
+    Journey(Place target,android.content.SharedPreferences edits) { this.target=target;this.edits=edits; }
 
     void accept(Track.Fix f) {
         boolean join = last != null && Track.joins(last, f);
@@ -79,6 +85,12 @@ final class Journey {
             } else visit.add(f);
         } else visit = null;
         last = f;
+        if (join && edits!=null && edits.contains(Journal.mark(f))) {
+            finish();
+            last=f;
+            moving=new Leg(f,false);
+            candidate=new Leg(f,true);
+        }
     }
 
     void finish() {

@@ -50,7 +50,12 @@ final class TrackStore extends SQLiteOpenHelper {
     }
 
     Track.Fix save(long session, Location location, int seconds) {
+        return save(session,location,seconds,false);
+    }
+
+    Track.Fix save(long session, Location location, int seconds, boolean gap) {
         ContentValues row = new ContentValues();
+        row.put("break_before",gap ? 1 : 0);
         row.put("interval_s",seconds);
         long time = location.getTime();
         row.put("time_ms", time);
@@ -64,8 +69,10 @@ final class TrackStore extends SQLiteOpenHelper {
         if (location.hasSpeed()) row.put("speed_mps", location.getSpeed());
         if (location.hasBearing()) row.put("bearing_deg", location.getBearing());
         long id = getWritableDatabase().insertOrThrow("fixes", null, row);
-        return new Track.Fix(id, session, time, location.getLatitude(), location.getLongitude(),
+        Track.Fix fix = new Track.Fix(id, session, time, location.getLatitude(), location.getLongitude(),
                 location.hasAccuracy() ? location.getAccuracy() : Float.NaN, location.hasSpeed() ? location.getSpeed() : Float.NaN,seconds);
+        fix.breakBefore = gap;
+        return fix;
     }
 
     private String[] args(TimeRange range) {
@@ -79,10 +86,15 @@ final class TrackStore extends SQLiteOpenHelper {
     }
 
     Cursor cursor(TimeRange range, CancellationSignal signal) {
+        return cursor(range,signal,0,lastId());
+    }
+    long lastId() {
+        return DatabaseUtils.longForQuery(getReadableDatabase(),"SELECT coalesce(max(id),0) FROM fixes",null);
+    }
+    Cursor cursor(TimeRange range,CancellationSignal signal,long after,long maxId) {
         SQLiteDatabase db = getReadableDatabase();
-        long maxId = DatabaseUtils.longForQuery(db, "SELECT coalesce(max(id),0) FROM fixes", null);
-        return db.query(false,"fixes", EXPORT_COLUMNS, WINDOW + " AND id <= ?",
-                new String[]{Long.toString(range.start),Long.toString(range.end),Long.toString(maxId)},
+        return db.query(false,"fixes", EXPORT_COLUMNS, WINDOW + " AND id <= ? AND id > ?",
+                new String[]{Long.toString(range.start),Long.toString(range.end),Long.toString(maxId),Long.toString(after)},
                 null,null,ORDER,null,signal);
     }
 

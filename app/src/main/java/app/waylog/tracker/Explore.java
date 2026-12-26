@@ -24,9 +24,10 @@ final class Explore {
     }
     private void scan(TimeRange range, Journey.Place target, Consumer<Journey> show) {
         app.reads.execute(()->{
-            Journey route=new Journey(target);
+            Journey route=new Journey(target,target==null?prefs:null);
             app.store.scan(range,null,Collections.emptyList(),route::accept);
             route.finish();
+            if (target==null) Journal.join(route.legs,prefs);
             app.main.post(()->{ if (a.guard.visible()) show.accept(route); });
         });
     }
@@ -44,17 +45,25 @@ final class Explore {
             for (int i=0;i<items.length;i++) {
                 Journey.Leg leg=legs.get(i);
                 String label=leg.stop ? (target==null ? "Stop · "+Journey.near(leg.start,places) : "Visit") :
-                        leg.mode()+" · "+Journey.distance(leg.meters);
+                        Journal.mode(prefs,leg)+" · "+Journey.distance(leg.meters);
+                String titleEdit=prefs.getString(Journal.key(leg,"name"),"");
+                if (!titleEdit.isEmpty() && target==null) label=titleEdit+" · "+label;
                 items[i]=view.format(leg.start.time,"MMM d")+"   "+view.time(leg.start.time,false)+" – "+
                         view.time(leg.end.time,false)+"\n"+label+"  ·  "+Journey.duration(leg.duration());
             }
             AlertDialog dialog=new AlertDialog.Builder(a).setTitle(title).setItems(items,(d,i)->{
                 Journey.Leg leg=legs.get(i);
+                Track.Fix selected=a.selected>=0?a.track.fixes.get(a.selected):null;
                 a.changeRange(TimeRange.custom(leg.start.time,leg.end.time+1));
-                Ui.Sheet s=ui.new Sheet(leg.stop ? "Visit" : leg.mode());
+                Ui.Sheet s=ui.new Sheet(leg.stop ? "Visit" : Journal.mode(prefs,leg));
                 s.line(view.format(leg.start.time,"MMM d, yyyy")+" · "+Journey.duration(leg.duration()),true);
                 s.line("Arrived  "+view.time(leg.start.time,true)+"\nEnded  "+view.time(leg.end.time,true)+"\n"+
                         Journey.near(leg.start,places)+(leg.stop?"":"  →  "+Journey.near(leg.end,places)),false);
+                if (target==null) {
+                    String name=prefs.getString(Journal.key(leg,"name"),"");
+                    s.option("Edit trip & notes",name.isEmpty()?"Name, photo, category, activity and boundaries":name,0,false,
+                            ()->a.journal.edit(leg,i+1<legs.size()?legs.get(i+1):null,selected));
+                }
                 if (!leg.stop) {
                     s.line("Mileage purpose",true);
                     for (String tag : new String[]{"Business","Personal","Unclassified"}) {
@@ -124,14 +133,19 @@ final class Explore {
         double lon=index>=0?a.track.fixes.get(index).lon:center.getLongitude();
         s.line("Search all history around a location. Long-press the map to pick any spot, or select a point on your route.",false);
         s.option(index>=0?"Use selected point":"Use map center",String.format(Locale.US,"%.5f, %.5f",lat,lon),0,false,()->editPlace(null,lat,lon));
+        s.option("Discover frequent places","Suggest locations from repeated stops",0,false,()->
+                scan(TimeRange.preset(TimeRange.Kind.ALL),null,j->a.journal.discover(j,Prefs.places(a))));
         for (Journey.Place p:Prefs.places(a)) {
-            s.option(p.name,p.radius+" m"+(p.hidden?"  ·  Private zone":""),0,false,()->editPlace(p,p.lat,p.lon));
+            s.option(p.name,p.radius+" m"+(p.block?"  ·  No recording":p.hidden?"  ·  Private zone":""),0,false,()->editPlace(p,p.lat,p.lon));
         }
         s.show();
     }
     void editPlace(Journey.Place old,double lat,double lon) {
+        editPlace(old,lat,lon,"");
+    }
+    void editPlace(Journey.Place old,double lat,double lon,String suggested) {
         Ui.Sheet s=ui.new Sheet(old==null?"Find or save a place":"Edit place");
-        EditText name=s.input("Name, e.g. Home",old==null?"":old.name,false);
+        EditText name=s.input("Name, e.g. Home",old==null?suggested:old.name,false);
         s.line("Latitude, longitude",false);
         EditText point=s.input("Coordinates",lat+", "+lon,false);
         s.line("Radius in meters",false);
@@ -141,7 +155,16 @@ final class Explore {
         hidden.setText("Private zone · exclude from exports");
         hidden.setChecked(old!=null && old.hidden);
         s.content.addView(hidden,ui.row(54));
-        s.line("Private zones keep these points on your phone and in encrypted backups. Manual and GitHub exports omit them. Nearby points can still suggest where you were.",false);
+        CheckBox block=new CheckBox(a);
+        block.setText("Do not record inside this zone");
+        block.setChecked(old!=null && old.block);
+        hidden.setEnabled(!block.isChecked());
+        block.setOnCheckedChangeListener((v,checked)->{
+            if (checked) hidden.setChecked(true);
+            hidden.setEnabled(!checked);
+        });
+        s.content.addView(block,ui.row(54));
+        s.line("Private zones omit existing points from exports. Do not record also discards new fixes inside the zone. GPS still checks for departure. Nearby points may reveal the area.",false);
         Consumer<Boolean> use=save->{
             try {
                 String[] pair=point.getText().toString().split(",");
@@ -151,7 +174,7 @@ final class Explore {
                 if (pair.length!=2 || !(Math.abs(x)<=90) || !(Math.abs(y)<=180) || r<10 || r>100000)
                     throw new IllegalArgumentException();
                 if (save && label.isEmpty()) { app.message("Enter a name first.");return; }
-                Journey.Place p=new Journey.Place(label.isEmpty()?"Search area":label,x,y,r,hidden.isChecked());
+                Journey.Place p=new Journey.Place(label.isEmpty()?"Search area":label,x,y,r,hidden.isChecked(),block.isChecked());
                 if (save) {
                     ArrayList<Journey.Place> list=Prefs.places(a);
                     if (old!=null) list.removeIf(item->item.name.equalsIgnoreCase(old.name));
@@ -188,6 +211,7 @@ final class Explore {
                 style.equals(prefs.getString("style","Streets")),()->{
                     prefs.edit().putString("style",style).apply(); applyLayers();
                 });
+        s.option("Offline streets","Download and install a region",0,"Offline".equals(prefs.getString("style","")),a.offline::options);
         boolean offline=prefs.getBoolean("offline",false);
         s.option("Cached maps only · "+(offline?"On":"Off"),
                 "Stop requesting new street and satellite tiles. The route stays visible without a base map.",
@@ -207,7 +231,10 @@ final class Explore {
     String creditLink() { return satellite()?"https://cloudless.eox.at/":"https://www.openstreetmap.org/copyright"; }
     void applyLayers() {
         boolean sat=satellite();
-        view.map.setUseDataConnection(!prefs.getBoolean("offline",false));
+        boolean local="Offline".equals(prefs.getString("style",""));
+        view.overlay.mode=prefs.getString("line","Route");
+        if (a.offline.apply(local)) { view.map.invalidate();return; }
+        view.map.setUseDataConnection(!local && !prefs.getBoolean("offline",false));
         ITileSource source=sat ? new XYTileSource("EOX2016",0,14,256,".jpg",new String[]{
                 "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/"}) {
             @Override public String getTileURLString(long index) {

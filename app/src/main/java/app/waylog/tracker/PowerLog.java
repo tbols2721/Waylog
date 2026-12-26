@@ -6,7 +6,7 @@ import android.os.SystemClock;
 
 /** Only adjacent, unplugged battery readings taken while the same request is active count. */
 final class PowerLog extends BroadcastReceiver {
-    static final int[] CHOICES = {1, 5, 10, 15, 30, 60, 120, 300};
+    static final int[] CHOICES = {1, 3, 5, 10, 15, 30, 60, 120, 300};
     static final long MIN_TIME = 1_800_000;
     private final Context context;
     private final SharedPreferences data;
@@ -69,6 +69,11 @@ final class PowerLog extends BroadcastReceiver {
     void clear() {
         data.edit().clear().apply();
         lastTime = 0;
+    }
+    int lowestDrain() {
+        int best = 0;
+        for (int s:CHOICES) if (Double.isFinite(rate(s)) && (best==0 || rate(s)<rate(best))) best=s;
+        return fastest()==0?0:best;
     }
     int fastest() {
         int fastest = 0, count = 0;

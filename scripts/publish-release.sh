@@ -40,12 +40,15 @@ cat > build/distribution/notes.md <<NOTES
 
 **New in this release**
 
-- Change GPS intervals from one second to five minutes. Compare observed phone battery drain and turn on battery saver.
-- Explore trips, stops, saved places, playback, activity estimates, heatmaps, satellite imagery and mileage reports.
-- Import JSON, export CSV, GPX or GeoJSON, lock the app, set private zones and schedule encrypted backups.
-- Optionally save each completed day to a private GitHub repository. Daily uploads are off until you enable them.
+- Adaptive GPS, optional accuracy filtering, battery comparisons, tracking health and history retention.
+- Discover frequent places, edit trips and attach notes, categories and photos. Import Google Timeline JSON.
+- Use downloadable Mapsforge regions, no-record zones and endpoint masking for shared files.
+- Create verified encrypted backups with incremental updates. Restore the full archive before later changes.
+- Analyze commutes, compare routes, browse the calendar and search your history in the local browser.
 
-[**Download the local desktop viewer**](https://github.com/$repo/releases/download/$tag/Waylog-viewer.zip). Extract the ZIP. Run Waylog.py with Python 3 for street maps or open Waylog.html directly for an offline route view. Local files stay in your browser. Map requests reveal the viewed area to the tile provider.
+**Upgrading from 1.3** · Daily GitHub exports pause until you set an export passphrase under More options → Data & privacy → Daily GitHub export. New files are encrypted on your phone. Existing JSON files are unchanged. Keep your passphrase for recovery.
+
+[**Download the local desktop viewer**](https://github.com/$repo/releases/download/$tag/Waylog-viewer.zip). Extract the whole ZIP and keep the files together. Run Waylog.py with Python 3 for street maps or open Waylog.html directly for an offline route view. Local files stay in your browser. Map requests reveal the viewed area to the tile provider.
 
 Install over the previous signed release to keep your history. Protect exported files because they contain precise locations.
 

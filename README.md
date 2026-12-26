@@ -25,7 +25,13 @@ The screenshots and [sample JSON file](examples/simulated-route.json) use simula
 
 ### GPS and battery
 
-Tap **GPS · 5 s** to select 1, 5, 10, 15, 30, 60, 120 or 300 seconds. The default is five seconds. Changing the interval while tracking starts a new segment immediately. Battery saver keeps your usual interval and requests at most one fix a minute until you switch it off. Selecting a specific interval also turns off the app's saver.
+Tap **GPS · 5 s** to select 1, 3, 5, 10, 15, 30, 60, 120 or 300 seconds. The default is five seconds. Changing the interval while tracking starts a new segment immediately. Battery saver keeps your usual interval and requests at most one fix a minute until you switch it off. Selecting a specific interval also turns off the app's saver.
+
+**Adaptive GPS** starts at five seconds and estimates motion from GPS. It requests 60 seconds at rest, 15 seconds while walking, five while cycling and three while driving. Faster sampling begins when movement is detected. The app waits before slowing down. It can take up to the current interval to detect a change. Adaptive mode, battery saver and fixed intervals are alternatives.
+
+The optional **GPS quality filter** drops readings with reported horizontal uncertainty over 75 m, rejects jumps over 100 m/s beyond GPS uncertainty, and stabilizes small stationary changes. Keep it off for high-speed travel or when raw fixes matter.
+
+**Battery experiment** helps compare settings and recommends the lowest measured drain after at least two intervals qualify. Results include adaptive time at those intervals. Reset and run fixed settings for a controlled comparison.
 
 One second requests up to 3,600 fixes per hour and usually uses the most power. Five seconds requests 720, one minute requests 60 and five minutes requests 12. These counts describe requests. Actual fixes depend on GPS reception and [Android location and power management](https://developer.android.com/develop/sensors-and-location/location/battery).
 
@@ -34,6 +40,8 @@ One second requests up to 3,600 fixes per hour and usually uses the most power. 
 - Compare similar routes and screen use. Other apps, poor signal and screen brightness affect these measurements. They cannot isolate the GPS chip's consumption. Reset measurements without deleting tracks.
 
 **More options → Resume after restart** is optional. On Android 10 and later, grant background location access in Android Settings, return and enable the switch. Waylog attempts to resume an active recording after a restart if GPS is enabled. [Android startup restrictions](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start) may delay or prevent this. Start again manually after a force stop or a permission change.
+
+**More options → Health & storage** shows missed GPS updates, weak fixes, jumps, drift corrections, gaps in the selected period, and backup status. Database growth is an estimate based on the last seven days. Automatic deletion defaults to off. After confirmation, retention keeps 30, 90, 180 or 365 calendar days. Older fixes may be removed even if they have not yet been backed up.
 
 ## Explore your history
 
@@ -49,31 +57,52 @@ One second requests up to 3,600 fixes per hour and usually uses the most power. 
 - **Layers** offers streets, monochrome, satellite imagery, speed coloring and a heatmap weighted by time spent in each area. **Cached maps only** stops requests for new imagery.
 - Long-press the map or choose **More options → Saved places & visits**. Enter coordinates and a radius, search all visits, or save a named place for later.
 
+- Select a timeline entry and choose **Edit trip & notes** to rename, categorize, attach a reduced photo, update activity or split and merge segments. Select a fix before opening Timeline for a split at that point. Otherwise Waylog uses the nearest interior fix to the midpoint. Only segments with a common boundary can merge. Automatic boundaries can be restored. Edits leave GPS fixes intact.
+- Under **Saved places & visits**, choose **Discover frequent places** to review suggestions for unnamed stops within 120 m on two or more visits.
+- **Layers → Offline streets** opens the [Mapsforge download directory](https://download.mapsforge.org/maps/v5/). Download a regional .map file in the browser, then install it from that menu. One region is stored at a time. The app renders its streets locally using [Mapsforge](https://github.com/mapsforge/mapsforge) and OpenStreetMap data. It does not bulk-download tiles from the public street map service.
+
 ## Privacy and backups
 
-**Private zones** are circles around saved places. For example, save Home with a radius of 200 m and select **Private zone**. The phone retains points inside that circle. Manual exports and GitHub uploads omit them and mark a break in the route. People may still infer a location from nearby points, times or patterns. Adding a zone does not change old files or Git history. Private zones do not hide areas from map tile providers.
+**More options → Saved places & visits** lets you configure two levels of privacy. A private zone excludes points inside its circle from manual exports and GitHub files. **Do not record inside this zone** also discards new GPS fixes in memory before any database write. The GPS receiver still checks for departure. Recording resumes with a line break. Existing points stay on the device and in recovery archives.
 
-Under **More options → Data & privacy** you can enable these options independently.
+**More options → Data & privacy → Sharing privacy** can also hide 100, 250, 500 or 1,000 m around both ends of each selected recording session. A short session may vanish entirely. This applies to shared formats and GitHub. Nearby points and times can still suggest a sensitive location. Privacy changes do not alter previous files, Git history or requests to map providers.
 
-- **App lock** uses Android biometrics or your device credential when returning to the app. This protects the interface. Active tracking and scheduled tasks continue.
-- **Encrypted backups** saves a full copy of every GPS point, including private zones, to a folder you choose. It runs immediately and then daily when Android permits. Use a strong passphrase of at least 12 characters and keep a separate copy of it. Files are encrypted with Tink streaming AES-GCM and a passphrase-derived key. The device protects the stored passphrase and GitHub token with [Android Keystore](https://developer.android.com/privacy-and-security/keystore). Backups accumulate in the destination folder. Manage storage there.
-- **Restore encrypted backup** opens a .waylog file. **Import Waylog JSON** merges an Android or desktop JSON export, skipping duplicate points. Stop recording before importing. These operations restore GPS history. Place definitions, mileage tags and settings stay on the original device.
+Other controls under **Data & privacy** include the following.
+
+- **App lock** uses Android biometrics or device credentials when returning to the app. Active tracking and scheduled tasks continue.
+- **Encrypted backups** creates a verified, portable personal archive in a folder you choose. The first backup is a full copy. **Create full archive now** creates another. Files include saved GPS points, private history, place definitions, journal edits, reduced photos and mileage tags. They exclude tokens, passphrases, device settings, battery readings, map files and schedules.
+- With **Incremental backups** enabled, Waylog writes a new full archive weekly and smaller daily files containing new fixes and changed journal data. Unchanged days are skipped. Turn it off to create full archives each day. Keep the full file together with its subsequent changes. The app reads each file back and checks authentication, structure and point count before advancing the backup checkpoint. Android scheduling and low battery can delay backups.
+- **Verify a backup** checks a .waylog file without importing it. **Restore encrypted backup** merges the full archive first, then the changes in order. Missing earlier changes block a later restore. Recovery merges history, preserves existing points and may update matching trip labels. Local deletions are not instructions to erase other backups. Manage old copies in your chosen folder.
+- Keep a separate copy of the passphrase. Full and incremental archives use Tink streaming AES-GCM with a passphrase-derived key. The phone protects stored secrets with [Android Keystore](https://developer.android.com/privacy-and-security/keystore). A lost passphrase cannot be recovered from a file.
+
+### Importing history
+
+Stop recording before merging a file. Use **Import Waylog JSON**, **Import encrypted day** for a GitHub .wlg file or **Import Google Timeline**. Google imports support common Takeout location records, location-based Timeline objects, semantic segments, dated paths and on-device JSON arrays. Extract ZIP files first. Only recognizable timestamped positions are imported. Summaries without positions cannot reconstruct an exact route. Imports use a nominal 60-second interval for Google positions. Original files are unchanged. Repeated imports skip identical fixes.
 
 ## Optional daily GitHub exports
 
-1. Create a separate **private** repository in GitHub. Restrict access to people you trust with location history.
-2. Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) scoped to **only that private repository**, with **Contents → Read and write** for the [GitHub Contents API](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents). Keep the token off public repositories and out of chat.
-3. On your phone, choose **More options → Data & privacy → Daily GitHub export**. Enter the owner/repository and token, then tap **Verify and enable**. The app checks repository privacy, name and ID before each upload.
-4. The first file covers the calendar day you enable the feature. The time zone is fixed at setup to avoid overlaps when traveling. After midnight the next eligible Android job writes `waylog/<unique-folder>/YYYY-MM-DD.json`. Empty days and private points are skipped. Files contain ordinary readable JSON. Keep the repository private.
-5. The job checks roughly every six hours when connected and processes up to seven missed days per run. Android can delay jobs. Check the status or use **Check missed days**. The app will retry a failed upload and check the saved file if a reply was lost. **Turn off** clears credentials from Waylog. Revoke the token on GitHub when finished. Turning it back on starts a new folder from that day.
+**Upgrading from 1.3** pauses previous schedules until you enter an export passphrase under **Daily GitHub export**. Files previously committed as JSON remain readable in Git history. New files use a .wlg extension.
+
+1. Create a separate **private** GitHub repository.
+2. Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) scoped to **only that repository**. Set **Contents → Read and write** for the [GitHub Contents API](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents). Keep tokens and passphrases out of source code and chat.
+3. On your phone choose **More options → Data & privacy → Daily GitHub export**. Enter the owner/repository, token and a strong passphrase of at least 12 characters. Tap **Verify and enable**. The phone verifies the private repository name and ID before each upload.
+4. The first file covers the day you enable the feature. The time zone is fixed at setup to avoid overlaps when traveling. After midnight the next eligible Android job writes `waylog/<unique-folder>/YYYY-MM-DD.wlg`. Empty days and private points are skipped. Each day's GPS JSON is encrypted on the phone with AES-256-GCM, a random salt and nonce, and PBKDF2-HMAC-SHA256 with 600,000 iterations. File dates, sizes and repository activity remain visible to GitHub.
+5. The job checks roughly every six hours when connected and processes up to seven missed days per run. Use **Check missed days** to retry sooner. If a reply was lost, Waylog checks the remote file against the pending upload before proceeding. **Turn off** clears credentials from Waylog. Revoke tokens in GitHub when finished. Re-enabling starts a new folder from that day.
 
 ## Local web interface
 
-[Download the desktop viewer](https://github.com/tbols2721/Waylog/releases/latest/download/Waylog-viewer.zip) and extract it. The launcher needs Python 3.9 or newer. On Windows use **Waylog.bat**. On macOS or Linux run `python3 Waylog.py` in the extracted folder. Your browser will open a local address on 127.0.0.1. The launcher serves only the viewer. Press Ctrl+C in the terminal to stop it. For an offline route view without Python, open **Waylog.html** directly.
+[Download the desktop viewer](https://github.com/tbols2721/Waylog/releases/latest/download/Waylog-viewer.zip) and extract the **entire folder**. Keep all scripts and the atlas beside Waylog.html. Windows users can run **Waylog.bat**. On macOS or Linux run `python3 Waylog.py` from that folder with Python 3.9 or newer. The launcher serves only the four viewer assets at a local address on 127.0.0.1. Press Ctrl+C in the terminal to stop it. For an offline view without Python, open **Waylog.html** directly in a recent browser.
 
-Choose **Open JSON** to open one or more exports at once. The browser replaces the sample, sorts points and skips duplicates. Use local date and time filters, select a point, replay the route, review **Trips** and **Insights**, or **Export selection** as JSON, CSV or a trip summary.
+Choose **Open files** to load multiple Waylog JSON, encrypted .wlg or Google Timeline JSON files. Use a single passphrase per batch of encrypted days. Imports replace the current data. Local files are processed in the browser. Switch **Map tiles** off before opening files to avoid sending route areas to OpenStreetMap. No hosted Waylog account or subscription is needed.
 
-To load daily archives, click **GitHub** and use a separate, fine-grained **read-only Contents** token scoped to your private repository. Select dates by archive filename. The viewer reads the files directly from GitHub and discards the token after that import. Large archives can be loaded a few days at a time. Local processing requires no public website. Turn off **Map tiles** before loading a route to avoid sending its map areas to OpenStreetMap.
+- **Timeline** displays coordinates, time and speed. Filter to a date range, drag the playback slider or click the map.
+- **Trips** lets you compare up to four routes in different colors, name a place, correct an activity or edit a journal entry. Photos are saved as reduced copies. Split a segment at a chosen fix or merge segments with a common boundary. Edits preserve the source points.
+- **Insights** includes daily totals, previous weeks, months and years, time allocation, frequently visited places, route comparisons and recording gaps. Commute groups use similar endpoints and midpoints. Fastest departure hours reflect the trips you recorded. Check the sample count.
+- **Travel milestones** uses all loaded points, even when filtered. Simplified [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) public-domain boundaries estimate countries, states or provinces, and US counties. Nearby city centers within 20 km are approximate. Border, coastal and rural results may be incomplete.
+- **Find** includes a calendar and local question patterns for visits, distance, activities, periods and commutes. Try “When was I last in Chicago?” or “How long did I drive last month?” Save a destination as Work before asking about the fastest route to work. Commute questions use selected trips. Other searches look across loaded files.
+- **Save journal** writes all loaded points and edits to a private, unencrypted JSON file. Reopen it with **Open files**. Changes made in the browser are separate from the Android journal and are lost when closed unless saved. **Export selection** only exports the selected period and omits journal names, notes and photos. Use Waylog JSON to transfer points to Android.
+
+For a private archive, choose **GitHub** and enter a separate, fine-grained **read-only Contents** token scoped to your repository. Select dates by filename. Enter the export passphrase for .wlg files. The viewer reads the files directly from GitHub, decrypts locally and does not save the token. Legacy JSON is also supported. Import large archives a few days at a time. Full .waylog recovery files open on Android.
 
 ## Manual exports
 
@@ -108,10 +137,12 @@ Open this folder in Android Studio, or use a JDK 17 or 21 installation and Andro
 
 The connected tests require an emulator or test device. They use an isolated test database. The debug build uses a separate application ID and database. Release builds appear in `app/build/outputs/apk/release/`.
 
+The viewer atlas can be rebuilt with `python3 scripts/build-atlas.py /path/to/geojson`. Supply the 1:10m files from [Natural Earth Vector](https://github.com/nvkelso/natural-earth-vector/tree/master/geojson) named admin_1_states_provinces.json, admin_2_counties.json and populated_places_simple.json after removing the ne_10m_ prefix.
+
 ## CI and releases
 
 [Android CI](.github/workflows/android.yml) runs on pushes to `main`, pull requests and manual dispatch. It runs unit tests, Android lint, debug and unsigned release builds, and database, backup, privacy and GitHub export tests on an Android 15 emulator. A Chrome job checks the local web interface with simulated data. To run it locally with Chrome and Node.js 20 or newer, install playwright-core and run `node scripts/test-viewer.cjs`. Tests do not send GPS files to GitHub. The run saves reports and a debug APK for 14 days. Use the signed release linked above for phone testing and updates.
 
 The release maintainer signs locally. The Git-ignored `.waylog-signing/` directory contains the PKCS12 keystore `waylog.p12` with alias `waylog` and a `password` file. Back these up privately. They are never required by GitHub Actions. Builds without this directory produce an unsigned release.
 
-For a new release, increase `versionCode` and `versionName` in `app/build.gradle`, push to `main`, then wait for CI. From a clean checkout of that commit, run `./scripts/publish-release.sh` with the Android SDK, GitHub CLI, jq and sha256sum installed. The script checks CI, builds the signed package, verifies its signature and alignment, and publishes the APK, desktop ZIP and SHA-256 checksums to GitHub Releases.
+For a new release, increase `versionCode` and `versionName` in `app/build.gradle`, push to `main`, then wait for CI. From a clean checkout of that commit, run `./scripts/publish-release.sh` with the Android SDK, GitHub CLI, jq and sha256sum installed. The script checks CI, builds the signed package, verifies its signature and alignment, and publishes the APK, desktop ZIP and SHA-256 checksums to GitHub Releases. No website is deployed.

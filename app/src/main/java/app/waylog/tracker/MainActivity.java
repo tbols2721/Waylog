@@ -31,6 +31,8 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
     int selected = -1;
     Guard guard;
     DataPanel data;
+    OfflineMap offline;
+    Journal journal;
     Explore explore;
     PowerPanel power;
     Replay player;
@@ -56,6 +58,9 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
         setContentView(screen.root);
         guard=new Guard(this);
         data=new DataPanel(this);
+        journal=new Journal(this);
+        if (saved!=null) journal.pending=saved.getString("pendingPhoto");
+        offline=new OfflineMap(this);
         explore=new Explore(this);
         power=new PowerPanel(this);
         player=new Replay(this);
@@ -116,6 +121,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
 
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
+        out.putString("pendingPhoto",journal.pending);
         out.putString("format",format.name());
         saveRange(out, "selected", range);
         saveRange(out, "export", pendingExport);
@@ -126,6 +132,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
         super.onStart();
         app.observer = this;
         range = range.refreshed();
+        if (Prefs.prefs(this).getInt("retention",0)>0) app.reads.execute(()->Health.prune(app));
         reload();
         onStateChanged();
         app.main.postDelayed(refreshTime, 15_000);
@@ -381,7 +388,11 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
         if (request != SAVE) {
             if (result==RESULT_OK && data!=null && data.getData()!=null) {
                 Uri uri=data.getData();
-                guard.afterUnlock(()->this.data.result(request,uri));
+                guard.afterUnlock(()->{
+                    if (request==OfflineMap.PICK) offline.install(uri);
+                    else if (request==Journal.PHOTO) journal.photo(uri);
+                    else this.data.result(request,uri);
+                });
             }
             return;
         }
@@ -396,6 +407,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
     private void menu() {
         Ui.Sheet sheet=ui.new Sheet("Waylog");
         sheet.option("GPS & battery","Interval, battery saver and measured drain",0,false,power::show);
+        sheet.option("Health & storage","GPS gaps, backup status and retention",0,false,()->new Health(this).show());
         sheet.option("Saved places & visits","Search an area and manage private zones",0,false,explore::places);
         sheet.option("Data & privacy","GitHub, backups, import and app lock",0,false,data::options);
         sheet.option("Resume after restart",Prefs.prefs(this).getBoolean("resume",false) ? "On" : "Off",0,false,power::reboot);

@@ -35,13 +35,15 @@ public final class WaylogApp extends Application {
     Observer observer;
     Status status = Status.OFF;
     boolean exporting;
+    int activeSeconds;
+    boolean inPrivateZone;
 
     @Override public void onCreate() {
         super.onCreate();
         power = new PowerLog(this);
         store = new TrackStore(this, "waylog.db");
         IConfigurationProvider maps = Configuration.getInstance();
-        maps.setUserAgentValue("Waylog/1.3 (" + getPackageName() + ")");
+        maps.setUserAgentValue("Waylog/1.6 (" + getPackageName() + ")");
         maps.setOsmdroidBasePath(new File(getCacheDir(), "map"));
         maps.setOsmdroidTileCache(new File(getCacheDir(), "map/tiles"));
         maps.setTileDownloadThreads((short) 2);

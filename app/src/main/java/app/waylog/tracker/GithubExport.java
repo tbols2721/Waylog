@@ -38,7 +38,7 @@ final class GithubExport implements DailyExport.Destination {
         c.setConnectTimeout(15_000);
         c.setReadTimeout(40_000);
         c.setRequestProperty("Authorization","Bearer "+token);
-        c.setRequestProperty("User-Agent","Waylog-Android/1.3");
+        c.setRequestProperty("User-Agent","Waylog-Android/1.6");
         c.setRequestProperty("Accept","application/vnd.github+json");
         return c;
     }
@@ -64,7 +64,7 @@ final class GithubExport implements DailyExport.Destination {
         } finally { c.disconnect(); }
     }
     private void validate(String path,long id) throws IOException {
-        if (id<=0 || !path.matches("waylog/[a-f0-9-]+/[0-9-]+\\.json")) throw new IOException();
+        if (id<=0 || !path.matches("waylog/[a-f0-9-]+/[0-9-]+\\.wlg")) throw new IOException();
     }
     @Override public boolean alreadySaved(String path,long id,String digest) throws Exception {
         validate(path,id);

@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://tile.openstreetmap.org; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https://tile.openstreetmap.org; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
 <title>Waylog · Desktop viewer</title>
 <style>
 :root{--pine:#006449;--ink:#101f2c;--muted:#526370;--rule:#d3dcde;--mint:#cef8e6;--route:#2755fb;font:15px/1.35 system-ui,sans-serif;color:var(--ink)}
@@ -71,23 +71,49 @@ dialog .close{padding:4px 10px;font-size:18px}dialog button{width:100%}.close{wi
 @media(max-width:850px){.privacy{display:none}}
 @media(max-width:720px){header div{gap:6px}#github{padding:8px}#github svg,#open svg{display:none}#report{max-height:480px}}
 @media(max-width:380px){.brand{font-size:20px}.brand svg{width:28px;height:28px}header{padding:0 6px}#github,#open{padding:8px;font-size:13px}.filters{margin-inline:12px}}
+#report{padding-bottom:18px;min-height:0;overflow-wrap:anywhere}
+#report select, #editor select, textarea{width:100%;margin:8px 0 14px;border-radius:7px;padding:10px;border:1px solid #b9cacd;font:inherit;background:white;color:inherit}
+#report select{font-weight:600;background:#eef8f4;color:var(--pine)}
+#report .meter{margin-bottom:12px}#report summary{font-weight:650;padding:8px 0;cursor:pointer}
+#editor{width:415px}#editor textarea{height:78px;resize:vertical}
+#editor img{width:100%;max-height:160px;object-fit:contain}#editor button:not(.close){margin:7px 0}
+#report .strip,.search{display:flex;align-items:center;gap:7px}
+#report .strip{padding-bottom:12px;border-bottom:1px solid var(--rule)}
+#report .strip button,#report .inline,#report .search button{width:auto;display:flex;align-items:center;justify-content:center;color:var(--pine);font-weight:600;border:1px solid #b5d5cb;padding:6px 10px;border-radius:7px;font-size:14px}
+#report .inline{margin:8px 0}
+#report button.detail{border:0;padding:10px 0}
+#report button.question{padding:7px 0;color:var(--pine);font-size:14px}
+#report .search button{flex:none;white-space:nowrap;background:var(--pine);color:white;height:40px}
+.search{padding:10px 0}.search input{height:40px;flex:1}
+.answer:not(:empty){background:#e7faf1;border-radius:8px;padding:12px;margin-bottom:8px}
+#report .answer button{font-size:13px;padding:7px;background:transparent}
+.calendar{margin:18px 0}.calendar .strip{justify-content:space-between}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.days span{padding-top:8px;font-size:12px;font-weight:600}
+#report .days button{border:0;text-align:center;font-size:14px;padding:8px 2px;border-radius:5px}
+#report .days button:enabled{background:var(--mint);color:#06483a;font-weight:bold}
+.tools button,#reset{padding:7px 9px;font-size:14px;white-space:nowrap}.tools{gap:4px}
+#saveJournal{color:var(--pine)}nav button{font-size:14px}
+@media(max-width:950px){.tools svg{display:none}.tools button,#reset{font-size:13px;padding:7px 5px}nav{margin-inline:10px}}
+@media(max-width:720px){#report{min-height:150px}#report[hidden]{display:none}}
+@media(max-height:660px) and (min-width:721px){aside{overflow:auto}#list,#report{min-height:200px}.filters{margin-top:8px}h1{font-size:20px;margin:2px 0}.metrics{padding:6px 0}}
 </style>
 <header>
 <div><span class="brand"><svg viewBox="0 0 24 24"><path d="M4 19h11c5 0 5-7 0-7H9C4 12 4 5 9 5h11m-4-3 4 3-4 3"/><circle cx="4" cy="19" r="1.6"/></svg>Waylog</span><span class="subtitle">Desktop viewer</span></div>
-<div><div class="privacy" title="Files are read locally. Map tiles and optional GitHub imports use the network."><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>Local file</div>
+<div><div class="privacy" title="Files are processed on this computer. Map tiles and optional GitHub imports use the network."><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>Local file</div>
 <button id="github"><svg viewBox="0 0 24 24"><path d="M6 6v12m0-6c7 0 12 0 12-6"/><circle cx="6" cy="4" r="2"/><circle cx="6" cy="20" r="2"/><circle cx="18" cy="4" r="2"/></svg>GitHub</button>
-<button id="open" class="primary"><svg viewBox="0 0 24 24"><path d="M2 19V5a1 1 0 0 1 1-1h6l3 3h8a2 2 0 0 1 2 2v10a1 1 0 0 1-1 1H3zM2 10h20"/></svg>Open JSON</button>
-<input type="file" multiple id="file" accept=".json,application/json" hidden></div>
+<button id="open" class="primary"><svg viewBox="0 0 24 24"><path d="M2 19V5a1 1 0 0 1 1-1h6l3 3h8a2 2 0 0 1 2 2v10a1 1 0 0 1-1 1H3zM2 10h20"/></svg>Open files</button>
+<input type="file" multiple id="file" accept=".json,.wlg,application/json" hidden></div>
 </header>
 <main>
 <aside>
 <div class="filters"><div id="name"></div><h1 id="date"></h1>
 <label>From<input id="from" type="datetime-local" step="1"></label>
 <label>To<input id="to" type="datetime-local" step="1"></label>
-<div class="tools"><button id="reset">Reset</button>
+<div class="tools"><button id="reset">Reset</button><button id="saveJournal">Save journal</button>
 <button id="download"><svg viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M4 15v6h16v-6"/></svg>Export selection</button></div></div>
 <div class="metrics"><div>Distance<strong id="distance"></strong></div><div>Time<strong id="time"></strong></div><div>Points<strong id="points"></strong></div></div>
-<nav aria-label="View history"><button id="timeline" aria-pressed="true">Timeline</button><button id="trips">Trips</button><button id="insights">Insights</button></nav>
+<nav aria-label="View history"><button id="timeline" aria-pressed="true">Timeline</button><button id="trips">Trips</button><button id="insights">Insights</button><button id="find">Find</button></nav>
 <div id="list"></div><div id="report" hidden></div>
 </aside>
 <section id="map" aria-label="Route map">
@@ -108,11 +134,13 @@ dialog .close{padding:4px 10px;font-size:18px}dialog button{width:100%}.close{wi
 <footer>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></footer>
 </section>
 </main>
+<dialog id="editor"></dialog>
 <dialog id="connect">
 <div class="dialogTitle"><h2>Open private archive</h2><button class="close" aria-label="Close">×</button></div>
 <p>Read daily Waylog files directly from GitHub. Use a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">fine-grained token</a> with read-only Contents access to one repository. The token is sent only to GitHub and forgotten after this import.</p>
 <label>Repository<input id="repo" placeholder="owner/repository" autocomplete="off" spellcheck="false"></label>
 <label>Token<input id="token" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+<label>Passphrase<input id="gitPass" type="password" autocomplete="off" placeholder="For encrypted .wlg files"></label>
 <label>From<input id="gitFrom" type="date"></label>
 <label>Through<input id="gitTo" type="date"></label>
 <p id="githubStatus" role="status"></p>
@@ -120,11 +148,20 @@ dialog .close{padding:4px 10px;font-size:18px}dialog button{width:100%}.close{wi
 </dialog>
 <dialog id="downloadDialog">
 <div class="dialogTitle"><h2>Export selection</h2><button class="close" aria-label="Close">×</button></div>
-<p>Save the selected period on your computer. These files contain the precise locations in the current view.</p>
+<p>Save the selected period without private notes or photos. Files include the precise locations in the selected period.</p>
 <button id="json">Waylog JSON</button>
 <button id="csv">CSV spreadsheet</button>
 <button id="summary">Trip summary CSV</button>
 </dialog>
+<dialog id="password">
+<div class="dialogTitle"><h2>Unlock daily files</h2><button class="close" aria-label="Close">×</button></div>
+<p>Enter the export passphrase you chose on your phone. Decryption happens on this computer.</p>
+<label>Passphrase<input id="localPass" type="password" autocomplete="off"></label>
+<button class="primary" id="unlock">Open files</button>
+</dialog>
+<script src="files.js"></script>
+<script src="atlas.js"></script>
+<script src="review.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), canvas=$('track'), ctx=canvas.getContext('2d'), map=$('map');
@@ -198,8 +235,10 @@ function filter(all=false){
   $('seek').value=0;
   $('stamp').textContent=$('elapsed').textContent='—';
   notice(first?'':from>to?'Choose an end time after the start.':'No GPS points in this period.');
+  comparison=[];
   journeys=trips();
   $('download').disabled=!first;
+  $('saveJournal').disabled=!source.length;
   renderReport();
   selected=-1;
   $('list').scrollTop=0;
@@ -283,7 +322,7 @@ function draw(){
 function paint(){
   ctx.clearRect(0,0,width,height);
   if(!points.length) return;
-  const blue='#244dff';
+  const blue=comparison.length?'#8c99a6':'#244dff';
   ctx.lineJoin=ctx.lineCap='round';
   ctx.beginPath();
   for(const p of points){
@@ -300,6 +339,7 @@ function paint(){
   for(const p of points){
     if(!p.join||Math.hypot(p.sx-prev.sx,p.sy-prev.sy)>24){dot(p,6,'white',blue);prev=p}
   }
+  comparePaint();
   dot(points[0],10,'#00a164','white');dot(points.at(-1),10,blue,'white');
   const p=points[selected];
   if(!p) return;
@@ -404,7 +444,7 @@ function trips(){
     }else meters+=p.leg;
     anchor=i;
   }
-  return result;
+  return applyEdits(result);
 }
 function chooseRange(a,b){
   $('from').value=dateInput(points[a].t);
@@ -413,18 +453,23 @@ function chooseRange(a,b){
 }
 function changeTab(next){
   tab=next;
-  for(const key of ['timeline','trips','insights']) $(key).setAttribute('aria-pressed',String(key===tab));
+  for(const key of ['timeline','trips','insights','find']) $(key).setAttribute('aria-pressed',String(key===tab));
   $('list').hidden=tab!=='timeline';
   $('report').hidden=tab==='timeline';
   if(tab==='timeline'){renderRows();select(selected)}
   else renderReport();
 }
-for(const key of ['timeline','trips','insights']) $(key).onclick=()=>changeTab(key);
+for(const key of ['timeline','trips','insights','find']) $(key).onclick=()=>changeTab(key);
 function renderReport(){
   const report=$('report');
   report.replaceChildren();
   report.scrollTop=0;
-  if(tab==='timeline'||!points.length) return;
+  if(tab==='timeline') return;
+  if(!points.length){
+    if(tab==='find'&&source.length) searchPanel(report);
+    else report.textContent='No fixes for these dates. Choose Reset or open a file.';
+    return;
+  }
   function element(tag,text,parent=report){
     const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;
   }
@@ -438,14 +483,11 @@ function renderReport(){
     button.onclick=()=>chooseRange(a,b);
   }
   if(tab==='trips'){
-    element('p','Select a trip or stop to see its route. Activity is estimated from speed.');
-    for(const j of journeys){
-      const p=points[j.a],q=points[j.b];
-      row(j.mode+' · '+(j.stop?'':measure(j.d)+' · ')+durationLabel(j.ms),
-          date.format(p.t)+' · '+clock.format(p.t)+' – '+clock.format(q.t),j.a,j.b);
-    }
+    tripList(report);
     return;
   }
+  if(tab==='find') {searchPanel(report);return}
+  if(insights(report)) return;
   const days=new Map();
   let meters=0,peak=0,best=0;
   points.forEach((p,i)=>{
@@ -479,13 +521,24 @@ $('maps').onclick=()=>{
 };
 function combine(files,name){
   let rows=[];
+  files=files.map(normalizeFile);
   for(const file of files){
     if(file.schemaVersion!==1||!Array.isArray(file.points)||file.pointCount!==file.points.length) throw Error();
     for(const p of file.points) rows.push(p);
   }
-  load({schemaVersion:1,points:rows},name);
+  calendarMonth=null;
+  const old=workspace;
+  workspace=readWorkspace(files);
+  try {load({schemaVersion:1,points:rows},name)}catch(e){workspace=old;throw e}
+  if(files.some(f=>f.google)) notice('Timeline imported. Choose Export selection → Waylog JSON to transfer these points to Android.');
   changeTab('timeline');
 }
+$('saveJournal').onclick=()=>{
+  const d=editDialog('Save journal');
+  node('p','Save all loaded GPS points, places, trip edits, photos and notes in a local, unencrypted JSON file. Reopen it with Open files. Use Export selection to share a filtered copy without notes or photos.',d);
+  action(d,'Download full journal',()=>{d.close();saveJournal()},'primary');
+};
+$('open').title='Waylog JSON, daily .wlg files and Google Timeline JSON';
 $('open').onclick=()=>$('file').click();
 $('file').onchange=async e=>{
   const files=Array.from(e.target.files);
@@ -493,9 +546,19 @@ $('file').onchange=async e=>{
   e.target.value='';
   try{
     const data=[];
-    for(const file of files) data.push(JSON.parse(await file.text()));
+    let password='';
+    if(files.some(f=>f.name.toLowerCase().endsWith('.wlg'))){
+      password=await new Promise(resolve=>{
+        $('password').onclose=()=>{resolve(null);$('localPass').value=''};
+        $('unlock').onclick=()=>{resolve($('localPass').value);$('password').close()};
+        $('password').showModal();
+      });
+      if(!password) return;
+    }
+    for(const file of files) data.push(file.name.toLowerCase().endsWith('.wlg')?
+        await readDaily(await file.arrayBuffer(),password):JSON.parse(await file.text()));
     combine(data,files.length===1?files[0].name:files.length+' local files');
-  }catch{notice('Could not open this file. Choose a Waylog JSON export.')}
+  }catch{notice('Could not open this file. Check the Waylog or Google Timeline file and passphrase.')}
 };
 $('download').onclick=()=>{pause();$('downloadDialog').showModal()};
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
@@ -511,7 +574,7 @@ $('json').onclick=()=>{
   const iso=t=>new Date(t).toISOString();
   download(JSON.stringify({schemaVersion:1,exportedAtUtc:iso(Date.now()),requestedIntervalSeconds:points[0].interval,
     coordinateSystem:'WGS84',range:{label:'Custom range',fromInclusiveUtc:iso(points[0].t),toExclusiveUtc:iso(points.at(-1).t+1)},
-    points:points.map((p,i)=>({...p.raw,segmentStart:!p.join,breakBefore:!!p.raw.breakBefore||!!(i&&!p.join)})),
+    points:points.map(cleanPoint),
     pointCount:points.length}),'json');
 };
 $('csv').onclick=()=>download('timestamp_utc,latitude,longitude,speed_kmh,interval_s,segment_start\r\n'+
@@ -530,8 +593,9 @@ $('github').onclick=()=>{
   $('githubStatus').textContent='';
   $('connect').showModal();
 };
-$('connect').onclose=()=>{request?.abort();$('token').value=''};
+$('connect').onclose=()=>{request?.abort();$('token').value='';$('gitPass').value=''};
 $('fetch').onclick=async()=>{
+  const password=$('gitPass').value;
   const repo=$('repo').value.trim(),token=$('token').value.trim();
   const from=$('gitFrom').value,to=$('gitTo').value,status=$('githubStatus');
   status.className='error';
@@ -541,6 +605,7 @@ $('fetch').onclick=async()=>{
   }
   if(!from||!to||from>to){status.textContent='Choose a valid date range.';return}
   $('token').value='';
+  $('gitPass').value='';
   $('fetch').disabled=true;
   const controller=new AbortController();
   request=controller;
@@ -550,6 +615,7 @@ $('fetch').onclick=async()=>{
       headers:{Accept:raw?'application/vnd.github.raw+json':'application/vnd.github+json',Authorization:'Bearer '+token}
     });
     if(!response.ok) throw Error();
+    if(path.endsWith('.wlg')) return readDaily(await response.arrayBuffer(),password);
     return response.json();
   }
   try{
@@ -562,10 +628,11 @@ $('fetch').onclick=async()=>{
     const tree=await get('/git/trees/'+encodeURIComponent(info.default_branch)+'?recursive=1');
     if(tree.truncated){status.textContent='Archive too large to list. Open downloaded JSON files instead.';return}
     const files=tree.tree.filter(f=>{
-      const m=/^waylog\/[a-f0-9-]+\/(\d{4}-\d{2}-\d{2})\.json$/.exec(f.path);
+      const m=/^waylog\/[a-f0-9-]+\/(\d{4}-\d{2}-\d{2})\.(?:json|wlg)$/.exec(f.path);
       return f.type==='blob'&&f.mode==='100644'&&m&&m[1]>=from&&m[1]<=to;
     });
     if(!files.length){status.textContent='No daily files for these dates.';return}
+    if(!password&&files.some(f=>f.path.endsWith('.wlg'))){status.textContent='Enter your export passphrase and token to read encrypted days.';return}
     if(files.reduce((n,f)=>n+f.size,0)>96*1024*1024){status.textContent='Choose fewer days to load under 96 MB.';return}
     const data=[];
     for(const f of files){
@@ -578,7 +645,7 @@ $('fetch').onclick=async()=>{
     }
   }catch{
     status.className='error';
-    status.textContent='Could not read the archive. Check for a first upload, repository access and a valid token.';
+    status.textContent='Could not read the archive. Check for a first upload, repository access, token and export passphrase.';
   }finally{
     $('fetch').disabled=false;
     request=null;

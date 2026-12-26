@@ -28,7 +28,8 @@ final class DailyExport {
 
     static String send(TrackStore store, SharedPreferences settings, File cache,
                        Supplier<List<Journey.Place>> places, LocalDate today, ZoneId zone,
-                       Destination github, BooleanSupplier running) throws Exception {
+                       Destination github, BooleanSupplier running, String passphrase) throws Exception {
+        if (passphrase==null || passphrase.length()<12) throw new IOException("Missing passphrase");
         String folder = settings.getString("folder", "");
         long id = settings.getLong("repoId", 0);
         LocalDate date = LocalDate.parse(settings.getString("next", today.toString()));
@@ -37,7 +38,7 @@ final class DailyExport {
         if (!date.isBefore(today)) return "Up to date. Next file after midnight.";
         for (int n=0; n<7 && date.isBefore(today); n++) {
             if (!enabled.getAsBoolean()) return "Daily export paused";
-            String path = "waylog/" + folder + "/" + date + ".json";
+            String path = "waylog/" + folder + "/" + date + ".wlg";
             String pending = settings.getString("pending", null);
             if (pending == null || !github.alreadySaved(path, id, pending)) {
                 TimeRange range = TimeRange.custom(date.atStartOfDay(zone).toInstant().toEpochMilli(),
@@ -45,7 +46,7 @@ final class DailyExport {
                 File file = File.createTempFile("daily-", ".tmp", cache);
                 try {
                     long count;
-                    try (Writer w = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8))) {
+                    try (OutputStream out = new FileOutputStream(file); Writer w = DailyCipher.writer(out,passphrase)) {
                         count = Exchange.write(store, range, w, Exchange.Format.JSON, places.get(), settings);
                     }
                     if (!enabled.getAsBoolean()) return "Daily export paused";

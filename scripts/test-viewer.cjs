@@ -26,7 +26,7 @@ async function test() {
     await page.route('**/*', route => {
       const req = route.request();
       const endpoint = new URL(req.url());
-      if (req.url() === url) return route.continue();
+      if (req.url().startsWith(url)) return route.continue();
       if (endpoint.host === 'tile.openstreetmap.org') return route.fulfill({status:204});
       if (endpoint.host !== 'api.github.com' || req.method() !== 'GET') {
         errors.push('Unexpected network request');
@@ -62,8 +62,8 @@ async function test() {
     await loc('insights').click();
     assert.match(await loc('report').innerText(), /Distance by day/);
     await loc('trips').click();
-    assert.equal(await page.locator('#report button').count(),1);
-    await page.locator('#report button').click();
+    assert.equal(await page.locator('#report .detail').count(),1);
+    await page.locator('#report .detail').click();
     await loc('from').fill('2026-12-26T16:05');
     await loc('from').blur();
     assert.equal(await loc('points').innerText(), '12');
@@ -74,6 +74,66 @@ async function test() {
     assert.equal(selection.points.length,12);
     assert.equal(selection.points[0].segmentStart,true);
     await loc('reset').click();
+    assert.equal(await loc('points').innerText(),'17');
+
+    await loc('insights').click();
+    const insight=page.getByLabel('Insight type');
+    await insight.selectOption('travel');
+    await page.getByText('Cook County, IL',{exact:false}).waitFor();
+    assert.match(await loc('report').innerText(),/Chicago/);
+    await insight.selectOption('trend');
+    assert.match(await loc('report').innerText(),/Year comparison/);
+    await insight.selectOption('routes');
+    assert.match(await loc('report').innerText(),/Best departure/);
+    await loc('find').click();
+    await page.getByText('When was I last in Chicago?').click();
+    await page.getByText('Last seen',{exact:false}).waitFor();
+    assert.equal(await page.locator('.days button:enabled').count(),1);
+    await loc('trips').click();
+    await page.getByText('Edit',{exact:true}).click();
+    await loc('editor').getByLabel('Name').fill('Lakefront');
+    await loc('editor').getByLabel('Notes').fill('Synthetic note');
+    await loc('editor').locator('button').filter({hasText:'Split at'}).click();
+    assert.equal(await page.locator('#report .detail').count(),2);
+    await page.getByText('Compare',{exact:true}).first().click();
+    await page.getByText('Compare',{exact:true}).first().click();
+    assert.equal(await page.evaluate(()=>comparison.length),2);
+    await page.getByText('Edit',{exact:true}).first().click();
+    await page.getByText('Merge with next segment').click();
+    assert.equal(await page.locator('#report .detail').count(),1);
+    await loc('saveJournal').click();
+    const [journal] = await Promise.all([page.waitForEvent('download'),page.getByText('Download full journal').click()]);
+    const saved=fs.readFileSync(await journal.path(),'utf8');
+    assert(saved.includes('Synthetic note'));
+    await loc('download').click();
+    const [shared]=await Promise.all([page.waitForEvent('download'),loc('json').click()]);
+    assert(!fs.readFileSync(await shared.path(),'utf8').includes('Synthetic note'));
+    await loc('file').setInputFiles({name:'restored.json',mimeType:'application/json',buffer:Buffer.from(saved)});
+    await page.getByText('restored.json').waitFor();
+    await loc('trips').click();
+    assert.match(await loc('report').innerText(),/Lakefront/);
+    const google={semanticSegments:[{startTime:'2026-12-29T12:00:00Z',timelinePath:[
+      {point:'41.88°, -87.63°',time:'2026-12-29T12:00:10Z'},
+      {point:'geo:41.88,-87.62',durationMinutesOffsetFromStartTime:'1'}
+    ]}]};
+    await loc('file').setInputFiles({name:'timeline.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(google))});
+    await page.getByText('timeline.json').waitFor();
+    assert.equal(await loc('points').innerText(),'2');
+    const crypto=require('node:crypto'),header=Buffer.concat([Buffer.from('WAYLOG02'),crypto.randomBytes(28)]);
+    const pass='viewer test passphrase';
+    const key=crypto.pbkdf2Sync(pass,header.subarray(8,24),600000,32,'sha256');
+    const encrypt=crypto.createCipheriv('aes-256-gcm',key,header.subarray(24));
+    encrypt.setAAD(header);
+    const payload=Buffer.concat([header,encrypt.update(JSON.stringify(sample)),encrypt.final(),encrypt.getAuthTag()]);
+    const selectEncrypted=async password=>{
+      await loc('file').setInputFiles({name:'day.wlg',mimeType:'application/octet-stream',buffer:payload});
+      await loc('localPass').fill(password);await loc('unlock').click();
+    };
+    await selectEncrypted('wrong password');
+    await page.getByText('Could not open this file.',{exact:false}).waitFor();
+    assert.equal(await loc('points').innerText(),'2');
+    await selectEncrypted(pass);
+    await page.getByText('day.wlg').waitFor();
     assert.equal(await loc('points').innerText(),'17');
 
     await loc('github').click();

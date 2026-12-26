@@ -28,10 +28,26 @@ final class Exchange {
 
     static long write(TrackStore store, TimeRange range, Writer writer, Format format,
                       List<Journey.Place> zones, SharedPreferences prefs) throws IOException {
+        return write(store,range,writer,format,zones,prefs,null);
+    }
+    static long write(TrackStore store,TimeRange range,Writer writer,Format format,
+                      List<Journey.Place> zones,SharedPreferences prefs,HistoryArchive archive) throws IOException {
+        int trim=prefs==null?0:prefs.getInt("trim",0);
         if (format == Format.MILEAGE) {
-            Journey route = new Journey(null);
-            store.scan(range,null,zones,route::accept);
+            Journey route = new Journey(null,prefs);
+            try (Cursor c=store.cursor(range,null)) {
+                Endpoints endpoints=new Endpoints(c,trim);
+                boolean gap=false;
+                while (c.moveToNext()) {
+                    Track.Fix f=TrackStore.fix(c);
+                    if (TrackStore.privatePoint(f,zones) || endpoints.contains(f)) {gap=true; continue;}
+                    f.breakBefore|=gap;
+                    gap=false;
+                    route.accept(f);
+                }
+            }
             route.finish();
+            Journal.join(route.legs,prefs);
             writer.write("start_utc,end_utc,activity,purpose,miles,kilometers,duration_seconds\r\n");
             long count = 0;
             for (Journey.Leg leg : route.legs) {
@@ -39,7 +55,7 @@ final class Exchange {
                 String purpose = prefs.getString(leg.key(),"Unclassified");
                 writer.write(String.format(Locale.US,"%s,%s,%s,%s,%.4f,%.4f,%d\r\n",
                         Instant.ofEpochMilli(leg.start.time),Instant.ofEpochMilli(leg.end.time),
-                        leg.mode(),purpose,leg.meters/1609.344,leg.meters/1000,leg.duration()/1000));
+                        Journal.mode(prefs,leg),purpose,leg.meters/1609.344,leg.meters/1000,leg.duration()/1000));
                 count++;
             }
             writer.flush();
@@ -48,10 +64,12 @@ final class Exchange {
         long count = 0;
         boolean gpx = format == Format.GPX, geo = format == Format.GEOJSON;
         JsonWriter json = format == Format.JSON || geo ? new JsonWriter(writer) : null;
-        try (Cursor c = store.cursor(range,null)) {
+        try (Cursor c = archive==null?store.cursor(range,null):store.cursor(range,null,archive.after,archive.through)) {
+            Endpoints endpoints=new Endpoints(c,trim);
             if (geo) json.beginObject().name("type").value("FeatureCollection").name("features").beginArray();
             else if (json != null) {
                 json.beginObject().name("schemaVersion").value(1).name("exportedAtUtc").value(Instant.now().toString());
+                if (archive!=null) archive.write(json);
                 int seconds = c.moveToFirst() ? c.getInt(10) : 5;
                 c.moveToPosition(-1);
                 json.name("requestedIntervalSeconds").value(seconds);
@@ -67,7 +85,7 @@ final class Exchange {
             Track.Fix previous = null;
             while (c.moveToNext()) {
                 Track.Fix f = TrackStore.fix(c);
-                if (TrackStore.privatePoint(f,zones)) { gap = true; continue; }
+                if (TrackStore.privatePoint(f,zones) || endpoints.contains(f)) { gap = true; continue; }
                 boolean split = gap || previous == null || !Track.joins(previous,f);
                 Instant instant = Instant.ofEpochMilli(f.time);
                 String local = instant.atOffset(ZoneOffset.ofTotalSeconds(c.getInt(9))).toString();
@@ -115,8 +133,30 @@ final class Exchange {
         return count;
     }
 
+    static final class Endpoints {
+        final int radius;
+        final java.util.Map<Long,Track.Fix[]> edges=new java.util.HashMap<>();
+        Endpoints(Cursor c,int radius) {
+            this.radius=radius;
+            if (radius==0) return;
+            while (c.moveToNext()) {
+                Track.Fix f=TrackStore.fix(c);
+                edges.computeIfAbsent(f.session,k->new Track.Fix[]{f,f})[1]=f;
+            }
+            c.moveToPosition(-1);
+        }
+        boolean contains(Track.Fix f) {
+            if (radius==0) return false;
+            Track.Fix[] ends=edges.get(f.session);
+            return ends==null || Track.meters(ends[0],f)<=radius || Track.meters(ends[1],f)<=radius;
+        }
+    }
+
     /** Stream, validate and merge only after the entire file authenticates and parses. */
     static long merge(TrackStore store, Reader input) throws IOException {
+        return merge(store,input,null);
+    }
+    static long merge(TrackStore store, Reader input,HistoryArchive.Recovery recovery) throws IOException {
         SQLiteDatabase db=store.getWritableDatabase();
         long inserted=0, total=0, expected=-1;
         boolean seen=false;
@@ -127,6 +167,11 @@ final class Exchange {
             r.beginObject();
             while (r.hasNext()) {
                 switch (r.nextName()) {
+                    case "archive" -> {
+                        if (recovery==null) throw new IOException("Use encrypted restore");
+                        recovery.read(r);
+                        recovery.check();
+                    }
                     case "schemaVersion" -> schema=r.nextInt();
                     case "pointCount" -> expected=r.nextLong();
                     case "points" -> {
@@ -136,12 +181,7 @@ final class Exchange {
                         while (r.hasNext()) {
                             ContentValues v=readPoint(r);
                             total++;
-                            try (Cursor found=db.rawQuery("SELECT 1 FROM fixes WHERE time_ms=? AND session=? AND latitude=? AND longitude=? LIMIT 1",
-                                    new String[]{v.getAsString("time_ms"),v.getAsString("session"),v.getAsString("latitude"),v.getAsString("longitude")})) {
-                                if (found.moveToFirst()) continue;
-                            }
-                            db.insertOrThrow("fixes",null,v);
-                            inserted++;
+                            if (insertNew(db,v)) inserted++;
                         }
                         r.endArray();
                     }
@@ -152,11 +192,20 @@ final class Exchange {
             if (r.peek()!=JsonToken.END_DOCUMENT || !seen || schema!=1 || expected!=total)
                 throw new IOException("Invalid Waylog history");
             db.setTransactionSuccessful();
-            return inserted;
         } finally { db.endTransaction(); }
+        if (recovery!=null) recovery.finish();
+        return inserted;
     }
 
-    private static ContentValues readPoint(JsonReader r) throws IOException {
+    static boolean insertNew(SQLiteDatabase db,ContentValues v) {
+        try (Cursor found=db.rawQuery("SELECT 1 FROM fixes WHERE time_ms=? AND session=? AND latitude=? AND longitude=? LIMIT 1",
+                new String[]{v.getAsString("time_ms"),v.getAsString("session"),v.getAsString("latitude"),v.getAsString("longitude")})) {
+            if (found.moveToFirst()) return false;
+        }
+        db.insertOrThrow("fixes",null,v);
+        return true;
+    }
+    static ContentValues readPoint(JsonReader r) throws IOException {
         ContentValues v=new ContentValues();
         v.put("offset_seconds",0);
         r.beginObject();

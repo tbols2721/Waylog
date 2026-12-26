@@ -170,14 +170,19 @@ public class ExchangeTest {
             String saved;
             int attempts;
             @Override public boolean alreadySaved(String path, long id, String digest) {
-                assertEquals("waylog/abc/2026-03-08.json", path);
+                assertEquals("waylog/abc/2026-03-08.wlg", path);
                 return digest.equals(saved);
             }
             @Override public void upload(File file, String path, long id, BooleanSupplier active) throws Exception {
                 assertEquals(7, id);
-                assertEquals("waylog/abc/2026-03-08.json", path);
+                assertEquals("waylog/abc/2026-03-08.wlg", path);
                 assertTrue(active.getAsBoolean());
                 String json = new String(java.nio.file.Files.readAllBytes(file.toPath()), "UTF-8");
+                assertFalse(json.contains("41.882"));
+                assertFalse(json.contains("latitude"));
+                try (BufferedReader r=new BufferedReader(DailyCipher.reader(new FileInputStream(file),"test passphrase"))) {
+                    json=r.readLine();
+                }
                 assertFalse(json.contains("41.882"));
                 assertEquals(2, new JSONObject(json).getInt("pointCount"));
                 try (InputStream in = new FileInputStream(file)) { saved = DailyExport.digest(in); }
@@ -186,7 +191,7 @@ public class ExchangeTest {
             }
             void runUntil(LocalDate today, boolean active) throws Exception {
                 DailyExport.send(store, tags, context.getCacheDir(), () -> Collections.singletonList(home),
-                        today, zone, this, () -> active);
+                        today, zone, this, () -> active,"test passphrase");
             }
         }
         Server server = new Server();
@@ -214,7 +219,7 @@ public class ExchangeTest {
                 assertEquals("https", getURL().getProtocol());
                 assertEquals("api.github.com", getURL().getHost());
                 if (getRequestMethod().equals("PUT")) {
-                    assertEquals("/repos/test/private/contents/waylog/abc/2026-12-01.json", getURL().getPath());
+                    assertEquals("/repos/test/private/contents/waylog/abc/2026-12-01.wlg", getURL().getPath());
                     assertEquals(sent.size(), fixedContentLengthLong);
                     return 201;
                 }
@@ -227,7 +232,7 @@ public class ExchangeTest {
             }
         }
         java.util.List<Server> calls = new java.util.ArrayList<>();
-        String path = "waylog/abc/2026-12-01.json";
+        String path = "waylog/abc/2026-12-01.wlg";
         File file = File.createTempFile("test", ".json", context.getCacheDir());
         try {
             byte[] payload = new byte[90001];
@@ -260,5 +265,92 @@ public class ExchangeTest {
         assertEquals(1, log.fastest());
         log.clear();
         assertEquals(0, log.fastest());
+    }
+    @Test public void incrementalRecoveryRequiresItsBaseAndRestoresOnlyPortableData() throws Exception {
+        String chain=java.util.UUID.randomUUID().toString();
+        tags.edit().putString("githubToken","should-never-export").putString("journal.example","test note").commit();
+        save(0,41.8);
+        long base=store.lastId();
+        StringWriter full=new StringWriter();
+        HistoryArchive archive=new HistoryArchive(tags,chain,0,base);
+        String manifest=archive.changes("{}",0);
+        assertEquals(1,Exchange.write(store,all,full,Exchange.Format.JSON,Collections.emptyList(),null,archive));
+        assertFalse(full.toString().contains("should-never-export"));
+        assertEquals(1,HistoryArchive.verify(new StringReader(full.toString())));
+        save(5,41.9);
+        StringWriter delta=new StringWriter();
+        HistoryArchive changes=new HistoryArchive(tags,chain,base,store.lastId());
+        changes.changes(manifest,1);
+        assertEquals(1,Exchange.write(store,all,delta,Exchange.Format.JSON,Collections.emptyList(),null,changes));
+        assertFalse(delta.toString().contains("test note"));
+        store.delete(all);
+        tags.edit().clear().commit();
+        assertThrows(HistoryArchive.MissingBase.class,()->Exchange.merge(store,new StringReader(delta.toString()),new HistoryArchive.Recovery(tags)));
+        assertEquals(0,store.load(all,null).count);
+        assertEquals(1,Exchange.merge(store,new StringReader(full.toString()),new HistoryArchive.Recovery(tags)));
+        assertEquals("test note",tags.getString("journal.example",""));
+        assertEquals(1,Exchange.merge(store,new StringReader(delta.toString()),new HistoryArchive.Recovery(tags)));
+        assertEquals(2,store.load(all,null).count);
+        assertEquals(0,Exchange.merge(store,new StringReader(delta.toString()),new HistoryArchive.Recovery(tags)));
+    }
+
+    @Test public void maskEndpointsOnEverySessionButKeepSource() throws Exception {
+        save(0,41.8);
+        save(5,41.81);
+        save(10,41.82);
+        tags.edit().putInt("trim",200).commit();
+        String doc=export(Exchange.Format.JSON,1);
+        assertEquals(41.81,new JSONObject(doc).getJSONArray("points").getJSONObject(0).getDouble("latitude"),.00001);
+        export(Exchange.Format.CSV,1);
+        export(Exchange.Format.GPX,1);
+        export(Exchange.Format.MILEAGE,0);
+        assertEquals(3,store.load(all,null).count);
+    }
+
+    @Test public void editingBoundariesKeepsEveryFixAndDoesNotInventLinks() {
+        save(0,41);
+        save(5,41.01);
+        save(10,41.02);
+        Track data=store.load(all,null);
+        tags.edit().putString(Journal.mark(data.fixes.get(1)),"1").commit();
+        Journey j=new Journey(null,tags);
+        for (Track.Fix f:data.fixes) j.accept(f);
+        j.finish();
+        assertEquals(2,j.legs.size());
+        tags.edit().putString("join."+j.legs.get(0).key(),"1").commit();
+        Journal.join(j.legs,tags);
+        assertEquals(1,j.legs.size());
+        assertEquals(data.distance,j.legs.get(0).meters,.1);
+        assertEquals(3,store.load(all,null).count);
+    }
+    @Test public void timelineReadsTakeoutAndOnDevicePathsIdempotently() throws Exception {
+        String records="{\"locations\":[{\"timestampMs\":\"1800000000000\",\"latitudeE7\":420000000,\"longitudeE7\":-870000000}]}";
+        String path="{\"semanticSegments\":[{\"startTime\":\"2025-01-01T01:00:00Z\",\"timelinePath\":["+
+                "{\"point\":\"41.80°, -87.62°\",\"time\":\"2025-01-01T01:00:05Z\"},"+
+                "{\"point\":\"geo:41.81,-87.63\",\"durationMinutesOffsetFromStartTime\":\"1\"}]}]}";
+        assertEquals(1,TimelineImport.merge(store,new StringReader(records)));
+        assertEquals(2,TimelineImport.merge(store,new StringReader(path)));
+        assertEquals(0,TimelineImport.merge(store,new StringReader(path)));
+        Track result=store.load(all,null);
+        assertEquals(3,result.count);
+        assertEquals(55000,result.duration);
+        assertEquals(-87.62,result.fixes.get(0).lon,.0001);
+        assertEquals(-87,result.last().lon,.0001);
+    }
+
+    @Test public void dailyCipherAuthenticatesAndroidPayload() throws Exception {
+        String password="synthetic daily pass";
+        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+        save(0,41);
+        try(Writer out=DailyCipher.writer(bytes,password)){store.export(all,out);}
+        store.delete(all);
+        byte[] payload=bytes.toByteArray();
+        payload[payload.length-1]^=1;
+        assertThrows(Exception.class,()->{
+            try(Reader in=DailyCipher.reader(new ByteArrayInputStream(payload),password)){
+                Exchange.merge(store,in);
+            }
+        });
+        assertEquals(0,store.load(all,null).count);
     }
 }

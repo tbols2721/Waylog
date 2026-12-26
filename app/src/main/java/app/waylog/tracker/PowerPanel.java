@@ -18,7 +18,7 @@ final class PowerPanel {
     }
     void show() {
         Ui.Sheet s=a.ui.new Sheet("GPS & battery");
-        int interval=Prefs.seconds(a);
+        int interval=a.app.activeSeconds>0?a.app.activeSeconds:Prefs.seconds(a);
         PowerLog log=a.app.power;
         Intent info=PowerLog.reading(a);
         log.onReceive(a,info);
@@ -39,9 +39,18 @@ final class PowerPanel {
         int fastest=log.fastest();
         s.line(fastest==0?"1 second usually consumes the most power. Short intervals keep GPS active more often." :
                 "Highest observed drain · "+PowerLog.label(fastest)+" at "+rate(log.rate(fastest)),false);
+        boolean auto=prefs.getBoolean("adaptive",false);
+        boolean filter=prefs.getBoolean("filter",false);
+        s.option("Adaptive GPS · "+(auto?"On":"Off"),
+                "Stationary 60 s · walking 15 s · cycling 5 s · driving 3 s. Movement is estimated from GPS.",
+                0,auto,()->{prefs.edit().putBoolean("adaptive",!auto).putBoolean("saver",false).apply();apply();});
+        s.option("GPS quality filter · "+(filter?"On":"Off"),
+                "Reject fixes worse than 75 m and jumps above 100 m/s beyond GPS uncertainty. Stabilize small movements at rest.",
+                0,filter,()->{prefs.edit().putBoolean("filter",!filter).apply();show();});
+        s.option("Battery experiment","Compare two fixed intervals on similar routes",0,false,this::experiment);
         boolean saver=prefs.getBoolean("saver",false);
         s.option("Battery saver · "+(saver?"On":"Off"),"Request a fix at most once a minute. Your usual setting is retained.",
-                0,saver,()->{prefs.edit().putBoolean("saver",!saver).apply(); apply();});
+                0,saver,()->{prefs.edit().putBoolean("adaptive",false).putBoolean("saver",!saver).apply(); apply();});
         s.line("Update interval",true);
         s.line("Tap a setting to use it now. Rates measure the whole phone while tracking. A comparison needs at least 30 minutes unplugged and a 2% drop per setting. Screen use and GPS signal affect results.",false);
         for (int seconds : PowerLog.CHOICES) {
@@ -52,7 +61,7 @@ final class PowerPanel {
             if (time>0) detail+="\n"+log.drop(seconds)+"% in "+Journey.duration(time)+
                     (Double.isFinite(measured)?"  ·  "+rate(measured):"  ·  Learning");
             s.option(PowerLog.label(seconds),detail,0,interval==seconds,()->{
-                prefs.edit().putBoolean("saver",false).putInt("seconds",seconds).apply();
+                prefs.edit().putBoolean("adaptive",false).putBoolean("saver",false).putInt("seconds",seconds).apply();
                 apply();
             });
         }
@@ -60,6 +69,25 @@ final class PowerPanel {
         s.show();
     }
 
+    private void experiment() {
+        Ui.Sheet s=a.ui.new Sheet("Battery experiment");
+        PowerLog log=a.app.power;
+        s.line("Use a fixed interval on a familiar route for at least 30 minutes unplugged and two percentage points of drain. Repeat with another setting, similar signal and the same screen use.",false);
+        int best=log.lowestDrain();
+        if (best>0) s.option("Try "+PowerLog.label(best),"Lowest observed whole-phone drain · "+rate(log.rate(best)),0,false,()->setInterval(best));
+        else s.line("Collect two qualifying runs for a recommendation.",true);
+        s.line("Tap an interval to use it. Rates include all unplugged tracking at that interval since the last reset.",false);
+        for (int seconds:PowerLog.CHOICES) {
+            double r=log.rate(seconds);
+            s.option(PowerLog.label(seconds),Journey.duration(log.time(seconds))+" · "+log.drop(seconds)+"% drop · "+
+                    (Double.isFinite(r)?rate(r):"Learning"),0,false,()->setInterval(seconds));
+        }
+        s.show();
+    }
+    private void setInterval(int seconds) {
+        prefs.edit().putBoolean("adaptive",false).putBoolean("saver",false).putInt("seconds",seconds).apply();
+        apply();
+    }
     private void apply() {
         if (a.app.status!=WaylogApp.Status.OFF) a.startService(new Intent(a,TrackingService.class));
         a.onStateChanged();
