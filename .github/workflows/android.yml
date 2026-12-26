@@ -27,8 +27,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
-      - name: Install Android platform and build tools
-        run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      # The Ubuntu runner provides platform 36 and Build Tools 35 via ANDROID_HOME.
       - name: Test, lint and assemble debug and unsigned release APKs
         run: ./gradlew --no-daemon --stacktrace testDebugUnitTest lintDebug assembleDebug assembleRelease
       - name: Save debug APK
@@ -60,11 +59,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Prepare emulator acceleration and SDK
-        run: |
-          sudo chgrp "$(id -gn)" /dev/kvm
-          sudo chmod g+rw /dev/kvm
-          sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - name: Enable emulator acceleration for the runner
+        run: sudo setfacl -m "u:$(id -un):rw" /dev/kvm
       - name: Run instrumentation tests
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
