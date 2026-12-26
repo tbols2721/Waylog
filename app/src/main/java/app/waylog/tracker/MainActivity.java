@@ -1,0 +1,400 @@
+package app.waylog.tracker;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.location.LocationManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.os.OperationCanceledException;
+import android.provider.Settings;
+import android.view.Window;
+import android.widget.PopupMenu;
+
+import org.osmdroid.util.GeoPoint;
+
+import static app.waylog.tracker.TimeRange.Kind;
+import static app.waylog.tracker.WaylogApp.Status;
+
+public final class MainActivity extends Activity implements WaylogApp.Observer {
+    private static final int LOCATION = 10, NOTIFY = 11, SAVE = 12;
+    private WaylogApp app;
+    private Ui ui;
+    private TrackerView screen;
+    private TimeRange range, pendingExport;
+    private Track track = new Track();
+    private int selected = -1;
+    private long restoreId = -1;
+    private CancellationSignal loading;
+    private boolean reloadAfterRead;
+    private boolean fitOnLoad = true;
+    private boolean follow;
+
+    @Override protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        Window window = getWindow();
+        if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false);
+        app = (WaylogApp) getApplication();
+        ui = new Ui(this);
+        screen = new TrackerView(ui, this::select, () -> follow = false);
+        range = saved == null ? TimeRange.preset(Kind.TODAY) : readRange(saved, "selected");
+        if (saved != null) {
+            pendingExport = readRange(saved, "export");
+            restoreId = saved.getLong("fixId", -1);
+        }
+        setContentView(screen.root);
+        screen.period.setOnClickListener(v -> new RangePicker(ui, screen, this::changeRange).show(range));
+        screen.more.setOnClickListener(v -> menu());
+        screen.record.setOnClickListener(v -> {
+            if (app.status != Status.OFF) {
+                startService(new Intent(this, TrackingService.class).setAction(TrackingService.STOP));
+            } else requestTracking();
+        });
+        screen.status.setOnClickListener(v -> {
+            if (app.status == Status.NO_GPS) openSettings(Settings.ACTION_LOCATION_SOURCE_SETTINGS, null);
+            else about();
+        });
+        screen.export.setOnClickListener(v -> exportOptions());
+        screen.fit.setOnClickListener(v -> {
+            follow = false;
+            select(-1);
+            screen.overlay.fit(screen.map);
+        });
+        screen.latest.setOnClickListener(v -> {
+            follow = true;
+            select(-1);
+            centerLast(true);
+        });
+        screen.attribution.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.openstreetmap.org/copyright")));
+            } catch (ActivityNotFoundException e) {
+                app.message("© OpenStreetMap contributors · openstreetmap.org/copyright");
+            }
+        });
+        onStateChanged();
+    }
+
+    private static void saveRange(Bundle out, String prefix, TimeRange window) {
+        if (window == null) return;
+        out.putString(prefix, window.kind.name());
+        out.putLong(prefix + "From", window.start);
+        out.putLong(prefix + "To", window.end);
+    }
+
+    private static TimeRange readRange(Bundle in, String prefix) {
+        if (!in.containsKey(prefix)) return null;
+        Kind kind = Kind.valueOf(in.getString(prefix));
+        return kind == Kind.CUSTOM ? TimeRange.custom(in.getLong(prefix + "From"), in.getLong(prefix + "To"))
+                : TimeRange.preset(kind);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        saveRange(out, "selected", range);
+        saveRange(out, "export", pendingExport);
+        out.putLong("fixId", selected >= 0 ? track.fixes.get(selected).id : restoreId);
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        app.observer = this;
+        range = range.refreshed();
+        reload();
+        onStateChanged();
+        app.main.postDelayed(refreshTime, 15_000);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        screen.map.onResume();
+    }
+
+    @Override protected void onPause() {
+        screen.map.onPause();
+        super.onPause();
+    }
+
+    @Override protected void onStop() {
+        if (follow && selected < 0) fitOnLoad = true;
+        if (app.observer == this) app.observer = null;
+        app.main.removeCallbacks(refreshTime);
+        if (loading != null) loading.cancel();
+        loading = null;
+        super.onStop();
+    }
+
+    private final Runnable refreshTime = new Runnable() {
+        @Override public void run() {
+            refreshWindow();
+            app.main.postDelayed(this, 15_000);
+        }
+    };
+
+    private void refreshWindow() {
+        TimeRange newRange = range.refreshed();
+        if (range.start != newRange.start || range.end != newRange.end) {
+            range = newRange;
+            if (range.kind != Kind.HOUR || (track.count > 0 && track.fixes.get(0).time < range.start)) {
+                reload();
+            }
+        }
+    }
+
+    private void changeRange(TimeRange value) {
+        range = value;
+        selected = -1;
+        restoreId = -1;
+        track = new Track();
+        follow = false;
+        fitOnLoad = true;
+        reload();
+    }
+
+    private void reload() {
+        if (loading != null) loading.cancel();
+        reloadAfterRead = false;
+        CancellationSignal request = loading = new CancellationSignal();
+        TimeRange query = range;
+        display();
+        app.reads.execute(() -> {
+            try {
+                Track loaded = app.store.load(query, request);
+                app.main.post(() -> {
+                    if (request != loading) return;
+                    loading = null;
+                    long wanted = selected >= 0 ? track.fixes.get(selected).id : restoreId;
+                    boolean firstFix = track.count == 0 && loaded.count > 0;
+                    track = loaded;
+                    selected = findPoint(wanted);
+                    restoreId = -1;
+                    display();
+                    if (fitOnLoad || firstFix) {
+                        fitOnLoad = false;
+                        screen.map.post(() -> {
+                            screen.overlay.fit(screen.map);
+                            if (selected >= 0) ensureVisible(track.fixes.get(selected));
+                        });
+                    } else if (follow) centerLast(false);
+                    if (reloadAfterRead) reload();
+                });
+            } catch (OperationCanceledException ignored) {
+                // The user switched windows or left this screen.
+            } catch (RuntimeException e) {
+                app.main.post(() -> {
+                    if (request != loading) return;
+                    loading = null;
+                    display();
+                    app.message("Couldn’t load your history. Please try again.");
+                });
+            }
+        });
+    }
+
+    private int findPoint(long id) {
+        if (id > 0) {
+            for (int i = 0; i < track.fixes.size(); i++) if (track.fixes.get(i).id == id) return i;
+        }
+        return -1;
+    }
+
+    @Override public void onNewFix(Track.Fix fix) {
+        refreshWindow();
+        if (!range.contains(fix.time)) return;
+        if (loading != null) {
+            reloadAfterRead = true;
+            return;
+        }
+        if (track.last() != null) {
+            if (track.last().id == fix.id) return;
+            if (fix.time < track.last().time) { reload(); return; }
+        }
+        long focused = selected < 0 ? -1 : track.fixes.get(selected).id;
+        track.add(fix);
+        selected = findPoint(focused);
+        display();
+        if (track.count == 1) follow = true;
+        if (follow) centerLast(track.count == 1);
+    }
+
+    @Override public void onStateChanged() {
+        screen.setStatus(app.status, app.exporting);
+        display();
+    }
+
+    private void display() {
+        screen.display(track, range, selected, app.status, loading != null);
+    }
+
+    private void select(int position) {
+        if (position >= track.fixes.size()) return;
+        selected = position;
+        if (position >= 0) {
+            follow = false;
+            ensureVisible(track.fixes.get(position));
+        }
+        display();
+    }
+
+    // Keep the map still while tapping different places on the same route.
+    private void ensureVisible(Track.Fix point) {
+        android.graphics.Point pixel = screen.map.getProjection().toPixels(new GeoPoint(point.lat, point.lon), null);
+        int inset = ui.dp(42);
+        if (pixel.x < inset || pixel.x > screen.map.getWidth() - inset ||
+                pixel.y < ui.dp(75) || pixel.y > screen.map.getHeight() - ui.dp(65)) {
+            center(point);
+        }
+    }
+
+    private void center(Track.Fix point) {
+        screen.map.getController().setCenter(new GeoPoint(point.lat, point.lon));
+    }
+
+    private void centerLast(boolean zoom) {
+        if (track.last() == null) return;
+        if (zoom) screen.map.getController().setZoom(16.5);
+        center(track.last());
+    }
+
+    private boolean granted(String permission) {
+        return checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void requestTracking() {
+        if (!granted(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION}, LOCATION);
+            return;
+        }
+        LocationManager gps = getSystemService(LocationManager.class);
+        if (!gps.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+            new AlertDialog.Builder(this).setTitle("Turn on location")
+                    .setMessage("Enable GPS in your phone’s location settings, then tap Start tracking again.")
+                    .setPositiveButton("Location settings", (d,w) ->
+                            openSettings(Settings.ACTION_LOCATION_SOURCE_SETTINGS, null))
+                    .setNegativeButton("Cancel", null).show();
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS) &&
+                !getPreferences(MODE_PRIVATE).getBoolean("askedForAlerts", false)) {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("askedForAlerts", true).apply();
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFY);
+            return;
+        }
+        begin();
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code == LOCATION) {
+            if (granted(Manifest.permission.ACCESS_FINE_LOCATION)) requestTracking();
+            else {
+                new AlertDialog.Builder(this).setTitle("Precise location needed")
+                        .setMessage("Choose Precise and allow location while using the app to record GPS points. " +
+                                "You can still browse and export saved tracks without it.")
+                        .setPositiveButton("App settings", (d,w) -> openSettings(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())))
+                        .setNegativeButton("Cancel", null).show();
+            }
+        } else if (code == NOTIFY) {
+            if (Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS)) {
+                app.message("Notifications are off. Reopen Waylog to stop tracking.");
+            }
+            begin();
+        }
+    }
+
+    private void begin() {
+        if (!range.contains(System.currentTimeMillis())) changeRange(TimeRange.preset(Kind.TODAY));
+        select(-1);
+        follow = true;
+        try {
+            startForegroundService(new Intent(this, TrackingService.class));
+        } catch (IllegalStateException | SecurityException e) {
+            app.message("Couldn’t start tracking. Check GPS permissions and try again.");
+        }
+    }
+
+    private void openSettings(String action, Uri data) {
+        try { startActivity(new Intent(action, data)); }
+        catch (ActivityNotFoundException e) { app.message("Open Settings on your phone to change location access."); }
+    }
+
+    private void exportOptions() {
+        Ui.Sheet sheet = ui.new Sheet("Export JSON");
+        sheet.option("Selected period", screen.rangeTitle(range) + "  ·  " +
+                        String.format(java.util.Locale.getDefault(), "%,d points", track.count), R.drawable.ic_calendar, false,
+                () -> createFile(range.refreshed()));
+        sheet.option("All history", "Every saved GPS point across all dates", R.drawable.ic_history,
+                false, () -> createFile(TimeRange.preset(Kind.ALL)));
+        sheet.show();
+    }
+
+    private void createFile(TimeRange window) {
+        pendingExport = window;
+        String suffix = window.kind == Kind.ALL ? "all" : screen.format(window.start, "yyyyMMdd-HHmm");
+        Intent pick = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("application/json")
+                .putExtra(Intent.EXTRA_TITLE, "waylog-" + suffix + ".json");
+        try { startActivityForResult(pick, SAVE); }
+        catch (ActivityNotFoundException e) {
+            pendingExport = null;
+            app.message("No file picker found. Enable the Files app.");
+        }
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != SAVE) return;
+        if (result == RESULT_OK && pendingExport != null && data != null && data.getData() != null) {
+            app.export(data.getData(), pendingExport);
+        }
+        pendingExport = null;
+    }
+
+    private void menu() {
+        PopupMenu menu = new PopupMenu(this, screen.more);
+        menu.getMenu().add("Tracking & privacy").setOnMenuItemClickListener(item -> { about(); return true; });
+        menu.getMenu().add("Delete history…").setOnMenuItemClickListener(item -> { deleteAll(); return true; });
+        menu.show();
+    }
+
+    private void about() {
+        new AlertDialog.Builder(this).setTitle("Tracking & privacy")
+                .setMessage("Waylog requests a GPS fix every 5 seconds while tracking, including when the screen is off. " +
+                        "GPS availability and battery settings can cause gaps. Frequent GPS use consumes battery. " +
+                        "Stop tracking here or in the notification. Start again after a reboot.\n\n" +
+                        "Your track history stays in this app until you export or delete it. OpenStreetMap receives " +
+                        "requests for the map areas you view. Exported files contain precise locations.\n\n" +
+                        "Times on the map use your phone’s current time zone. Tap a line for the nearest saved point. " +
+                        "Distance and tracked time exclude breaks longer than 30 seconds.")
+                .setPositiveButton("Done", null).show();
+    }
+
+    private void deleteAll() {
+        if (app.status != Status.OFF || app.exporting) {
+            app.message("Stop tracking and finish any export before deleting history.");
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle("Delete all GPS history?")
+                .setMessage("This permanently deletes every recorded point on this device, across all dates. " +
+                        "Exported files won’t be affected.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Delete all", (dialog, which) -> app.writes.execute(() -> {
+                    try {
+                        app.store.delete(TimeRange.preset(Kind.ALL));
+                        app.main.post(() -> {
+                            if (!isDestroyed()) changeRange(TimeRange.preset(Kind.TODAY));
+                            app.message("GPS history deleted");
+                        });
+                    } catch (RuntimeException e) {
+                        app.main.post(() -> app.message("Couldn’t delete history. Please try again."));
+                    }
+                })).show();
+    }
+}

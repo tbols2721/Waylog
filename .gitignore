@@ -1,0 +1,24 @@
+.gradle/
+.idea/
+**/build/
+local.properties
+*.iml
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.db
+*.db-*
+*.sqlite*
+waylog-*.json
+.env
+.env.*
+*.apk
+*.apks
+*.aab
+*.zip
+
+# Local release signing files
+.waylog-signing/
