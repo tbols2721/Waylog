@@ -39,7 +39,8 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
     private Exchange.Format format=Exchange.Format.JSON;
     private long restoreId = -1;
     private CancellationSignal loading;
-    private boolean reloadAfterRead;
+    // Fixes committed while a window loads are applied once, after its snapshot.
+    private final java.util.ArrayList<Track.Fix> pendingFixes = new java.util.ArrayList<>();
     private boolean fitOnLoad = true;
     private boolean follow;
 
@@ -190,7 +191,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
 
     private void reload() {
         if (loading != null) loading.cancel();
-        reloadAfterRead = false;
+        pendingFixes.clear();
         CancellationSignal request = loading = new CancellationSignal();
         TimeRange query = range;
         display();
@@ -199,6 +200,10 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
                 Track loaded = app.store.load(query, request);
                 app.main.post(() -> {
                     if (request != loading) return;
+                    for (Track.Fix pending : pendingFixes) {
+                        if (!loaded.appendLive(pending)) { reload(); return; }
+                    }
+                    pendingFixes.clear();
                     loading = null;
                     long wanted = selected >= 0 ? track.fixes.get(selected).id : restoreId;
                     boolean firstFix = track.count == 0 && loaded.count > 0;
@@ -213,7 +218,6 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
                             if (selected >= 0) ensureVisible(track.fixes.get(selected));
                         });
                     } else if (follow) centerLast(false);
-                    if (reloadAfterRead) reload();
                 });
             } catch (OperationCanceledException ignored) {
                 // The user switched windows or left this screen.
@@ -239,16 +243,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
         refreshWindow();
         if (!range.contains(fix.time)) return;
         if (loading != null) {
-            reloadAfterRead = true;
+            pendingFixes.add(fix);
             return;
         }
-        if (track.last() != null) {
-            if (track.last().id == fix.id) return;
-            if (fix.time < track.last().time) { reload(); return; }
-        }
         long focused = selected < 0 ? -1 : track.fixes.get(selected).id;
-        track.add(fix);
-        selected = findPoint(focused);
+        if (!track.appendLive(fix)) { reload(); return; }
+        if (selected >= 0 && (selected >= track.fixes.size() || track.fixes.get(selected).id != focused))
+            selected = findPoint(focused);
         display();
         if (track.count == 1) follow = true;
         if (follow) centerLast(track.count == 1);
@@ -267,12 +268,16 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
     void select(int position) {
         if (position >= track.fixes.size()) return;
         if (position<0 && player!=null) player.end();
+        boolean movingMarker = selected >= 0 && position >= 0;
         selected = position;
         if (position >= 0) {
             follow = false;
             ensureVisible(track.fixes.get(position));
         }
-        display();
+        if (movingMarker) {
+            screen.showPoint(track, selected);
+            player.sync();
+        } else display();
     }
 
     // Keep the map still while tapping different places on the same route.

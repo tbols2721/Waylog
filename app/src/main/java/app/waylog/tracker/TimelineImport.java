@@ -12,15 +12,15 @@ import java.time.OffsetDateTime;
 
 /** Read one Timeline record or semantic segment at a time, never invent intermediate GPS fixes. */
 final class TimelineImport {
-    private final SQLiteDatabase db;
+    private final Exchange.Inserter inserter;
     private long valid,added;
-    private TimelineImport(SQLiteDatabase db) { this.db=db; }
+    private TimelineImport(Exchange.Inserter inserter) { this.inserter = inserter; }
     static long merge(TrackStore store,Reader input) throws Exception {
         JsonReader r=new JsonReader(input);
         SQLiteDatabase db=store.getWritableDatabase();
-        TimelineImport importer=new TimelineImport(db);
         db.beginTransactionNonExclusive();
-        try {
+        try (Exchange.Inserter inserter = new Exchange.Inserter(db)) {
+            TimelineImport importer = new TimelineImport(inserter);
             if (r.peek()==JsonToken.BEGIN_ARRAY) importer.array(r);
             else {
                 r.beginObject();
@@ -127,6 +127,6 @@ final class TimelineImport {
         v.put("latitude",lat);v.put("longitude",lon);v.put("session",session);
         v.put("time_ms",time);v.put("interval_s",60);v.put("offset_seconds",0);
         valid++;
-        if(Exchange.insertNew(db,v)) added++;
+        if (inserter.insert(v)) added++;
     }
 }

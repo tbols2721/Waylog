@@ -127,6 +127,8 @@ Use **More options → Delete history** to erase all recorded points after stopp
 
 ## Build and test
 
+See the [performance review](PERFORMANCE.md) for large-history benchmarks, replay frame times and the commands for reproducing them.
+
 Open this folder in Android Studio, or use a JDK 17 or 21 installation and Android SDK platform 36 with Build Tools 35.0.0. Set `ANDROID_HOME` to your SDK, or set `sdk.dir` in `local.properties`.
 
 ```sh

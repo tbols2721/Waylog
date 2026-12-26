@@ -25,7 +25,8 @@ final class Journey {
             this.hidden = hidden || block;
         }
         boolean contains(Track.Fix f) {
-            return Track.meters(lat, lon, f.lat, f.lon) <= radius;
+            // A latitude degree spans over 111 km on Track's spherical Earth.
+            return Math.abs(lat - f.lat) * 111000 <= radius && Track.meters(lat, lon, f.lat, f.lon) <= radius;
         }
     }
 
@@ -56,7 +57,18 @@ final class Journey {
     private final Place target;
     private final android.content.SharedPreferences edits;
     Journey(Place target) { this(target,null); }
-    Journey(Place target,android.content.SharedPreferences edits) { this.target=target;this.edits=edits; }
+    private final long[] splitTimes;
+    Journey(Place target,android.content.SharedPreferences edits) {
+        this.target = target;
+        this.edits = edits;
+        // Only look up a per-session key when there is a split at this time.
+        splitTimes = edits == null ? new long[0] : edits.getAll().keySet().stream()
+                .filter(key -> key.startsWith("split."))
+                .mapToLong(key -> {
+                    try { return Long.parseLong(key.substring(key.lastIndexOf('.') + 1)); }
+                    catch (NumberFormatException ignored) { return -1L; }
+                }).sorted().toArray();
+    }
 
     void accept(Track.Fix f) {
         boolean join = last != null && Track.joins(last, f);
@@ -85,7 +97,8 @@ final class Journey {
             } else visit.add(f);
         } else visit = null;
         last = f;
-        if (join && edits!=null && edits.contains(Journal.mark(f))) {
+        if (join && splitTimes.length > 0 && java.util.Arrays.binarySearch(splitTimes, f.time) >= 0
+                && edits.contains(Journal.mark(f))) {
             finish();
             last=f;
             moving=new Leg(f,false);

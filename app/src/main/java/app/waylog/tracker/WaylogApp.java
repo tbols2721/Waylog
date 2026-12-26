@@ -28,6 +28,8 @@ public final class WaylogApp extends Application {
     // Keep recording independent of potentially large queries and exports.
     final ExecutorService writes = Executors.newSingleThreadExecutor();
     final ExecutorService reads = Executors.newSingleThreadExecutor();
+    // Opening a map period should not wait behind a full year of analytics.
+    final ExecutorService analytics = Executors.newSingleThreadExecutor();
     final ExecutorService exports = Executors.newSingleThreadExecutor();
     final Handler main = new Handler(Looper.getMainLooper());
     TrackStore store;
@@ -43,7 +45,7 @@ public final class WaylogApp extends Application {
         power = new PowerLog(this);
         store = new TrackStore(this, "waylog.db");
         IConfigurationProvider maps = Configuration.getInstance();
-        maps.setUserAgentValue("Waylog/1.6 (" + getPackageName() + ")");
+        maps.setUserAgentValue("Waylog/1.6.1 (" + getPackageName() + ")");
         maps.setOsmdroidBasePath(new File(getCacheDir(), "map"));
         maps.setOsmdroidTileCache(new File(getCacheDir(), "map/tiles"));
         maps.setTileDownloadThreads((short) 2);

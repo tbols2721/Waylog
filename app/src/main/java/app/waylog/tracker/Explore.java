@@ -2,6 +2,8 @@ package app.waylog.tracker;
 
 import android.app.AlertDialog;
 import android.content.SharedPreferences;
+import android.os.CancellationSignal;
+import android.os.OperationCanceledException;
 import android.graphics.*;
 import android.text.InputType;
 import android.widget.*;
@@ -23,7 +25,7 @@ final class Explore {
         this.a=a; ui=a.ui; app=a.app; prefs=Prefs.prefs(a); view=a.screen;
     }
     private void scan(TimeRange range, Journey.Place target, Consumer<Journey> show) {
-        app.reads.execute(()->{
+        app.analytics.execute(()->{
             Journey route=new Journey(target,target==null?prefs:null);
             app.store.scan(range,null,Collections.emptyList(),route::accept);
             route.finish();
@@ -41,17 +43,22 @@ final class Explore {
             }
             ArrayList<Journey.Place> places=Prefs.places(a);
             String title=target==null ? "Timeline · "+view.rangeTitle(range) : "Visits · "+target.name;
-            String[] items=new String[legs.size()];
-            for (int i=0;i<items.length;i++) {
-                Journey.Leg leg=legs.get(i);
-                String label=leg.stop ? (target==null ? "Stop · "+Journey.near(leg.start,places) : "Visit") :
-                        Journal.mode(prefs,leg)+" · "+Journey.distance(leg.meters);
-                String titleEdit=prefs.getString(Journal.key(leg,"name"),"");
-                if (!titleEdit.isEmpty() && target==null) label=titleEdit+" · "+label;
-                items[i]=view.format(leg.start.time,"MMM d")+"   "+view.time(leg.start.time,false)+" – "+
-                        view.time(leg.end.time,false)+"\n"+label+"  ·  "+Journey.duration(leg.duration());
-            }
-            AlertDialog dialog=new AlertDialog.Builder(a).setTitle(title).setItems(items,(d,i)->{
+            // Build labels only for rows the dialog actually displays.
+            ArrayAdapter<Journey.Leg> items = new ArrayAdapter<>(a, android.R.layout.simple_list_item_1, legs) {
+                @Override public android.view.View getView(int i, android.view.View recycled, android.view.ViewGroup parent) {
+                    TextView row = recycled instanceof TextView ? (TextView) recycled : ui.text("", 16, Ui.INK, false);
+                    row.setPadding(ui.dp(24), ui.dp(12), ui.dp(24), ui.dp(12));
+                    Journey.Leg leg=legs.get(i);
+                    String label=leg.stop ? (target==null ? "Stop · "+Journey.near(leg.start,places) : "Visit") :
+                            Journal.mode(prefs,leg)+" · "+Journey.distance(leg.meters);
+                    String titleEdit=prefs.getString(Journal.key(leg,"name"),"");
+                    if (!titleEdit.isEmpty() && target==null) label=titleEdit+" · "+label;
+                    row.setText(view.format(leg.start.time,"MMM d")+"   "+view.time(leg.start.time,false)+" – "+
+                            view.time(leg.end.time,false)+"\n"+label+"  ·  "+Journey.duration(leg.duration()));
+                    return row;
+                }
+            };
+            AlertDialog dialog=new AlertDialog.Builder(a).setTitle(title).setAdapter(items,(d,i)->{
                 Journey.Leg leg=legs.get(i);
                 Track.Fix selected=a.selected>=0?a.track.fixes.get(a.selected):null;
                 a.changeRange(TimeRange.custom(leg.start.time,leg.end.time+1));
@@ -95,12 +102,10 @@ final class Explore {
         LocalDate[] dates={today,today.minusDays(today.getDayOfWeek().getValue()-1),today.withDayOfMonth(1),today.withDayOfYear(1)};
         String[] labels={"Today","This week","This month","This year"};
         TextView[] totals=new TextView[dates.length];
-        Track[] tracks=new Track[dates.length];
         long[] starts=new long[dates.length];
         for (int i=0;i<dates.length;i++) {
             int j=i;
             starts[i]=dates[i].atStartOfDay(zone).toInstant().toEpochMilli();
-            tracks[i]=new Track();
             totals[i]=s.line(labels[i]+"  ·  Calculating…",false);
             totals[i].setMinHeight(ui.dp(50));
             totals[i].setOnClickListener(v->{
@@ -109,17 +114,23 @@ final class Explore {
             });
         }
         s.line("Tap a total to see the route. Speed uses GPS or an estimate from consecutive positions when readings are missing or zero despite movement. Trip types are estimates based on travel speed. Stops last at least 3 minutes within 60 m.",false);
+        CancellationSignal request = new CancellationSignal();
+        s.dialog.setOnDismissListener(dialog -> request.cancel());
         s.show();
-        app.reads.execute(()->{
-            TimeRange period=TimeRange.custom(Math.min(starts[1],starts[3]),today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli());
-            app.store.scan(period,null,Collections.emptyList(),f->{
-                for (int i=0;i<starts.length;i++) if (f.time>=starts[i])
-                    tracks[i].add(f);
-            });
-            app.main.post(()->{
-                for (int i=0;i<starts.length;i++) {
-                    Track t=tracks[i];
-                    totals[i].setText(labels[i]+"  ·  "+Journey.distance(t.distance)+"  ·  "+Journey.duration(t.duration));
+        app.analytics.execute(() -> {
+            TimeRange period = TimeRange.custom(Math.min(starts[1], starts[3]),
+                    today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli());
+            TrackStore.Summary result;
+            try {
+                result = app.store.summarize(period, request, starts);
+            } catch (OperationCanceledException ignored) {
+                return;
+            }
+            app.main.post(() -> {
+                if (!s.dialog.isShowing()) return;
+                for (int i = 0; i < starts.length; i++) {
+                    totals[i].setText(labels[i] + "  ·  " + Journey.distance(result.meters[i]) +
+                            "  ·  " + Journey.duration(result.duration[i]));
                 }
             });
         });

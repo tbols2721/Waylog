@@ -24,6 +24,20 @@ public class TrackTest {
         assertEquals(5000, track.duration);
     }
 
+    @Test public void liveUpdatesDuringLoadCannotDuplicateOrReorderHistory() {
+        Track track = new Track();
+        track.add(fix(2, 1, 1000, 0));
+        track.add(fix(1, 1, 2000, .001)); // An imported row can have an older time and higher ID.
+        track.throughId = 2;
+        assertTrue(track.appendLive(fix(2, 1, 1000, 0)));
+        assertTrue(track.appendLive(fix(3, 1, 2000, .002)));
+        assertTrue(track.appendLive(fix(3, 1, 2000, .002)));
+        assertFalse(track.appendLive(fix(4, 1, 1500, 0))); // Needs a sorted reload.
+        assertEquals(3, track.count);
+        assertEquals(3, track.last().id);
+        assertEquals(1000, track.duration);
+    }
+
     @Test public void dateLineUsesShortPath() {
         Track track = new Track();
         track.add(fix(1, 1, 5000, 179.999));
@@ -60,6 +74,27 @@ public class TrackTest {
         assertFalse(track.fixes.get(split).connected);
         assertEquals(0, track.distance, 0);
         assertEquals((track.count - 2) * 5000, track.duration);
+    }
+
+    @Test public void fragmentedImportsStayBoundedWithoutDrawingAcrossGaps() {
+        Track track = new Track();
+        for (int i = 0; i < 140000; i++) {
+            Track.Fix point = fix(i, i / 3, i * 5000L, i * 1e-6);
+            point.breakBefore = i % 3 == 2;
+            track.add(point);
+        }
+        assertEquals(140000, track.count);
+        assertTrue(track.fixes.size() <= Track.MAX_DRAW_POINTS);
+        assertEquals(0, track.fixes.get(0).id);
+        assertEquals(139999, track.last().id);
+        assertEquals(46667 * 5000L, track.duration);
+        for (int i = 1; i < track.fixes.size(); i++) {
+            Track.Fix point = track.fixes.get(i);
+            if (point.connected) {
+                assertEquals(1, point.id % 3);
+                assertEquals(point.id - 1, track.fixes.get(i - 1).id);
+            }
+        }
     }
 
     @Test public void tapsMeasureSegmentsEndpointsAndStationaryTracks() {

@@ -40,11 +40,11 @@ cat > build/distribution/notes.md <<NOTES
 
 **New in this release**
 
-- Adaptive GPS, optional accuracy filtering, battery comparisons, tracking health and history retention.
-- Discover frequent places, edit trips and attach notes, categories and photos. Import Google Timeline JSON.
-- Use downloadable Mapsforge regions, no-record zones and endpoint masking for shared files.
-- Create verified encrypted backups with incremental updates. Restore the full archive before later changes.
-- Analyze commutes, compare routes, browse the calendar and search your history in the local browser.
+- Faster replay and map interactions on long routes. Speed and heatmap layers only run when selected.
+- Faster history loading and calendar totals. GPS fixes arriving during a load are added once.
+- Large imports and exports use bounded database reads. Repeated imports still skip duplicate points.
+- The local viewer updates timestamps separately from the route and loads its offline atlas on demand.
+- Recording intervals, saved data, privacy settings and file formats stay the same.
 
 **Upgrading from 1.3** · Daily GitHub exports pause until you set an export passphrase under More options → Data & privacy → Daily GitHub export. New files are encrypted on your phone. Existing JSON files are unchanged. Keep your passphrase for recovery.
 

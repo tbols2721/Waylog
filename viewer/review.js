@@ -91,6 +91,7 @@ function applyEdits(rows){
   const cuts=new Set(workspace.cuts), joins=new Set(workspace.joins);
   const out=[];
   for(const row of rows){
+    if(!cuts.size){out.push(row);continue}
     let start=row.a,d=0;
     for(let i=row.a+1;i<=row.b;i++){
       d+=points[i].leg;
@@ -169,19 +170,29 @@ function editTrip(j,index){
 function comparePaint(){
   if(!comparison.length) return;
   for(let i=0;i<comparison.length;i++){
-    const j=comparison[i];ctx.beginPath();
-    for(let n=j.a;n<=j.b;n++){
-      const p=points[n];
-      if(n===j.a||!p.join) ctx.moveTo(p.sx,p.sy);else ctx.lineTo(p.sx,p.sy);
-    }
+    const j=comparison[i];
+    traceRoute(j.a,j.b);
     ctx.strokeStyle=routeColors[i];ctx.lineWidth=9-i*1.8;ctx.stroke();
   }
 }
+let tripPage=0;
 function tripList(parent){
   node('p','Select a trip to focus. Compare up to four routes. Activity is estimated from speed.',parent);
   if(comparison.length) action(parent,'Clear comparison',()=>{comparison=[];renderReport();paint()},'inline');
-  for(const [i,j] of journeys.entries()){
-    const p=points[j.a],q=points[j.b],panel=node('div','',parent,'tripRow');
+  // Fragmented imports can have thousands of trips. Keep the controls and
+  // closures in the DOM bounded while retaining global edit/compare indices.
+  const size=100,last=Math.max(0,Math.ceil(journeys.length/size)-1);
+  tripPage=Math.min(tripPage,last);
+  function pager(){
+    const nav=node('div','',parent,'strip');
+    action(nav,'Previous',()=>{tripPage--;renderReport()}).disabled=tripPage===0;
+    node('span',(tripPage+1)+' / '+(last+1),nav);
+    action(nav,'Next',()=>{tripPage++;renderReport()}).disabled=tripPage===last;
+  }
+  if(last) pager();
+  const end=Math.min(journeys.length,(tripPage+1)*size);
+  for(let i=tripPage*size;i<end;i++){
+    const j=journeys[i],p=points[j.a],q=points[j.b],panel=node('div','',parent,'tripRow');
     const title=action(panel,'',()=>chooseRange(j.a,j.b),'detail');
     node('b',[j.name||j.mode,j.stop?'':measure(j.d),durationLabel(j.ms)].filter(Boolean).join(' · '),title);
     node('small',date.format(p.t)+' · '+clock.format(p.t)+' – '+clock.format(q.t),title);
@@ -196,12 +207,20 @@ function tripList(parent){
     });
     if(n>=0){toggle.style.color=routeColors[n];toggle.style.borderColor=routeColors[n]}
   }
+  if(last) pager();
 }
 
 let geoIndex;
 async function atlas(){
   if(!geoIndex) geoIndex=(async()=>{
-    const bytes=Uint8Array.from(atob(atlasData),c=>c.charCodeAt(0));
+    // Load the bundled geographic data only for place searches and milestones.
+    if(typeof atlasData==='undefined') await new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.src='atlas.js';script.onload=resolve;script.onerror=reject;
+      document.head.append(script);
+    });
+    const compressed=atob(atlasData),bytes=new Uint8Array(compressed.length);
+    for(let i=0;i<bytes.length;i++) bytes[i]=compressed.charCodeAt(i);
     const data=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
     function index(polys){
       const grid=new Map();
@@ -231,13 +250,19 @@ async function atlas(){
       };
     }
     const region=index(data.areas),county=index(data.counties),cache=new Map();
-    const cities=data.cities.map(([name,country,lon,lat])=>({name,country,lon,lat}));
+    const cities=new Map();
+    for(const [name,country,lon,lat] of data.cities){
+      for(let band=Math.floor(lat-.2);band<=Math.floor(lat+.2);band++){
+        if(!cities.has(band)) cities.set(band,[]);
+        cities.get(band).push({name,country,lon,lat});
+      }
+    }
     return p=>{
       const key=Math.round(p.lat*100)+','+Math.round(p.lon*100);
       if(cache.has(key)) return cache.get(key);
       const area=region(p),co=county(p);
       let city='',minimum=20000;
-      for(const c of cities){
+      for(const c of cities.get(Math.floor(p.lat))||[]){
         if(Math.abs(c.lat-p.lat)>.2) continue;
         const d=distanceBetween(p,c);
         if(d<minimum){city=c.name;minimum=d}
@@ -245,7 +270,7 @@ async function atlas(){
       const value={country:area?.[1]||'',state:area?.[0]||'',county:co?co[0]+', '+co[1]:'',city};
       cache.set(key,value);return value;
     };
-  })();
+  })().catch(error=>{geoIndex=null;throw error});
   return geoIndex;
 }
 async function achievements(parent){
@@ -253,10 +278,9 @@ async function achievements(parent){
   result.textContent='Matching locations on this computer…';
   try{
     const reverse=await atlas(),names={country:new Set(),state:new Set(),county:new Set(),city:new Set()};
-    let distance=0;
+    const distance=cumulativeMeters.at(-1)||0;
     for(let i=0;i<source.length;i++){
-      const p=source[i],a=source[i-1];
-      if(a&&connected(a,p)) distance+=distanceBetween(p,a);
+      const p=source[i];
       const location=reverse(p);
       for(const key in names) if(location[key]) names[key].add(location[key]);
     }
@@ -276,14 +300,10 @@ function connected(a,b){
   return !b.split&&b.session===a.session&&b.t-a.t<=Math.max(30000,2500*Math.max(a.interval,b.interval));
 }
 function rangeStats(start,end){
-  let distance=0,ms=0,n=0,prev;
-  for(const p of source){
-    if(p.t<start) continue;
-    if(p.t>=end) break;
-    if(prev&&connected(prev,p)){distance+=distanceBetween(prev,p);ms+=p.t-prev.t}
-    prev=p;n++;
-  }
-  return {distance,ms,n};
+  const a=firstAt(start),b=firstAt(end);
+  if(b<=a) return {distance:0,ms:0,n:0};
+  return {distance:cumulativeMeters[b-1]-cumulativeMeters[a],
+    ms:cumulativeTime[b-1]-cumulativeTime[a],n:b-a};
 }
 function bounds(t,unit,offset=0){
   const d=new Date(t);d.setHours(0,0,0,0);
@@ -398,17 +418,12 @@ function calendar(parent){
   for(const day of 'MTWTFSS') node('span',day,days);
   for(let i=0;i<(calendarMonth.getDay()+6)%7;i++) node('span','',days);
   const [start,end]=bounds(+calendarMonth,'month');
-  const counts=new Map();
-  for(const p of source){
-    if(p.t<start||p.t>=end) continue;
-    const day=new Date(p.t).getDate();
-    counts.set(day,(counts.get(day)||0)+1);
-  }
   for(let day=1;day<=new Date(end-1).getDate();day++){
     const d=new Date(start);d.setDate(day);
-    const b=action(days,day,()=>showDates(...bounds(+d,'day')));
-    b.disabled=!counts.has(day);
-    b.title=(counts.get(day)||0)+' points on '+date.format(d);
+    const span=bounds(+d,'day'),count=firstAt(span[1])-firstAt(span[0]);
+    const b=action(days,day,()=>showDates(...span));
+    b.disabled=!count;
+    b.title=count+' points on '+date.format(d);
   }
 }
 function searchPanel(parent){
@@ -436,7 +451,7 @@ async function ask(input,answer){
   else if(rel) [from,to]=bounds(Date.now(),rel[2],rel[1]==='this'?0:-1);
   else if(/\b(today|yesterday)\b/.test(q)) [from,to]=bounds(Date.now(),'day',q.includes('yesterday')?-1:0);
   const within=t=>t>=from&&t<to;
-  const usable=source.filter(p=>within(p.t));
+  const usable=source.slice(firstAt(from),firstAt(to));
   if(!usable.length){answer.textContent='No loaded points for that period.';return}
   if(/fastest|best route|shortest/.test(q)){
     const dest=q.match(/\bto (.+?)(?: is| was| in |$)/)?.[1];

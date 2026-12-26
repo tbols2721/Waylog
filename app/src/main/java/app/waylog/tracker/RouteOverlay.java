@@ -35,10 +35,15 @@ final class RouteOverlay extends Overlay {
     java.util.function.BiConsumer<Double,Double> longPress;
     private final Path[] speeds={new Path(),new Path(),new Path()};
     private static final int[] COLORS={0xff06885a,BLUE,0xffe45c0b};
-    private int lastCount;
-    private final java.util.HashMap<Integer,Long> dwell=new java.util.HashMap<>();
+    private long lastCount;
+    private String projectedMode;
+    private int width, height;
+    private int[] markers = new int[0];
+    private int markerCount;
+    private long[] dwell = new long[0];
     private int columns;
     private long peak;
+
     @Override public boolean onLongPress(MotionEvent event,MapView map) {
         org.osmdroid.api.IGeoPoint p=map.getProjection().fromPixels((int)event.getX(),(int)event.getY());
         longPress.accept(p.getLatitude(),p.getLongitude());
@@ -62,8 +67,9 @@ final class RouteOverlay extends Overlay {
     }
 
     void display(Track data, int index, String time) {
-        if (track!=data || lastCount!=data.fixes.size() || data.count!=lastCount) world=0;
-        lastCount=data.fixes.size();
+        // The number of retained points can stay constant as a thinned track grows.
+        if (track != data || lastCount != data.count) world = 0;
+        lastCount = data.count;
         track = data;
         selected = index;
         label = time;
@@ -86,7 +92,13 @@ final class RouteOverlay extends Overlay {
     private void project(Projection p) {
         double size = p.getWorldMapSize();
         long x0 = p.getMercatorXFromPixel(0), y0 = p.getMercatorYFromPixel(0);
-        if (world == size && left == x0 && top == y0) return;
+        if (world == size && left == x0 && top == y0 && mode.equals(projectedMode)
+                && width == p.getWidth() && height == p.getHeight()) return;
+        width = p.getWidth();
+        height = p.getHeight();
+        projectedMode = mode;
+        boolean speedLayer = "Speed".equals(mode);
+        boolean heatLayer = "Time heatmap".equals(mode);
         world = size;
         left = x0;
         top = y0;
@@ -94,37 +106,41 @@ final class RouteOverlay extends Overlay {
         if (xs.length < n) {
             xs = new float[n + 512];
             ys = new float[n + 512];
+            markers = new int[n + 512];
         }
         line.rewind();
         for (Path path:speeds) path.rewind();
-        dwell.clear();
-        float cell=20*dp;
-        columns=1+(int)(p.getWidth()/cell);
-        peak=1;
+        markerCount = 0;
+        float cell = 20 * dp;
+        if (heatLayer) {
+            columns = 1 + (int) (width / cell);
+            int cells = columns * (1 + (int) (height / cell));
+            if (dwell.length != cells) dwell = new long[cells];
+            else java.util.Arrays.fill(dwell, 0L);
+            peak = 1;
+        }
         float drawnX = 0, drawnY = 0;
         for (int i = 0; i < n; i++) {
             Track.Fix fix = track.fixes.get(i);
             double rawX = fix.x * world - x0;
-            float x = xs[i] = (float) (rawX - world * Math.rint((rawX - p.getWidth() * .5) / world));
+            float x = xs[i] = (float) (rawX - world * Math.rint((rawX - width * .5) / world));
             float y = ys[i] = (float) (fix.y * world - y0);
-            if (hasLine(i)) {
-                Track.Fix before=track.fixes.get(i-1);
-                long elapsed=fix.time-before.time;
-                double speed=Float.isNaN(fix.speed)?0:fix.speed*3.6;
-                Path path=speeds[speed<9?0:speed<27?1:2];
-                path.moveTo(xs[i-1],ys[i-1]);
-                path.lineTo(x,y);
-                if (x>=0 && y>=0 && x<p.getWidth() && y<p.getHeight()) {
-                    int key=(int)(y/cell)*columns+(int)(x/cell);
-                    long total=dwell.getOrDefault(key,0L)+elapsed;
-                    dwell.put(key,total);
-                    peak=Math.max(peak,total);
-                }
+            boolean end = i == n - 1 || !track.fixes.get(i + 1).connected;
+            if (i < n - 1 && (!fix.connected || end)) markers[markerCount++] = i;
+            boolean connected = hasLine(i);
+            if (connected && speedLayer) {
+                double speed = Float.isNaN(fix.speed) ? 0 : fix.speed * 3.6;
+                Path path = speeds[speed < 9 ? 0 : speed < 27 ? 1 : 2];
+                path.moveTo(xs[i - 1], ys[i - 1]);
+                path.lineTo(x, y);
+            } else if (connected && heatLayer && x >= 0 && y >= 0 && x < width && y < height) {
+                int key = (int) (y / cell) * columns + (int) (x / cell);
+                dwell[key] += fix.time - track.fixes.get(i - 1).time;
+                peak = Math.max(peak, dwell[key]);
             }
-            if (!hasLine(i)) {
+            if (!connected) {
                 line.moveTo(x, y);
-            } else if (Math.abs(drawnX - x) + Math.abs(drawnY - y) >= 1 ||
-                    i == n - 1 || !track.fixes.get(i + 1).connected) {
+            } else if (Math.abs(drawnX - x) + Math.abs(drawnY - y) >= 1 || end) {
                 line.lineTo(x, y);
             } else continue;
             drawnX = x;
@@ -140,6 +156,11 @@ final class RouteOverlay extends Overlay {
         int n = track.fixes.size();
         if (n == 0) return;
         project(p);
+        drawRoute(canvas, n);
+        drawSelection(canvas, p, n);
+    }
+
+    private void drawRoute(Canvas canvas, int n) {
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(7.5f * dp);
         paint.setColor(0xeeffffff);
@@ -152,10 +173,11 @@ final class RouteOverlay extends Overlay {
             }
         } else if ("Time heatmap".equals(mode)) {
             paint.setStyle(Paint.Style.FILL);
-            for (java.util.Map.Entry<Integer,Long> entry:dwell.entrySet()) {
-                float x=(entry.getKey()%columns+.5f)*20*dp;
-                float y=(entry.getKey()/columns+.5f)*20*dp;
-                float strength=(float)Math.sqrt((double)entry.getValue()/peak);
+            for (int key = 0; key < dwell.length; key++) {
+                if (dwell[key] == 0) continue;
+                float x=(key%columns+.5f)*20*dp;
+                float y=(key/columns+.5f)*20*dp;
+                float strength=(float)Math.sqrt((double)dwell[key]/peak);
                 int color=Color.HSVToColor(205,new float[]{190*(1-strength),.98f,.96f});
                 float radius=(21+strength*16)*dp;
                 paint.setShader(new android.graphics.RadialGradient(x,y,radius,color,color&0xffffff,android.graphics.Shader.TileMode.CLAMP));
@@ -167,12 +189,13 @@ final class RouteOverlay extends Overlay {
             canvas.drawPath(line, paint);
         }
         paint.setStyle(Paint.Style.FILL);
-        for (int i = 0; i < n; i++) {
-            if (!track.fixes.get(i).connected && i < n - 1) {
+        for (int k = 0; k < markerCount; k++) {
+            int i = markers[k];
+            if (!track.fixes.get(i).connected) {
                 circle(canvas, i, 7, Color.WHITE);
                 circle(canvas, i, 5.5f, INK);
                 circle(canvas, i, 2.5f, Color.WHITE);
-            } else if (i < n - 1 && !track.fixes.get(i + 1).connected) {
+            } else {
                 circle(canvas, i, 6, Color.WHITE);
                 circle(canvas, i, 4.5f, BLUE);
             }
@@ -180,6 +203,9 @@ final class RouteOverlay extends Overlay {
         circle(canvas, n - 1, 18, 0x321866e5);
         circle(canvas, n - 1, 10, Color.WHITE);
         circle(canvas, n - 1, 7, BLUE);
+    }
+
+    private void drawSelection(Canvas canvas, Projection p, int n) {
         if (selected >= 0 && selected < n) {
             circle(canvas, selected, 15, 0x42102e35);
             circle(canvas, selected, 10, INK);
@@ -206,10 +232,12 @@ final class RouteOverlay extends Overlay {
     @Override public boolean onSingleTapConfirmed(MotionEvent event, MapView map) {
         project(map.getProjection());
         double x = event.getX(), y = event.getY();
-        double best = 26 * dp * 26 * dp;
+        double radius = 26 * dp, best = radius * radius;
         int match = -1;
         for (int i = 0; i < track.fixes.size(); i++) {
             int start = hasLine(i) ? i - 1 : i;
+            if ((xs[start] < x - radius && xs[i] < x - radius) || (xs[start] > x + radius && xs[i] > x + radius)
+                    || (ys[start] < y - radius && ys[i] < y - radius) || (ys[start] > y + radius && ys[i] > y + radius)) continue;
             double distance = Track.distanceSquared(x, y, xs[start], ys[start], xs[i], ys[i]);
             if (distance <= best) {
                 best = distance;

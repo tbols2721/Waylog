@@ -37,6 +37,8 @@ public final class TrackingService extends Service implements LocationListener {
     private boolean adaptive, gap;
     private long nextPrune;
     private Location previous;
+    private String loadedPlaces;
+    private java.util.List<Journey.Place> zones;
     private Sampling motion = new Sampling();
     private android.content.SharedPreferences settings;
     private void count(String name) {
@@ -179,8 +181,14 @@ public final class TrackingService extends Service implements LocationListener {
         lastElapsedNs = elapsed;
         long now=SystemClock.elapsedRealtime();
         boolean hidden;
-        try { hidden=Sampling.blocked(location.getLatitude(),location.getLongitude(),Prefs.places(this)); }
-        catch (RuntimeException invalidSettings) { hidden=true; }
+        try {
+            String places = settings.getString("places", "[]");
+            if (!places.equals(loadedPlaces)) {
+                zones = Prefs.parsePlaces(places);
+                loadedPlaces = places;
+            }
+            hidden = Sampling.blocked(location.getLatitude(), location.getLongitude(), zones);
+        } catch (RuntimeException invalidSettings) { hidden = true; }
         if (app.inPrivateZone!=hidden) {
             app.inPrivateZone=hidden;
             refreshNotification();

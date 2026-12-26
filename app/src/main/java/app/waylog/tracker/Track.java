@@ -16,7 +16,7 @@ final class Track {
         final float accuracy;
         final int interval;
         float speed;
-        final double x, y; // Normalized Web Mercator for pan, zoom and hit testing.
+        double x, y; // Only projected when added to a visible track.
         boolean connected, breakBefore;
 
         Fix(long id, long session, long time, double lat, double lon, float accuracy) {
@@ -32,6 +32,9 @@ final class Track {
             this.lat = lat;
             this.lon = lon;
             this.accuracy = accuracy;
+        }
+
+        private void project() {
             x = (lon + 180) / 360;
             double radians = Math.toRadians(Math.max(-85.05112878, Math.min(85.05112878, lat)));
             y = 0.5 - Math.log(Math.tan(Math.PI / 4 + radians / 2)) / (2 * Math.PI);
@@ -39,7 +42,7 @@ final class Track {
     }
 
     final ArrayList<Fix> fixes = new ArrayList<>();
-    long count, duration;
+    long count, duration, throughId;
     double maxSpeed;
     double distance, minX, maxX, minY, maxY;
     private int stride = 1;
@@ -48,6 +51,7 @@ final class Track {
     Fix last() { return fixes.isEmpty() ? null : fixes.get(fixes.size() - 1); }
 
     void add(Fix fix) {
+        fix.project();
         Fix prev = last();
         if (prev == null) {
             minX = maxX = unwrappedX = fix.x;
@@ -79,8 +83,8 @@ final class Track {
         if (Float.isFinite(fix.speed)) maxSpeed = Math.max(maxSpeed, fix.speed);
         fixes.add(fix);
         count++;
-        if (fixes.size() > MAX_DRAW_POINTS && stride < (1 << 28)) {
-            stride *= 2;
+        if (fixes.size() > MAX_DRAW_POINTS) {
+            if (stride < (1 << 28)) stride *= 2;
             int kept = 1;
             for (int i = 1; i < fixes.size() - 1; i++) {
                 Fix point = fixes.get(i);
@@ -90,13 +94,43 @@ final class Track {
             }
             fixes.set(kept++, last());
             fixes.subList(kept, fixes.size()).clear();
+            // A large collection of short, independent visits may consist
+            // almost entirely of endpoints. Bound display memory even then.
+            if (kept > MAX_DRAW_POINTS * 9 / 10) thinFragmented();
         }
+    }
+
+    private void thinFragmented() {
+        int write = 1;
+        boolean connected = true;
+        for (int i = 1; i < fixes.size(); i++) {
+            Fix f = fixes.get(i);
+            connected &= f.connected;
+            if (i % 2 == 0 || i == fixes.size() - 1) {
+                // Never draw a shortcut across any session or privacy break.
+                f.connected = connected;
+                fixes.set(write++, f);
+                connected = true;
+            }
+        }
+        fixes.subList(write, fixes.size()).clear();
+    }
+
+    boolean appendLive(Fix point) {
+        if (point.id <= throughId) return true;
+        if (last() != null && point.time < last().time) return false;
+        add(point);
+        throughId = point.id;
+        return true;
     }
 
     static boolean joins(Fix a, Fix b) {
         long gap = b.time - a.time;
-        return !b.breakBefore && a.session == b.session && gap >= 0 &&
-                gap <= Math.max(MAX_GAP_MS, 2500L * Math.max(a.interval, b.interval));
+        return !b.breakBefore && a.session == b.session && withinInterval(gap, a.interval, b.interval);
+    }
+
+    static boolean withinInterval(long gap, int first, int second) {
+        return gap >= 0 && gap <= Math.max(MAX_GAP_MS, 2500L * Math.max(first, second));
     }
 
     static double meters(Fix a, Fix b) {
@@ -104,6 +138,7 @@ final class Track {
     }
 
     static double meters(double lat, double lon, double otherLat, double otherLon) {
+        if (lat == otherLat && lon == otherLon) return 0;
         double dy = Math.sin(Math.toRadians(otherLat - lat) / 2);
         double dx = Math.sin(Math.toRadians(otherLon - lon) / 2);
         double h = dy * dy + Math.cos(Math.toRadians(lat)) * Math.cos(Math.toRadians(otherLat)) * dx * dx;

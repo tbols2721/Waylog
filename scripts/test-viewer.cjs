@@ -22,10 +22,11 @@ async function test() {
     const loc = id => page.locator('#'+id);
     page.setDefaultTimeout(8000);
     page.on('pageerror', e => errors.push(e.message));
-    let privateRepo = false;
+    let privateRepo = false,atlasLoads=0;
     await page.route('**/*', route => {
       const req = route.request();
       const endpoint = new URL(req.url());
+      if (req.url()===url+'atlas.js') atlasLoads++;
       if (req.url().startsWith(url)) return route.continue();
       if (endpoint.host === 'tile.openstreetmap.org') return route.fulfill({status:204});
       if (endpoint.host !== 'api.github.com' || req.method() !== 'GET') {
@@ -78,6 +79,7 @@ async function test() {
 
     await loc('insights').click();
     const insight=page.getByLabel('Insight type');
+    assert.equal(atlasLoads,0);
     await insight.selectOption('travel');
     await page.getByText('Cook County, IL',{exact:false}).waitFor();
     assert.match(await loc('report').innerText(),/Chicago/);
@@ -88,6 +90,7 @@ async function test() {
     await loc('find').click();
     await page.getByText('When was I last in Chicago?').click();
     await page.getByText('Last seen',{exact:false}).waitFor();
+    assert.equal(atlasLoads,1);
     assert.equal(await page.locator('.days button:enabled').count(),1);
     await loc('trips').click();
     await page.getByText('Edit',{exact:true}).click();
@@ -157,6 +160,51 @@ async function test() {
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await loc('file').setInputFiles({name:'bad.json',mimeType:'application/json',buffer:Buffer.from('invalid')});
     await page.getByText('Could not open this file.',{exact:false}).waitFor();
+    // Opening the unzipped viewer directly must work without a server.
+    const local=await browser.newPage({viewport:{width:1440,height:900},timezoneId:'America/Chicago'});
+    local.on('pageerror',e=>errors.push(e.message));
+    await local.route('https://**/*',route=>{errors.push('Offline request');return route.abort()});
+    await local.goto(require('node:url').pathToFileURL('viewer/Waylog.html').href);
+    await local.waitForFunction(()=>width>0);
+    assert.equal(await local.evaluate(()=>typeof atlasData),'undefined');
+    assert.equal(await local.evaluate(async()=>(await atlas())(source[0]).city),'Chicago');
+    const history=await local.evaluate(()=>{
+      const t=1800000000000;
+      const rows=Array.from({length:62000},(_,i)=>({sessionId:1,id:i+1,
+        timestampMs:t+i*1000,intervalSeconds:1,latitude:41.9+.025*Math.sin(i*.00082),
+        longitude:-87.7+.06*Math.cos(i*.00093),breakBefore:i===31000}));
+      load({schemaVersion:1,points:rows},'Simulated long history');
+      const originalStroke=ctx.stroke;
+      let strokes=0;
+      ctx.stroke=function(...args){strokes++;return originalStroke.apply(this,args)};
+      for(let i=1;i<25;i++) select(i);
+      const staticStrokes=strokes;
+      ctx.stroke=originalStroke;
+      const stats=rangeStats(t+30998000,t+31002000);
+      const expected=distanceBetween(source[30998],source[30999])+distanceBetween(source[31000],source[31001]);
+      const result={staticStrokes,selected,count:points.length,rows:$('list').children.length,
+        connected:points[31000].join,correct:Math.abs(stats.distance-expected)<1e-6,ms:stats.ms};
+      $('from').value=dateInput(t+30998000);$('to').value=dateInput(t+31001000);
+      filter();
+      result.filtered=points.length;
+      result.segments=points.map(p=>!!p.join);
+      reset();
+      result.restored=points[30998].join;
+      return result;
+    });
+    assert(history.rows<100);
+    assert.deepEqual({...history,rows:0},{staticStrokes:0,selected:24,count:62000,rows:0,
+      connected:false,correct:true,ms:2000,filtered:4,segments:[false,true,false,true],restored:true});
+    await local.evaluate(()=>{
+      load({schemaVersion:1,points:source.slice(0,205).map(p=>({...p.raw,segmentStart:true}))},'Separate visits');
+      changeTab('trips');
+    });
+    assert.equal(await local.locator('.tripRow').count(),100);
+    await local.getByRole('button',{name:'Next',exact:true}).first().click();
+    await local.getByRole('button',{name:'Compare',exact:true}).first().click();
+    assert.equal(await local.evaluate(()=>comparison[0].a),100);
+    await local.getByRole('button',{name:'Next',exact:true}).first().click();
+    assert.equal(await local.locator('.tripRow').count(),5);
     assert.deepEqual(errors,[]);
     console.log('Viewer import, history, playback, filters, reports, exports, GitHub, and mobile checks passed');
   } finally {

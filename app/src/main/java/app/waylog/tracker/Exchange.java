@@ -4,6 +4,7 @@ import android.content.ContentValues;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteStatement;
 import android.util.JsonReader;
 import android.util.JsonToken;
 import android.util.JsonWriter;
@@ -35,11 +36,11 @@ final class Exchange {
         int trim=prefs==null?0:prefs.getInt("trim",0);
         if (format == Format.MILEAGE) {
             Journey route = new Journey(null,prefs);
-            try (Cursor c=store.cursor(range,null)) {
-                Endpoints endpoints=new Endpoints(c,trim);
+            try (TrackStore.Rows rows = store.exportRows(range, null)) {
+                Endpoints endpoints=new Endpoints(rows,trim);
                 boolean gap=false;
-                while (c.moveToNext()) {
-                    Track.Fix f=TrackStore.fix(c);
+                while (rows.next()) {
+                    Track.Fix f=TrackStore.fix(rows.current());
                     if (TrackStore.privatePoint(f,zones) || endpoints.contains(f)) {gap=true; continue;}
                     f.breakBefore|=gap;
                     gap=false;
@@ -64,12 +65,13 @@ final class Exchange {
         long count = 0;
         boolean gpx = format == Format.GPX, geo = format == Format.GEOJSON;
         JsonWriter json = format == Format.JSON || geo ? new JsonWriter(writer) : null;
-        try (Cursor c = archive==null?store.cursor(range,null):store.cursor(range,null,archive.after,archive.through)) {
-            Endpoints endpoints=new Endpoints(c,trim);
+        try (TrackStore.Rows rows = store.exportRows(range, archive)) {
+            Endpoints endpoints=new Endpoints(rows,trim);
             if (geo) json.beginObject().name("type").value("FeatureCollection").name("features").beginArray();
             else if (json != null) {
                 json.beginObject().name("schemaVersion").value(1).name("exportedAtUtc").value(Instant.now().toString());
                 if (archive!=null) archive.write(json);
+                Cursor c = rows.current();
                 int seconds = c.moveToFirst() ? c.getInt(10) : 5;
                 c.moveToPosition(-1);
                 json.name("requestedIntervalSeconds").value(seconds);
@@ -83,12 +85,13 @@ final class Exchange {
             } else writer.write("id,session_id,time_utc,time_local,latitude,longitude,accuracy_m,altitude_m,speed_mps,bearing_deg,interval_s,segment_start\r\n");
             boolean gap = false;
             Track.Fix previous = null;
-            while (c.moveToNext()) {
+            while (rows.next()) {
+                Cursor c = rows.current();
                 Track.Fix f = TrackStore.fix(c);
                 if (TrackStore.privatePoint(f,zones) || endpoints.contains(f)) { gap = true; continue; }
                 boolean split = gap || previous == null || !Track.joins(previous,f);
                 Instant instant = Instant.ofEpochMilli(f.time);
-                String local = instant.atOffset(ZoneOffset.ofTotalSeconds(c.getInt(9))).toString();
+                String local = gpx ? null : instant.atOffset(ZoneOffset.ofTotalSeconds(c.getInt(9))).toString();
                 if (json != null) {
                     json.beginObject();
                     if (geo) {
@@ -136,14 +139,14 @@ final class Exchange {
     static final class Endpoints {
         final int radius;
         final java.util.Map<Long,Track.Fix[]> edges=new java.util.HashMap<>();
-        Endpoints(Cursor c,int radius) {
+        Endpoints(TrackStore.Rows rows,int radius) {
             this.radius=radius;
             if (radius==0) return;
-            while (c.moveToNext()) {
-                Track.Fix f=TrackStore.fix(c);
+            while (rows.next()) {
+                Track.Fix f=TrackStore.fix(rows.current());
                 edges.computeIfAbsent(f.session,k->new Track.Fix[]{f,f})[1]=f;
             }
-            c.moveToPosition(-1);
+            rows.rewind();
         }
         boolean contains(Track.Fix f) {
             if (radius==0) return false;
@@ -162,7 +165,7 @@ final class Exchange {
         boolean seen=false;
         int schema=-1;
         db.beginTransactionNonExclusive();
-        try {
+        try (Inserter inserter = new Inserter(db)) {
             JsonReader r=new JsonReader(input);
             r.beginObject();
             while (r.hasNext()) {
@@ -181,7 +184,7 @@ final class Exchange {
                         while (r.hasNext()) {
                             ContentValues v=readPoint(r);
                             total++;
-                            if (insertNew(db,v)) inserted++;
+                            if (inserter.insert(v)) inserted++;
                         }
                         r.endArray();
                     }
@@ -197,14 +200,37 @@ final class Exchange {
         return inserted;
     }
 
-    static boolean insertNew(SQLiteDatabase db,ContentValues v) {
-        try (Cursor found=db.rawQuery("SELECT 1 FROM fixes WHERE time_ms=? AND session=? AND latitude=? AND longitude=? LIMIT 1",
-                new String[]{v.getAsString("time_ms"),v.getAsString("session"),v.getAsString("latitude"),v.getAsString("longitude")})) {
-            if (found.moveToFirst()) return false;
+    /** One prepared statement per import. Bind coordinates as doubles for exact duplicate checks. */
+    static final class Inserter implements AutoCloseable {
+        private final SQLiteStatement insert;
+        private static final String[] OPTIONAL = {"accuracy_m", "altitude_m", "speed_mps", "bearing_deg"};
+
+        Inserter(SQLiteDatabase db) {
+            insert = db.compileStatement("INSERT INTO fixes (session,time_ms,latitude,longitude," +
+                    "offset_seconds,interval_s,break_before,accuracy_m,altitude_m,speed_mps,bearing_deg) " +
+                    "SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11 WHERE NOT EXISTS " +
+                    "(SELECT 1 FROM fixes WHERE time_ms=?2 AND session=?1 AND latitude=?3 AND longitude=?4)");
         }
-        db.insertOrThrow("fixes",null,v);
-        return true;
+
+        boolean insert(ContentValues v) {
+            insert.bindLong(1, v.getAsLong("session"));
+            insert.bindLong(2, v.getAsLong("time_ms"));
+            insert.bindDouble(3, v.getAsDouble("latitude"));
+            insert.bindDouble(4, v.getAsDouble("longitude"));
+            insert.bindLong(5, v.getAsLong("offset_seconds"));
+            insert.bindLong(6, v.containsKey("interval_s") ? v.getAsLong("interval_s") : 5);
+            insert.bindLong(7, v.containsKey("break_before") ? v.getAsLong("break_before") : 0);
+            for (int i = 0; i < OPTIONAL.length; i++) {
+                Double value = v.getAsDouble(OPTIONAL[i]);
+                if (value == null) insert.bindNull(8 + i);
+                else insert.bindDouble(8 + i, value);
+            }
+            return insert.executeInsert() != -1;
+        }
+
+        @Override public void close() { insert.close(); }
     }
+
     static ContentValues readPoint(JsonReader r) throws IOException {
         ContentValues v=new ContentValues();
         v.put("offset_seconds",0);

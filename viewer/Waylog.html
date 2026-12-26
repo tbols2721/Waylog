@@ -117,7 +117,7 @@ dialog .close{padding:4px 10px;font-size:18px}dialog button{width:100%}.close{wi
 <div id="list"></div><div id="report" hidden></div>
 </aside>
 <section id="map" aria-label="Route map">
-<div id="tiles"></div><canvas id="track"></canvas>
+<div id="tiles"></div><canvas id="track"></canvas><canvas id="marker" aria-hidden="true" style="pointer-events:none"></canvas>
 <button id="maps" title="Request map tiles from OpenStreetMap">Map tiles on</button>
 <div class="zoom">
 <div><button id="in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></button>
@@ -160,12 +160,12 @@ dialog .close{padding:4px 10px;font-size:18px}dialog button{width:100%}.close{wi
 <button class="primary" id="unlock">Open files</button>
 </dialog>
 <script src="files.js"></script>
-<script src="atlas.js"></script>
 <script src="review.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), canvas=$('track'), ctx=canvas.getContext('2d'), map=$('map');
 const demo=[{"id":1,"sessionId":1798322674528,"timestampMs":1798322678414,"timestampUtc":"2026-12-26T22:04:38.414Z","timestampLocal":"2026-12-26T16:04:38.414-06:00","latitude":41.88269833333333,"longitude":-87.62433,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":2,"sessionId":1798322674528,"timestampMs":1798322683415,"timestampUtc":"2026-12-26T22:04:43.415Z","timestampLocal":"2026-12-26T16:04:43.415-06:00","latitude":41.88269833333333,"longitude":-87.62369833333334,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":3,"sessionId":1798322674528,"timestampMs":1798322688415,"timestampUtc":"2026-12-26T22:04:48.415Z","timestampLocal":"2026-12-26T16:04:48.415-06:00","latitude":41.88268,"longitude":-87.62296,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":4,"sessionId":1798322674528,"timestampMs":1798322693416,"timestampUtc":"2026-12-26T22:04:53.416Z","timestampLocal":"2026-12-26T16:04:53.416-06:00","latitude":41.882668333333335,"longitude":-87.62214,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":5,"sessionId":1798322674528,"timestampMs":1798322698416,"timestampUtc":"2026-12-26T22:04:58.416Z","timestampLocal":"2026-12-26T16:04:58.416-06:00","latitude":41.88266,"longitude":-87.62153,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":6,"sessionId":1798322674528,"timestampMs":1798322703417,"timestampUtc":"2026-12-26T22:05:03.417Z","timestampLocal":"2026-12-26T16:05:03.417-06:00","latitude":41.88327833333334,"longitude":-87.62148833333333,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":7,"sessionId":1798322674528,"timestampMs":1798322708418,"timestampUtc":"2026-12-26T22:05:08.418Z","timestampLocal":"2026-12-26T16:05:08.418-06:00","latitude":41.883948333333336,"longitude":-87.62148833333333,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":8,"sessionId":1798322674528,"timestampMs":1798322713418,"timestampUtc":"2026-12-26T22:05:13.418Z","timestampLocal":"2026-12-26T16:05:13.418-06:00","latitude":41.884548333333335,"longitude":-87.62148,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":9,"sessionId":1798322674528,"timestampMs":1798322718419,"timestampUtc":"2026-12-26T22:05:18.419Z","timestampLocal":"2026-12-26T16:05:18.419-06:00","latitude":41.88461,"longitude":-87.62219,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":10,"sessionId":1798322674528,"timestampMs":1798322723419,"timestampUtc":"2026-12-26T22:05:23.419Z","timestampLocal":"2026-12-26T16:05:23.419-06:00","latitude":41.884618333333336,"longitude":-87.62291,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":11,"sessionId":1798322674528,"timestampMs":1798322728420,"timestampUtc":"2026-12-26T22:05:28.420Z","timestampLocal":"2026-12-26T16:05:28.420-06:00","latitude":41.884658333333334,"longitude":-87.62362,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":12,"sessionId":1798322674528,"timestampMs":1798322733420,"timestampUtc":"2026-12-26T22:05:33.420Z","timestampLocal":"2026-12-26T16:05:33.420-06:00","latitude":41.88468833333334,"longitude":-87.62412,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":13,"sessionId":1798322674528,"timestampMs":1798322738421,"timestampUtc":"2026-12-26T22:05:38.421Z","timestampLocal":"2026-12-26T16:05:38.421-06:00","latitude":41.88522833333333,"longitude":-87.62417833333333,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":14,"sessionId":1798322674528,"timestampMs":1798322743421,"timestampUtc":"2026-12-26T22:05:43.421Z","timestampLocal":"2026-12-26T16:05:43.421-06:00","latitude":41.885918333333336,"longitude":-87.6242,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":15,"sessionId":1798322674528,"timestampMs":1798322748422,"timestampUtc":"2026-12-26T22:05:48.422Z","timestampLocal":"2026-12-26T16:05:48.422-06:00","latitude":41.885918333333336,"longitude":-87.6242,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":16,"sessionId":1798322674528,"timestampMs":1798322753422,"timestampUtc":"2026-12-26T22:05:53.422Z","timestampLocal":"2026-12-26T16:05:53.422-06:00","latitude":41.885918333333336,"longitude":-87.6242,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0},{"id":17,"sessionId":1798322674528,"timestampMs":1798322758423,"timestampUtc":"2026-12-26T22:05:58.423Z","timestampLocal":"2026-12-26T16:05:58.423-06:00","latitude":41.885918333333336,"longitude":-87.6242,"accuracyMeters":5.0,"altitudeMeters":179.0,"speedMetersPerSecond":0.0,"bearingDegrees":0.0}];
+const marker=$('marker'),cursor=marker.getContext('2d');
 const clock=new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit',second:'2-digit'});
 const date=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',year:'numeric'});
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
@@ -174,6 +174,7 @@ const elapsed=ms=>Math.floor(ms/60000)+':'+pad(Math.floor(ms/1000)%60);
 const dateInput=t=>new Date(t-new Date(t).getTimezoneOffset()*60000).toISOString().slice(0,19);
 let source=[],points=[],selected=-1,centerX=.5,centerY=.5,zoom=2,width=0,height=0;
 let timer=0,drag=null,frame=0;
+let cumulativeMeters, cumulativeTime;
 let tilesOn=location.protocol!=='file:',tab='timeline',journeys=[];
 const measure=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(2)+' km';
 const durationLabel=ms=>(ms>=3600000?Math.floor(ms/3600000)+'h ':'')+Math.floor(ms/60000)%60+'m '+Math.floor(ms/1000)%60+'s';
@@ -188,12 +189,23 @@ function load(data,name){
     if(![lat,lon,t].every(Number.isFinite)||Math.abs(lat)>90||Math.abs(lon)>180||t<0||t>253402300799000) throw Error();
     const x=(lon+180)/360,y=.5-Math.asinh(Math.tan(clamp(lat,-85.05112878,85.05112878)*Math.PI/180))/(2*Math.PI);
     return {raw:p,x,y,lat,lon,t,session:p.sessionId,interval:Number.isFinite(p.intervalSeconds)?clamp(p.intervalSeconds,1,300):5,
-            split:p.segmentStart||p.breakBefore,speed:p.speedMetersPerSecond,accuracy:Number.isFinite(p.accuracyMeters)?p.accuracyMeters:5};
+            sx:0,sy:0,join:false,velocity:0,leg:0,elapsed:0,split:p.segmentStart||p.breakBefore,speed:p.speedMetersPerSecond,accuracy:Number.isFinite(p.accuracyMeters)?p.accuracyMeters:5};
   }).sort((a,b)=>a.t-b.t);
   source=parsed.filter((p,i)=>{
     const a=parsed[i-1];
     return !a||p.t!==a.t||p.session!==a.session||a.lat!==p.lat||a.lon!==p.lon;
   });
+  // Keep the original observations. Prefix sums make repeated period comparisons
+  // independent of how many years of points are in the file.
+  cumulativeMeters=new Float64Array(source.length);
+  cumulativeTime=new Float64Array(source.length);
+  for(let i=1;i<source.length;i++){
+    const p=source[i],prev=source[i-1];
+    p.x-=Math.round(p.x-prev.x);
+    const joined=connected(prev,p);
+    cumulativeMeters[i]=cumulativeMeters[i-1]+(joined?distanceBetween(prev,p):0);
+    cumulativeTime[i]=cumulativeTime[i-1]+(joined?p.t-prev.t:0);
+  }
   $('name').textContent=name;
   reset();
 }
@@ -202,28 +214,29 @@ function reset(){
   $('to').value=source.length?dateInput(source.at(-1).t):'';
   filter(true);
 }
+function firstAt(time){
+  let lo=0,hi=source.length;
+  while(lo<hi){
+    const mid=(lo+hi)>>>1;
+    if(source[mid].t<time) lo=mid+1;else hi=mid;
+  }
+  return lo;
+}
 function filter(all=false){
   pause();
   const from=all||!$('from').value?-Infinity:Date.parse($('from').value);
-  const to=all||!$('to').value?Infinity:Date.parse($('to').value)+999;
-  let distance=0,duration=0,prev;
-  points=source.filter(p=>p.t>=from&&p.t<=to);
-  for(const p of points){
-    if(prev) p.x-=Math.round(p.x-prev.x); // Unwrap short trips across the antimeridian.
-    p.join=prev&&!p.split&&p.session===prev.session&&p.t-prev.t<=Math.max(30000,2500*Math.max(p.interval,prev.interval));
+  const to=all||!$('to').value?Infinity:Date.parse($('to').value)+1000;
+  const start=firstAt(from),end=firstAt(to);
+  const {distance,ms:duration}=rangeStats(from,to);
+  points=source.slice(start,end);
+  for(let i=start;i<end;i++){
+    const p=source[i],prev=source[i-1];
+    p.join=i>start&&connected(prev,p);
     p.velocity=p.speed;
-    p.leg=0;
-    if(p.join){
-      const k=Math.PI/180;
-      const h=Math.sin((prev.lat-p.lat)*k/2)**2+Math.cos(prev.lat*k)*Math.cos(p.lat*k)*Math.sin((prev.lon-p.lon)*k/2)**2;
-      const d=12742000*Math.asin(Math.sqrt(Math.min(1,h)));
-      p.leg=d;
-      distance+=d;
-      duration+=p.t-prev.t;
-      if((!Number.isFinite(p.speed)||(p.speed===0&&d>Math.max(10,p.accuracy+prev.accuracy)))&&p.t>prev.t) p.velocity=d*1000/(p.t-prev.t);
-    }
-    p.elapsed=duration;
-    prev=p;
+    p.leg=p.join?cumulativeMeters[i]-cumulativeMeters[i-1]:0;
+    if(p.join&&p.t>prev.t&&(!Number.isFinite(p.speed)||(p.speed===0&&p.leg>Math.max(10,p.accuracy+prev.accuracy))))
+      p.velocity=p.leg*1000/(p.t-prev.t);
+    p.elapsed=cumulativeTime[i]-cumulativeTime[start];
   }
   $('distance').textContent=measure(distance);
   $('time').textContent=durationLabel(duration);
@@ -236,6 +249,7 @@ function filter(all=false){
   $('stamp').textContent=$('elapsed').textContent='—';
   notice(first?'':from>to?'Choose an end time after the start.':'No GPS points in this period.');
   comparison=[];
+  tripPage=0;
   journeys=trips();
   $('download').disabled=!first;
   $('saveJournal').disabled=!source.length;
@@ -256,12 +270,13 @@ function renderRows(){
   before.style.height=start*rowHeight+'px';
   after.style.height=(points.length-end)*rowHeight+'px';
   rows.append(before);
+  const multiDay=points.length&&date.format(points[0].t)!==date.format(points.at(-1).t);
   for(let i=start;i<end;i++){
     const p=points[i],row=document.createElement('button'),title=document.createElement('b');
     row.style.height=rowHeight+'px';
     row.dataset.index=i;
     row.setAttribute('aria-current',String(i===selected));
-    title.textContent=(date.format(points[0].t)!==date.format(points.at(-1).t)?date.format(p.t)+' · ':'')+clock.format(p.t);
+    title.textContent=(multiDay?date.format(p.t)+' · ':'')+clock.format(p.t);
     row.append(title,p.lat.toFixed(5)+', '+p.lon.toFixed(5)+(Number.isFinite(p.velocity)?' · '+(p.velocity*3.6).toFixed(1)+' km/h':''));
     row.onclick=()=>{pause();select(i)};
     rows.append(row);
@@ -282,7 +297,7 @@ function select(i){
   list.querySelector('[aria-current=true]')?.setAttribute('aria-current','false');
   list.querySelector('[data-index="'+i+'"]')?.setAttribute('aria-current','true');
   if(p.sx<14||p.sx>width-14||p.sy<65||p.sy>height-100){centerX=p.x;centerY=p.y;draw()}
-  else paint();
+  else paintMarker();
 }
 function fit(){
   if(points.length){
@@ -319,37 +334,54 @@ function draw(){
   for(const p of points){p.sx=(p.x*world-left)*factor;p.sy=(p.y*world-top)*factor}
   paint();
 }
+// Skip only subpixel interior vertices in the stroke. Picking, exports and
+// statistics always use every sample, and each segment keeps both ends.
+function traceRoute(start,end){
+  let x,y;
+  ctx.beginPath();
+  for(let i=start;i<=end;i++){
+    const p=points[i];
+    if(i===start||!p.join) ctx.moveTo(p.sx,p.sy);
+    else if(i===end||!points[i+1].join||Math.abs(p.sx-x)+Math.abs(p.sy-y)>=1) ctx.lineTo(p.sx,p.sy);
+    else continue;
+    x=p.sx;y=p.sy;
+  }
+}
+function dot(layer,p,r,fill,stroke){
+  layer.beginPath();layer.arc(p.sx,p.sy,r,0,Math.PI*2);layer.fillStyle=fill;layer.fill();
+  layer.strokeStyle=stroke;layer.lineWidth=3;layer.stroke();
+}
 function paint(){
   ctx.clearRect(0,0,width,height);
-  if(!points.length) return;
+  if(!points.length){paintMarker();return}
   const blue=comparison.length?'#8c99a6':'#244dff';
   ctx.lineJoin=ctx.lineCap='round';
-  ctx.beginPath();
-  for(const p of points){
-    if(p.join) ctx.lineTo(p.sx,p.sy);
-    else ctx.moveTo(p.sx,p.sy);
-  }
+  traceRoute(0,points.length-1);
   ctx.strokeStyle='white';ctx.lineWidth=11;ctx.stroke();
   ctx.strokeStyle=blue;ctx.lineWidth=6;ctx.stroke();
-  function dot(p,r,fill,stroke){
-    ctx.beginPath();ctx.arc(p.sx,p.sy,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();
-    ctx.strokeStyle=stroke;ctx.lineWidth=3;ctx.stroke();
-  }
   let prev;
   for(const p of points){
-    if(!p.join||Math.hypot(p.sx-prev.sx,p.sy-prev.sy)>24){dot(p,6,'white',blue);prev=p}
+    if(!p.join||(p.sx-prev.sx)**2+(p.sy-prev.sy)**2>24*24){
+      if(p.sx>=-8&&p.sx<=width+8&&p.sy>=-8&&p.sy<=height+8) dot(ctx,p,6,'white',blue);
+      prev=p;
+    }
   }
   comparePaint();
-  dot(points[0],10,'#00a164','white');dot(points.at(-1),10,blue,'white');
+  dot(ctx,points[0],10,'#00a164','white');dot(ctx,points.at(-1),10,blue,'white');
+  paintMarker();
+}
+// Updating a timestamp never retraces the route at a fixed camera position.
+function paintMarker(){
+  cursor.clearRect(0,0,width,height);
   const p=points[selected];
   if(!p) return;
-  dot(p,11,'#ffab00','white');
+  dot(cursor,p,11,'#ffab00','white');
   const label=clock.format(p.t);
-  ctx.font='600 16px system-ui';
-  const w=ctx.measureText(label).width+26,x=clamp(p.sx,w/2+4,width-w/2-4),y=p.sy-22;
-  ctx.fillStyle='#10202bee';
-  ctx.beginPath();ctx.roundRect(x-w/2,y-38,w,38,9);ctx.moveTo(x-7,y);ctx.lineTo(x,y+8);ctx.lineTo(x+7,y);ctx.fill();
-  ctx.fillStyle='white';ctx.textAlign='center';ctx.fillText(label,x,y-13);
+  cursor.font='600 16px system-ui';
+  const w=cursor.measureText(label).width+26,x=clamp(p.sx,w/2+4,width-w/2-4),y=p.sy-22;
+  cursor.fillStyle='#10202bee';
+  cursor.beginPath();cursor.roundRect(x-w/2,y-38,w,38,9);cursor.moveTo(x-7,y);cursor.lineTo(x,y+8);cursor.lineTo(x+7,y);cursor.fill();
+  cursor.fillStyle='white';cursor.textAlign='center';cursor.fillText(label,x,y-13);
 }
 function pick(x,y){
   let nearest=-1,best=24*24;
@@ -410,9 +442,11 @@ $('rate').onchange=()=>{if(timer){pause();play()}};
 $('seek').oninput=()=>{pause();select(Number($('seek').value))};
 new ResizeObserver(()=>{
   width=map.clientWidth;height=map.clientHeight;
-  canvas.width=width*devicePixelRatio;canvas.height=height*devicePixelRatio;
-  canvas.style.width=width+'px';canvas.style.height=height+'px';
-  ctx.scale(devicePixelRatio,devicePixelRatio);
+  for(const layer of [canvas,marker]){
+    layer.width=width*devicePixelRatio;layer.height=height*devicePixelRatio;
+    layer.style.width=width+'px';layer.style.height=height+'px';
+    layer.getContext('2d').scale(devicePixelRatio,devicePixelRatio);
+  }
   fit();renderRows();
 }).observe(map);
 // A stop is at least three minutes within 60 m of an anchor. Respect session and privacy breaks.
@@ -432,7 +466,7 @@ function trips(){
     }
     if(points[i-1].t-q.t>=180000){
       if(start<anchor) add(start,anchor,meters,false);
-      add(anchor,i-1,0,true);
+      add(anchor,i-1,pending,true);
       start=i-1;
       meters=0;
     }else meters+=pending;
@@ -489,12 +523,14 @@ function renderReport(){
   if(tab==='find') {searchPanel(report);return}
   if(insights(report)) return;
   const days=new Map();
-  let meters=0,peak=0,best=0;
+  let meters=0,peak=0,best=0,nextDay=-Infinity,day;
   points.forEach((p,i)=>{
-    const key=date.format(p.t);
-    const day=days.get(key)||{a:i,d:0,ms:0};
+    if(p.t>=nextDay){
+      nextDay=bounds(p.t,'day')[1];
+      day={a:i,d:0,ms:0};
+      days.set(date.format(p.t),day);
+    }
     day.d+=p.leg;day.b=i;day.ms=p.elapsed-points[day.a].elapsed;
-    days.set(key,day);
     meters+=p.leg;
     if(Number.isFinite(p.velocity)) peak=Math.max(peak,p.velocity);
     best=Math.max(best,day.d);

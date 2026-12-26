@@ -61,6 +61,75 @@ public class ExchangeTest {
         return doc.toString();
     }
 
+    @Test public void boundedReadsRespectTiesLateImportsAndPrivateGaps() throws Exception {
+        SQLiteDatabase db = store.getWritableDatabase();
+        // The first row inserted belongs at the end. Two other fixes share a
+        // timestamp across the 4096-row page boundary. Hide the first of them.
+        save(5000, 41.891);
+        db.beginTransaction();
+        try (android.database.sqlite.SQLiteStatement stmt = db.compileStatement(
+                "INSERT INTO fixes (session,time_ms,latitude,longitude,offset_seconds,interval_s) " +
+                "VALUES(4,?,?,-87,0,60)")) {
+            for (int i = 0; i < 4097; i++) {
+                stmt.bindLong(1, START + Math.min(i, 4095) * 1000L);
+                stmt.bindDouble(2, i == 4095 ? home.lat : 41.880);
+                stmt.executeInsert();
+            }
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
+
+        try (TrackStore.Rows rows = store.exportRows(all, null)) {
+            save(4100, 41.890);
+            for (int pass = 0; pass < 2; pass++) {
+                int count = 0;
+                while (rows.next()) {
+                    assertEquals(count == 4097 ? 1 : count + 2, rows.current().getLong(0));
+                    count++;
+                }
+                assertEquals(4098, count);
+                rows.rewind();
+            }
+        }
+        Track loaded = store.load(all, null);
+        assertEquals(4099, loaded.count);
+        assertEquals(1, loaded.last().id);
+        String json = export(Exchange.Format.JSON, 4098);
+        JSONArray rows = new JSONObject(json).getJSONArray("points");
+        assertEquals(4098, rows.getJSONObject(4095).getLong("id"));
+        assertTrue(rows.getJSONObject(4095).getBoolean("breakBefore"));
+        tags.edit().putInt("trim", 20).commit();
+        export(Exchange.Format.JSON, 1);
+        android.os.CancellationSignal cancel = new android.os.CancellationSignal();
+        cancel.cancel();
+        assertThrows(android.os.OperationCanceledException.class, () -> store.load(all, cancel));
+    }
+
+    @Test public void summaryMatchesSeparateRoutesAcrossBreaksAndWindowStarts() {
+        save(0, 41.880);
+        save(60, 41.882);
+        save(120, 41.885);
+        save(310, 41.886);
+        Location end = new Location("gps");
+        end.setLatitude(41.89);
+        end.setLongitude(-87);
+        end.setTime(START + 320000);
+        store.save(4, end, 5, true);
+        end.setTime(START + 325000);
+        store.save(5, end, 5);
+        long[] starts = {START + 60000, START, START + 90000, START + 326000};
+        TrackStore.Summary totals = store.summarize(all, null, starts);
+        for (int i = 0; i < starts.length; i++) {
+            Track t = store.load(TimeRange.custom(starts[i], TimeRange.OPEN_END), null);
+            assertEquals(t.distance, totals.meters[i], 0.00001);
+            assertEquals(t.duration, totals.duration[i]);
+        }
+        TrackStore.Summary health = store.summarize(all, null);
+        assertEquals(1, health.breaks);
+        assertEquals(1, health.gaps);
+        assertEquals(190000, health.longest);
+        assertEquals(START + 120000, health.gapStart);
+    }
+
     @Test public void privatePointsNeverAppearOrBridgeSegments() throws Exception {
         save(0, 41.880);
         save(60, 41.882);

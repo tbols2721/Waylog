@@ -48,6 +48,7 @@ final class TrackerView {
     private final boolean hour24;
     private final IntConsumer select;
     private int index;
+    private final java.util.Map<String, DateTimeFormatter> formats = new java.util.HashMap<>();
 
     TrackerView(Ui ui, IntConsumer select, Runnable stopFollowing) {
         this.ui = ui;
@@ -296,8 +297,9 @@ final class TrackerView {
     }
 
     String format(long ms, String pattern) {
-        return DateTimeFormatter.ofPattern(pattern, Locale.getDefault()).withZone(ZoneId.systemDefault())
-                .format(Instant.ofEpochMilli(ms));
+        DateTimeFormatter format = formats.computeIfAbsent(pattern, key ->
+                DateTimeFormatter.ofPattern(key, Locale.getDefault()));
+        return format.format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()));
     }
 
     String time(long ms, boolean seconds) {
@@ -337,31 +339,21 @@ final class TrackerView {
     }
 
     void display(Track track, TimeRange range, int selected, Status state, boolean loading) {
-        index = selected;
         WaylogApp current=(WaylogApp) ui.activity.getApplication();
         int interval = current.activeSeconds>0 ? current.activeSeconds : Prefs.seconds(ui.activity);
         battery.setText((Prefs.prefs(ui.activity).getBoolean("adaptive",false)?"Auto · ":"GPS · ")+PowerLog.label(interval));
         boolean hasPoints = track.count > 0;
-        period.setText(rangeTitle(range));
-        period.setContentDescription("Choose time period, " + rangeTitle(range));
+        String title = rangeTitle(range);
+        period.setText(title);
+        period.setContentDescription("Choose time period, " + title);
         latest.setVisibility(hasPoints ? View.VISIBLE : View.GONE);
         fit.setVisibility(track.count > 1 ? View.VISIBLE : View.GONE);
         overview.setVisibility(hasPoints && selected < 0 ? View.VISIBLE : View.GONE);
         empty.setVisibility(hasPoints ? View.GONE : View.VISIBLE);
         selection.setVisibility(selected >= 0 ? View.VISIBLE : View.GONE);
-        overlay.display(track, selected, selected < 0 ? null : time(track.fixes.get(selected).time, true));
-        map.invalidate();
-        if (selected >= 0) {
-            Track.Fix point = track.fixes.get(selected);
-            enabled(previous, selected > 0);
-            enabled(next, selected < track.fixes.size() - 1);
-            stamp.setText(time(point.time, true));
-            String accuracy = Float.isNaN(point.accuracy) ? "" : "   ·   ±" + Math.round(point.accuracy) + " m";
-            coord.setText(ui.activity.getString(R.string.coordinates,
-                    format(point.time, "EEE, MMM d, yyyy  ·  z"), accuracy,
-                    String.format(Locale.US, "%.5f, %.5f", point.lat, point.lon)+"   ·   "+Journey.speed(point.speed)));
-            coord.setTextIsSelectable(true);
-        } else if (hasPoints) {
+        showPoint(track, selected);
+        if (selected >= 0) return;
+        if (hasPoints) {
             String distance = track.distance < 1000 ? Math.round(track.distance) + " m" :
                     String.format(Locale.getDefault(), "%.2f km", track.distance / 1000);
             values[0].setText(distance);
@@ -385,6 +377,24 @@ final class TrackerView {
             message("Waiting for GPS", "Your route will appear here as soon as a signal is available.");
         } else {
             message("Ready to track", "GPS interval · "+PowerLog.label(interval)+". Keep tracking even when your screen is off.");
+        }
+    }
+
+    void showPoint(Track track, int selected) {
+        index = selected;
+        String label = selected < 0 ? null : time(track.fixes.get(selected).time, true);
+        overlay.display(track, selected, label);
+        map.invalidate();
+        if (selected >= 0) {
+            Track.Fix point = track.fixes.get(selected);
+            enabled(previous, selected > 0);
+            enabled(next, selected < track.fixes.size() - 1);
+            stamp.setText(label);
+            String accuracy = Float.isNaN(point.accuracy) ? "" : "   ·   ±" + Math.round(point.accuracy) + " m";
+            coord.setText(ui.activity.getString(R.string.coordinates,
+                    format(point.time, "EEE, MMM d, yyyy  ·  z"), accuracy,
+                    String.format(Locale.US, "%.5f, %.5f", point.lat, point.lon)+"   ·   "+Journey.speed(point.speed)));
+            coord.setTextIsSelectable(true);
         }
     }
 

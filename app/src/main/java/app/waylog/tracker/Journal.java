@@ -26,16 +26,19 @@ final class Journal {
         return x.end.time==y.start.time && x.end.session==y.start.session;
     }
     static void join(List<Journey.Leg> legs, SharedPreferences p) {
-        for (int i=legs.size()-2;i>=0;i--) {
-            Journey.Leg before=legs.get(i),after=legs.get(i+1);
-            if (p.contains("join."+before.key()) && canJoin(before,after)) {
-                Journey.Leg merged=new Journey.Leg(before.start,false);
-                merged.end=after.end;
-                merged.meters=before.meters+after.meters;
-                legs.set(i,merged);
-                legs.remove(i+1);
-            }
+        // Compact from the end so a chain of joins keeps the same boundaries.
+        if (legs.size() < 2 || p == null) return;
+        int write = legs.size() - 1;
+        for (int i = write - 1; i >= 0; i--) {
+            Journey.Leg before = legs.get(i), after = legs.get(write);
+            if (canJoin(before, after) && p.contains("join." + before.key())) {
+                Journey.Leg merged = new Journey.Leg(before.start, false);
+                merged.end = after.end;
+                merged.meters = before.meters + after.meters;
+                legs.set(write, merged);
+            } else legs.set(--write, before);
         }
+        if (write > 0) legs.subList(0, write).clear();
     }
     void edit(Journey.Leg leg,Journey.Leg next,Track.Fix selected) {
         Ui.Sheet s=a.ui.new Sheet("Trip journal");
@@ -126,18 +129,43 @@ final class Journal {
         });
     }
     void discover(Journey journey,List<Journey.Place> known) {
-        ArrayList<Journey.Leg> anchors=new ArrayList<>();
-        ArrayList<Integer> counts=new ArrayList<>();
-        for (Journey.Leg leg:journey.legs) {
-            if (!leg.stop) continue;
-            boolean named=false;
-            for (Journey.Place p:known) if (p.contains(leg.start)) {named=true;break;}
-            if (named) continue;
-            int index=0;
-            while (index<anchors.size() && Track.meters(anchors.get(index).start,leg.start)>120) index++;
-            if (index==anchors.size()) { anchors.add(leg);counts.add(1); }
-            else counts.set(index,counts.get(index)+1);
-        }
+        a.app.analytics.execute(() -> {
+            ArrayList<Journey.Leg> anchors = new ArrayList<>();
+            ArrayList<Integer> counts = new ArrayList<>();
+            java.util.Map<Integer,List<Integer>> bands = new java.util.HashMap<>();
+            for (Journey.Leg leg : journey.legs) {
+                if (!leg.stop) continue;
+                boolean named = false;
+                for (Journey.Place p : known) if (p.contains(leg.start)) { named = true; break; }
+                if (named) continue;
+                // A band spans about 139 m. Check adjacent bands as well,
+                // retaining the earliest matching anchor, even near the date line.
+                int band = (int) Math.floor(leg.start.lat * 800);
+                int index = anchors.size();
+                for (int key = band - 1; key <= band + 1; key++) {
+                    List<Integer> nearby = bands.get(key);
+                    if (nearby == null) continue;
+                    for (int candidate : nearby) {
+                        if (candidate >= index) break;
+                        if (Track.meters(anchors.get(candidate).start, leg.start) <= 120) {
+                            index = candidate;
+                            break;
+                        }
+                    }
+                }
+                if (index == anchors.size()) {
+                    bands.computeIfAbsent(band, k -> new ArrayList<>()).add(index);
+                    anchors.add(leg);
+                    counts.add(1);
+                } else counts.set(index, counts.get(index) + 1);
+            }
+            a.app.main.post(() -> {
+                if (a.guard.visible()) suggestions(known, anchors, counts);
+            });
+        });
+    }
+
+    private void suggestions(List<Journey.Place> known, List<Journey.Leg> anchors, List<Integer> counts) {
         Ui.Sheet s=a.ui.new Sheet("Suggested places");
         s.line("Repeated stops within 120 m. Tap a suggestion to edit and save it. Nothing is named automatically.",false);
         int shown=0;
