@@ -70,7 +70,20 @@ struct RouteView:View {
                     Text(log.status).font(.caption.bold()).foregroundStyle(log.recording ? Color.green:Color.secondary)
                     Button {panel = .settings} label:{Image(systemName:"gearshape").padding(8)}.accessibilityLabel("Settings")
                 }.padding(.horizontal).padding(.vertical,6)
+                HStack(spacing:12) {
+                    Button {panel = .range} label:{
+                        Label(log.range.title,systemImage:"calendar").lineLimit(1).minimumScaleFactor(0.75)
+                    }
+                    Spacer(minLength:0)
+                    Button {panel = .explore} label:{Label("Explore",systemImage:"safari")}
+                    Button {log.follow=true;if let p=log.points.last {move(p)}} label:{
+                        Image(systemName:"location.fill").frame(minWidth:22)
+                    }.accessibilityLabel("Follow latest point").disabled(log.points.isEmpty)
+                }.font(.subheadline.bold()).buttonStyle(.bordered).buttonBorderShape(.capsule)
+                    .padding(.horizontal).padding(.bottom,10)
+                Divider()
                 map
+                Divider()
                 footer
             }
             .toolbar(.hidden,for:.navigationBar)
@@ -140,6 +153,12 @@ struct RouteView:View {
                     MapPolyline(coordinates:line.coords).stroke(ink,lineWidth:4)
                 }
                 ForEach(log.gates){g in MapPolyline(coordinates:[g.a.coordinate,g.b.coordinate]).stroke(.orange,lineWidth:4)}
+                if log.points.count>1,let p=log.points.first {
+                    Annotation("Start",coordinate:p.coordinate) {
+                        Circle().fill(Color.green).overlay(Circle().stroke(.white,lineWidth:2))
+                            .frame(width:14,height:14).allowsHitTesting(false)
+                    }
+                }
                 if let p=log.points.last {Marker("Last",systemImage:"location.fill",coordinate:p.coordinate).tint(ink)}
                 if let p=log.selected {
                     Annotation("",coordinate:p.coordinate) {
@@ -150,7 +169,7 @@ struct RouteView:View {
                 if let p=gateStart {Marker("Line start",coordinate:p.coordinate).tint(.orange)}
                 if let p=history.highlight {Marker(p.name,coordinate:p.point.coordinate).tint(.brown)}
             }
-            .mapStyle(imagery ? .hybrid(elevation:.realistic) : .standard(elevation:.realistic))
+            .mapStyle(imagery ? .hybrid(elevation:.realistic) : .standard(elevation:.realistic,emphasis:.muted))
             .mapControls {MapCompass();MapScaleView()}
             .onMapCameraChange(frequency:.continuous){event in
                 if fog {frame=event.region}
@@ -182,15 +201,10 @@ struct RouteView:View {
                 }
             }
             .overlay(alignment:.topLeading) {
-                VStack(alignment:.leading,spacing:10) {
-                    Button {panel = .range} label:{Label(log.range.title,systemImage:"calendar")}
-                    Button {panel = .explore} label:{Label("Explore",systemImage:"safari")}
-                    if history.year>0 {Text("\(String(history.year)) · A. Ourednik").font(.caption2).padding(5).background(.regularMaterial,in:Capsule())}
-                }.font(.subheadline.bold()).buttonStyle(.borderedProminent).buttonBorderShape(.capsule).padding()
-            }
-            .overlay(alignment:.bottomTrailing) {
-                Button {log.follow=true;if let p=log.points.last {move(p)}} label:{Image(systemName:"location.fill").padding(12).background(.regularMaterial,in:Circle())}
-                    .padding(.trailing,12).padding(.bottom,40).accessibilityLabel("Follow latest point")
+                if history.year>0 {
+                    Text("\(String(history.year)) · A. Ourednik").font(.caption2).padding(5)
+                        .background(.regularMaterial,in:Capsule()).padding(10).allowsHitTesting(false)
+                }
             }
         }
     }
