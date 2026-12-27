@@ -1,0 +1,278 @@
+import SwiftUI
+import MapKit
+import UniformTypeIdentifiers
+import CoreMotion
+import Charts
+
+@main
+struct WaylogApp: App {
+    @StateObject private var log=Recorder()
+    @Environment(\.scenePhase) private var phase
+    var body: some Scene {
+        WindowGroup {
+            RouteView().environmentObject(log)
+                .onChange(of:phase) { _,next in
+                    if next == .active {
+                        if log.range.title=="Today" && log.range != Period.recent() { log.load(.recent()) }
+                        Task {await log.syncIfDue()}
+                    }
+                }
+        }
+    }
+}
+struct JSONFile: FileDocument {
+    static var readableContentTypes:[UTType] { [.json] }
+    let data:Data
+    init(data:Data){self.data=data}
+    init(configuration: ReadConfiguration) throws {
+        guard let data=configuration.file.regularFileContents else {throw LogError.invalid}
+        self.data=data
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {FileWrapper(regularFileWithContents:data)}
+}
+
+enum Panel:String,Identifiable {
+    case range,explore,settings
+    var id:String {rawValue}
+}
+struct Line:Identifiable {
+    var id:Int
+    var coords:[CLLocationCoordinate2D]
+}
+struct RouteView:View {
+    @EnvironmentObject var log:Recorder
+    @AppStorage("fog") var fog=false
+    @AppStorage("neon") var neon=false
+    @AppStorage("imagery") var imagery=false
+    @State var panel:Panel?
+    @State var camera=MapCameraPosition.automatic
+    @State var frame=MKCoordinateRegion()
+    @State var file:JSONFile?
+    @State var saving=false,opening=false,exportOptions=false,working=false
+    @State var index=0.0
+    @State var playback=false
+    @State var lines=[Line]()
+    @State var history=Atlas()
+    @State var gateStart:Point?
+    @State var focus:Point?
+    @State var tilt=false
+    var ink:Color {neon ? .cyan : .blue}
+    var body:some View {
+        NavigationStack {
+            VStack(spacing:0) {
+                HStack {
+                    Label(neon ? "WAYLOG ’85" : "Waylog",systemImage:"point.topleft.down.to.point.bottomright.curvepath")
+                        .font(.title.bold()).foregroundStyle(neon ? Color.pink:Color.primary)
+                    Spacer()
+                    Text(log.status).font(.caption.bold()).foregroundStyle(log.recording ? Color.green:Color.secondary)
+                    Button {panel = .settings} label:{Image(systemName:"gearshape").padding(8)}.accessibilityLabel("Settings")
+                }.padding(.horizontal).padding(.vertical,6)
+                map
+                footer
+            }
+            .toolbar(.hidden,for:.navigationBar)
+            .sheet(item:$panel) { value in
+                switch value {
+                case .range: PeriodView()
+                case .explore: ExploreView(history:$history,gateStart:$gateStart,focus:$focus,tilt:$tilt)
+                case .settings: SettingsView()
+                }
+            }
+            .confirmationDialog("Route data",isPresented:$exportOptions) {
+                Button("Export selected period"){save(log.range)}
+                Button("Export all history"){save(.all)}
+                Button("Import Waylog JSON"){opening=true}.disabled(log.recording)
+            } message: {Text("Exports omit private zones, step counts and Health data. Other coordinates are precise.")}
+            .fileExporter(isPresented:$saving,document:file,contentType:.json,defaultFilename:"Waylog"){ result in
+                file=nil;if case .failure = result {log.problem="Export could not be saved."}
+            }
+            .fileImporter(isPresented:$opening,allowedContentTypes:[.json]){result in
+                guard let url=try? result.get() else {return}
+                Task {
+                    working=true;defer{working=false}
+                    do {
+                        try await Task.detached { [store=log.database] in
+                            let access=url.startAccessingSecurityScopedResource()
+                            defer {if access {url.stopAccessingSecurityScopedResource()}}
+                            let data=try RouteFile.read(Data(contentsOf:url))
+                            try await store.append(data)
+                        }.value
+                        log.load(.all)
+                    } catch {log.problem="Choose a Waylog JSON export."}
+                }
+            }
+            .alert("Waylog",isPresented:Binding(get:{log.problem != nil},set:{if !$0 {log.problem=nil}})) {
+                Button("OK"){log.problem=nil}
+            } message: {Text(log.problem ?? "")}
+        }
+        .tint(ink).preferredColorScheme(neon ? .dark:nil)
+        .onChange(of:log.points.last?.id){_,_ in refresh()}
+        .onChange(of:log.range){_,_ in playback=false;log.follow=true}
+        .onChange(of:log.generationShown){_,_ in refresh()}
+        .onChange(of:focus){_,p in if let p {move(p);focus=nil}}
+        .onChange(of:history.year){_,year in if year>0 {
+            camera = .region(.init(center:log.selected?.coordinate ?? log.points.last?.coordinate ?? .init(latitude:30,longitude:0),latitudinalMeters:4000000,longitudinalMeters:4000000))
+        }}
+        .onChange(of:tilt){_,_ in if let p=log.selected ?? log.points.last {move(p)}}
+        .task(id:playback){
+            while playback && !Task.isCancelled && Int(index)+1<log.points.count {
+                let i=Int(index),next=log.points[i+1]
+                let delay=next.joins(log.points[i]) ? max(0.05,next.date.timeIntervalSince(log.points[i].date)/30) : 0.25
+                do {try await Task.sleep(nanoseconds:UInt64(delay*1e9))} catch {return}
+                if !Task.isCancelled && playback && log.points.indices.contains(i+1) {select(i+1);if tilt {move(next)}}
+            }
+            if !Task.isCancelled {playback=false}
+        }
+    }
+    var map:some View {
+        MapReader { proxy in
+            Map(position:$camera) {
+                ForEach(history.lines){line in MapPolyline(coordinates:line.coords).stroke(.orange,lineWidth:1.5)}
+                ForEach(lines) {line in
+                    MapPolyline(coordinates:line.coords).stroke(neon ? Color.pink : Color.white,lineWidth:8)
+                    MapPolyline(coordinates:line.coords).stroke(ink,lineWidth:4)
+                }
+                ForEach(log.gates){g in MapPolyline(coordinates:[g.a.coordinate,g.b.coordinate]).stroke(.orange,lineWidth:4)}
+                if let p=log.points.last {Marker("Last",systemImage:"location.fill",coordinate:p.coordinate).tint(ink)}
+                if let p=log.selected {
+                    Annotation("",coordinate:p.coordinate) {
+                        Text(p.date,style:.time).font(.caption.bold()).padding(7).foregroundStyle(.white).background(.black,in:Capsule())
+                    }
+                }
+                if let p=log.guide?.marker {Marker("Target",coordinate:p.coordinate).tint(.pink)}
+                if let p=gateStart {Marker("Line start",coordinate:p.coordinate).tint(.orange)}
+                if let p=history.highlight {Marker(p.name,coordinate:p.point.coordinate).tint(.brown)}
+            }
+            .mapStyle(imagery ? .hybrid(elevation:.realistic) : .standard(elevation:.realistic))
+            .mapControls {MapCompass();MapScaleView()}
+            .onMapCameraChange(frequency:.continuous){event in frame=event.region;if camera.positionedByUser {log.follow=false}}
+            .overlay {
+                if fog && !log.points.isEmpty {
+                    Canvas { ctx,size in
+                        _=frame.span.latitudeDelta
+                        ctx.fill(Path(CGRect(origin:.zero,size:size)),with:.color(Color.indigo.opacity(0.83)))
+                        ctx.blendMode = .destinationOut
+                        for line in lines {
+                            var path=Path()
+                            for (i,c) in line.coords.enumerated() {
+                                if let xy=proxy.convert(c,to:.local) {
+                                    if i==0 {path.move(to:xy);ctx.fill(Path(ellipseIn:CGRect(x:xy.x-36,y:xy.y-36,width:72,height:72)),with:.color(.black))}
+                                    else {path.addLine(to:xy)}
+                                }
+                            }
+                            ctx.stroke(path,with:.color(.black),style:.init(lineWidth:72,lineCap:.round,lineJoin:.round))
+                        }
+                    }.compositingGroup().allowsHitTesting(false).padding(.bottom,30)
+                }
+            }
+            .onTapGesture(coordinateSpace:.local){xy in
+                playback=false
+                if let c=proxy.convert(xy,from:.local) {
+                    let loc=CLLocation(latitude:c.latitude,longitude:c.longitude)
+                    if let i=log.points.indices.min(by:{log.points[$0].location.distance(from:loc)<log.points[$1].location.distance(from:loc)}) {select(i)}
+                }
+            }
+            .overlay(alignment:.topLeading) {
+                VStack(alignment:.leading,spacing:10) {
+                    Button {panel = .range} label:{Label(log.range.title,systemImage:"calendar")}
+                    Button {panel = .explore} label:{Label("Explore",systemImage:"safari")}
+                    if history.year>0 {Text("\(String(history.year)) · A. Ourednik").font(.caption2).padding(5).background(.regularMaterial,in:Capsule())}
+                }.font(.subheadline.bold()).buttonStyle(.borderedProminent).buttonBorderShape(.capsule).padding()
+            }
+            .overlay(alignment:.bottomTrailing) {
+                Button {log.follow=true;if let p=log.points.last {move(p)}} label:{Image(systemName:"location.fill").padding(12).background(.regularMaterial,in:Circle())}
+                    .padding(.trailing,12).padding(.bottom,40).accessibilityLabel("Follow latest point")
+            }
+        }
+    }
+    var footer:some View {
+        VStack(spacing:10) {
+            if let guide=log.guide {Button(guide.message+" · End"){log.guide=nil}.font(.footnote.bold())}
+            if let p=log.selected {
+                HStack {
+                    Button {select(max(0,Int(index)-1))} label:{Image(systemName:"chevron.left")}
+                    Spacer()
+                    VStack {
+                        Text(p.date.formatted(date:.abbreviated,time:.standard)).bold()
+                        Text(p.label+"  ·  "+(p.altitudeMeters.map{"\(Int($0.rounded())) m"} ?? "—")).font(.caption)
+                    }
+                    Spacer()
+                    Button {select(min(log.points.count-1,Int(index)+1))} label:{Image(systemName:"chevron.right")}
+                    Button {playback=false;log.selected=nil} label:{Image(systemName:"xmark.circle.fill")}
+                }
+            } else if log.points.isEmpty {
+                Text(log.recording ? "Waiting for GPS" : "Ready to track").font(.headline)
+                Text("Precise location · \(log.interval) s target").font(.footnote).foregroundStyle(.secondary)
+            } else {
+                HStack {
+                    metric(distanceText(log.stats.distance),"Distance")
+                    Divider();metric(elapsedText(log.stats.seconds),"Tracked time")
+                    Divider();metric(log.stats.stepSamples>0 ? "\(log.stats.steps)" : "\(log.points.count)",log.stats.stepSamples>0 ? "Steps":"GPS points")
+                }.frame(height:43)
+            }
+            if log.points.count>1 {
+                HStack {
+                    Button {
+                        if playback {playback=false}
+                        else {if Int(index)>=log.points.count-1 || log.selected==nil {select(0)};playback=true}
+                    } label:{Image(systemName:playback ? "pause.fill":"play.fill")}.accessibilityLabel("Replay")
+                    Slider(value:Binding(get:{min(index,Double(log.points.count-1))},set:{playback=false;select(Int($0))}),in:0...Double(max(1,log.points.count-1)),step:1)
+                    Text("30×").font(.caption.bold())
+                    Button(tilt ? "2D":"3D"){tilt.toggle()}.bold()
+                }.frame(height:26)
+            }
+            HStack {
+                Button {playback=false;if log.recording {log.stop()} else {log.start()}} label:{
+                    Label(log.recording ? "Stop tracking":"Start tracking",systemImage:log.recording ? "stop.circle":"record.circle").frame(maxWidth:.infinity)
+                }.buttonStyle(.borderedProminent).tint(log.recording ? .red:ink)
+                Button {exportOptions=true} label:{Label("Data",systemImage:"square.and.arrow.up")}.buttonStyle(.bordered).disabled(working)
+            }.controlSize(.large).fontWeight(.semibold)
+        }.padding(.horizontal).padding(.vertical,12)
+    }
+    func metric(_ value:String,_ title:String)->some View {
+        VStack(spacing:3){Text(value).font(.headline).lineLimit(1).minimumScaleFactor(0.6);Text(title).font(.caption).foregroundStyle(.secondary)}.frame(maxWidth:.infinity)
+    }
+    func select(_ i:Int){guard log.points.indices.contains(i) else {return};index=Double(i);log.selected=log.points[i];log.follow=false}
+    func move(_ p:Point) {
+        camera = .camera(MapCamera(centerCoordinate:p.coordinate,distance:tilt ? 760:1150,heading:tilt ? p.bearingDegrees ?? 0:0,pitch:tilt ? 65:0))
+    }
+    func refresh(){
+        lines=log.stats.segments.enumerated().map { i,segment in
+            let step=max(1,segment.count/8000)
+            var coords=stride(from:0,to:segment.count,by:step).map{segment[$0].coordinate}
+            if step>1,let last=segment.last {coords.append(last.coordinate)}
+            return Line(id:i,coords:coords)
+        }
+        if log.follow,let p=log.points.last {
+            if log.recording || log.points.count==1 {move(p)} else {camera = .automatic}
+        }
+    }
+    func save(_ period:Period) {
+        working=true
+        Task {
+            defer{working=false}
+            do {file=JSONFile(data:try await log.database.export(period,places:log.places));saving=true}
+            catch {log.problem="Unable to prepare the export."}
+        }
+    }
+}
+
+struct PeriodView:View {
+    @EnvironmentObject var log:Recorder
+    @Environment(\.dismiss) var done
+    @State private var from=Calendar.current.startOfDay(for:Date())
+    @State private var until=Date()
+    var body:some View {
+        NavigationStack {
+            Form {
+                ForEach([1,7,30],id:\.self){d in Button(Period.recent(d).title){log.load(.recent(d));done()}}
+                Button("All time"){log.load(.all);done()}
+                Section("Custom period") {
+                    DatePicker("From",selection:$from)
+                    DatePicker("Through",selection:$until)
+                    Button("Show route"){log.load(.init(start:from,end:until.addingTimeInterval(1),title:"Custom"));done()}.disabled(from>until)
+                }
+            }.navigationTitle("Time period").toolbar{Button("Close"){done()}}
+        }
+    }
+}

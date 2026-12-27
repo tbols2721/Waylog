@@ -1,0 +1,21 @@
+World boundaries · historical reconstructions, simplified for regional viewing.
+Source © A. Ourednik and contributors, Historical Basemaps. GPL-3.0.
+https://github.com/aourednik/historical-basemaps/tree/2bc211ee968eef5706857a171e68c199ae47c80f/geojson
+The separate world*.js data files are distributed under GPL-3.0. See historical-LICENSE.txt.
+They contain editable geographic coordinates. Waylog thins vertices, rounds to
+three decimal places and keeps names and polygon rings. Source and conversion
+instructions are available with scripts/build-history.py in the Waylog repository.
+Download world_YEAR.geojson for the six named years as YEAR.json plus quakes.json
+from the USGS query below. Run python3 scripts/build-history.py DIRECTORY.
+Boundaries are illustrative and may be incomplete, approximate or disputed.
+
+Event locations are approximate. The catalog is a selection, not a complete history.
+USGS ComCat catalog of earthquakes from 1900 through 2025, magnitude 7.9 or greater
+https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=1900-01-01&endtime=2026-01-01&minmagnitude=7.9&orderby=time-asc
+Summer Games host cities, International Olympic Committee (Tokyo 2020 held 2021)
+https://www.olympics.com/ioc/celebrate-olympic-games
+https://www.encyclopedia.chicagohistory.org/pages/3710.html
+https://blogs.loc.gov/maps/2024/12/chicago-in-1893-selected-maps-of-the-worlds-columbian-exposition/
+https://www.loc.gov/item/mcc.061/
+https://www.berlin.de/en/attractions-and-sights/3560266-3104052-brandenburg-gate.en.html
+City labels in cities.txt come from Natural Earth, public domain, via viewer/atlas.js.

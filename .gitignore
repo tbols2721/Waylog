@@ -22,3 +22,11 @@ waylog-*.json
 
 # Local release signing files
 .waylog-signing/
+
+# Xcode local state and build products
+xcuserdata/
+*.xcuserstate
+DerivedData/
+*.ipa
+*.xcarchive/
+.DS_Store
