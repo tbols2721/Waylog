@@ -104,4 +104,77 @@ public class PowerTest {
         counts.flush();
         assertEquals(1, new HealthCounters(settings, readings).value("jumps"));
     }
+
+    @Test public void baselineSurvivesReopeningAndNeverPollutesIntervalTotals() {
+        long hour = BatteryEstimate.HOUR;
+        BatteryBaseline b = new BatteryBaseline(context, readings);
+        assertFalse(b.begin(0, 2, 88, true));
+        assertFalse(b.begin(0, -1, 88, false));
+        assertTrue(b.begin(0, 2, 88, false));
+        assertFalse(b.begin(100, 2, 88, false));
+        assertFalse(b.save(hour/2-1, 2, 86, false));
+        assertTrue(b.running());
+        PowerLog log = new PowerLog(context, readings);
+        assertTrue(log.baseline.save(hour, 2, 85, false));
+        assertFalse(b.running());
+        assertEquals(3, b.drop());
+        assertEquals(hour, b.time());
+        assertEquals(0, log.time(5));
+        log.sample(5, hour, 85, false);
+        log.sample(5, 2 * hour, 78, false);
+        log.sample(15, 2 * hour + 1, 78, false);
+        log.sample(15, 3 * hour + 1, 73, false);
+        assertEquals(4, log.estimate(5).trackingRate, 0);
+        assertEquals(10, log.estimate(5).hours(70), 0);
+        assertEquals(14, log.estimate(15).hours(70), 0);
+        assertTrue(Double.isNaN(log.estimate(7).hours(70)));
+        assertTrue(b.begin(3 * hour + 2, 2, 73, false));
+        b.cancel();
+        assertEquals(3, b.drop());
+        log.clear();
+        assertEquals(0, b.time());
+        assertEquals(0, b.drop());
+        assertTrue(Double.isNaN(log.estimate(5).phoneRate));
+    }
+
+    @Test public void interruptedComparisonsNeverReplaceAValidBaseline() {
+        BatteryBaseline b = new BatteryBaseline(context, readings);
+        long hour = BatteryEstimate.HOUR;
+        assertTrue(b.begin(0, 1, 95, false));
+        assertFalse(b.save(hour/2, 1, 94, false));
+        assertTrue(b.save(hour, 1, 91, false));
+        assertTrue(b.begin(hour, 1, 90, false));
+        assertFalse(b.save(2 * hour, 1, 88, true));
+        assertTrue(b.begin(hour, 1, 90, false));
+        assertFalse(b.save(2 * hour, 2, 86, false));
+        assertTrue(b.begin(hour, 1, 90, false));
+        assertFalse(b.save(hour - 1, 1, 86, false));
+        assertTrue(b.begin(hour, 1, 90, false));
+        assertFalse(b.save(hour + BatteryBaseline.LIMIT + 1, 1, 50, false));
+        assertTrue(b.begin(hour, 1, 90, false));
+        assertTrue(b.validate(hour+1000, 1, 86, false));
+        assertFalse(b.save(2 * hour, 1, 87, false));
+        assertFalse(b.running());
+        assertEquals(4, b.drop());
+        assertEquals(hour, b.time());
+    }
+
+    @Test public void sessionCostExcludesPluggedAndUnknownPeriodsAndResetsOnIntervalChange() {
+        PowerLog log = new PowerLog(context, readings);
+        log.sample(5, 0, 100, false);
+        log.sample(5, 1000, 99, false);
+        log.sample(5, 2000, 98, true);
+        log.sample(5, 3000, 98, false);
+        log.sample(5, 4000, -1, false);
+        log.sample(5, 5000, 96, false);
+        log.sample(5, 6000, 95, false);
+        assertEquals(2000, log.intervalTime);
+        assertEquals(2, log.drop(5));
+        log.sample(30, 7000, 94, false);
+        assertEquals(0, log.intervalTime);
+        log.sample(30, 9000, 94, false);
+        assertEquals(2000, log.intervalTime);
+        log.clear();
+        assertEquals(0, log.intervalTime);
+    }
 }

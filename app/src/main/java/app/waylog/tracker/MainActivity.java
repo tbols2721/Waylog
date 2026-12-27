@@ -135,6 +135,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
     @Override protected void onStart() {
         super.onStart();
         app.observer = this;
+        power.resume();
         IntentFilter clock = new IntentFilter(Intent.ACTION_DATE_CHANGED);
         clock.addAction(Intent.ACTION_TIME_CHANGED);
         clock.addAction(Intent.ACTION_TIMEZONE_CHANGED);
@@ -159,6 +160,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
     }
 
     @Override protected void onStop() {
+        power.pause();
         unregisterReceiver(clockChanged);
         guard.stop();
         player.pause();
@@ -273,6 +275,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
     }
 
     @Override public void onNewFix(Track.Fix fix) {
+        power.fixChanged();
         if (range.kind == Kind.HOUR || (range.kind != Kind.CUSTOM && !range.contains(fix.time))) refreshWindow();
         if (!range.contains(fix.time)) return;
         if (loading != null) {
@@ -293,6 +296,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
 
     @Override public void onStateChanged() {
         screen.setStatus(app.status, app.exporting);
+        power.refresh();
         display();
     }
 
@@ -456,11 +460,12 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
 
     private void menu() {
         Ui.Sheet sheet=ui.new Sheet("Waylog");
-        sheet.option("GPS & battery","Interval, battery saver and measured drain",0,false,power::show);
-        sheet.option("Health & storage","GPS gaps, backup status and retention",0,false,()->new Health(this).show());
-        sheet.option("Saved places & visits","Search an area and manage private zones",0,false,explore::places);
-        sheet.option("Data & privacy","GitHub, backups, import and app lock",0,false,data::options);
-        sheet.option("Resume after restart",Prefs.prefs(this).getBoolean("resume",false) ? "On" : "Off",0,false,power::reboot);
+        sheet.option("GPS & battery","Tracking interval, battery use and time left",R.drawable.ic_energy,false,power::show);
+        sheet.option("Health & storage","GPS gaps, backup status and retention",R.drawable.ic_pulse,false,()->new Health(this).show());
+        sheet.option("Saved places & visits","Search an area and manage private zones",R.drawable.ic_pin,false,explore::places);
+        sheet.option("Data & privacy","GitHub, backups, import and app lock",R.drawable.ic_shield,false,data::options);
+        sheet.option("Resume after restart",Prefs.prefs(this).getBoolean("resume",false) ? "On" : "Off",R.drawable.ic_history,false,power::reboot);
+        sheet.line("About & history", true);
         sheet.option("Tracking & privacy",null,0,false,this::about);
         sheet.option("Delete history…",null,0,false,this::deleteAll);
         sheet.show();

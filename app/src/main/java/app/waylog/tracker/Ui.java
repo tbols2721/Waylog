@@ -24,12 +24,14 @@ import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
 final class Ui {
-    static final int INK = 0xff102e35;
-    static final int MUTED = 0xff51666b;
-    static final int PINE = 0xff006853;
-    static final int CLOUD = 0xffeff4f3;
-    static final int MINT = 0xffd8f5e7;
-    static final int RED = 0xffb32b38;
+    static final int INK = 0xff17191f;
+    static final int MUTED = 0xff60646f;
+    static final int BLUE = 0xff0864d3;
+    static final int CLOUD = 0xfff2f3f7;
+    static final int SKY = 0xffeaf3ff;
+    static final int RULE = 0xffd9dbe2;
+    static final int RED = 0xffca3035;
+    static final int GREEN = 0xff269657;
     static final int WHITE = Color.WHITE;
     final Activity activity;
     final float density;
@@ -40,6 +42,24 @@ final class Ui {
     }
 
     int dp(float value) { return Math.round(value * density); }
+
+    int hairline() { return Math.max(1, dp(.5f)); }
+
+    View rule(LinearLayout parent, int inset) {
+        View line = new View(activity);
+        line.setBackgroundColor(RULE);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH_PARENT, hairline());
+        lp.setMarginStart(dp(inset));
+        parent.addView(line, lp);
+        return line;
+    }
+
+    LinearLayout group() {
+        LinearLayout group = stack(true);
+        group.setBackground(box(WHITE, 18));
+        group.setClipToOutline(true);
+        return group;
+    }
 
     LinearLayout stack(boolean vertical) {
         LinearLayout layout = new LinearLayout(activity);
@@ -78,7 +98,7 @@ final class Ui {
     }
 
     void clickable(View view, int color, int radius) {
-        view.setBackground(new RippleDrawable(ColorStateList.valueOf(0x24007663),
+        view.setBackground(new RippleDrawable(ColorStateList.valueOf(0x230864d3),
                 box(color, radius), box(WHITE, radius)));
         view.setFocusable(true);
     }
@@ -90,19 +110,22 @@ final class Ui {
         t.setTextColor(color);
         t.setGravity(Gravity.CENTER_VERTICAL);
         t.setIncludeFontPadding(false);
+        t.setLetterSpacing(size >= 22 ? -.034f : -.012f);
+        t.setFontFeatureSettings("tnum");
         if (bold) t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         return t;
     }
 
     void singleLine(TextView t, int min, int max) {
         t.setSingleLine(true);
+        t.setHorizontallyScrolling(false);
         t.setEllipsize(TextUtils.TruncateAt.END);
         t.setAutoSizeTextTypeUniformWithConfiguration(min, max, 1,
                 android.util.TypedValue.COMPLEX_UNIT_SP);
     }
 
     Drawable drawable(int icon, int size, int color) {
-        Drawable drawable = activity.getDrawable(icon).mutate();
+        Drawable drawable = androidx.core.content.ContextCompat.getDrawable(activity, icon).mutate();
         drawable.setTint(color);
         drawable.setBounds(0, 0, dp(size), dp(size));
         return drawable;
@@ -141,42 +164,66 @@ final class Ui {
     final class Sheet {
         final Dialog dialog = new Dialog(activity);
         final LinearLayout content = stack(true);
-        Sheet(String title) {
+        private LinearLayout options;
+        Sheet(String title) { this(title, null); }
+        Sheet(String title, Runnable back) {
             dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+            LinearLayout panel = stack(true);
+            GradientDrawable background = surface(28);
+            background.setColor(CLOUD);
+            panel.setBackground(background);
             ScrollView scroll = new ScrollView(activity);
-            scroll.setBackground(surface(25));
-            content.setPadding(dp(20), dp(14), dp(20), dp(24));
+            content.setPadding(dp(16), dp(4), dp(16), dp(24));
             LinearLayout heading = stack(false);
-            TextView name = text(title, 23, INK, true);
+            heading.setPadding(dp(back == null ? 22 : 6), dp(4), dp(10), 0);
+            if (back != null) {
+                ImageView previous = icon(R.drawable.ic_back, "Back", 48);
+                previous.setImageDrawable(drawable(R.drawable.ic_back, 22, BLUE));
+                previous.setOnClickListener(v -> { dialog.dismiss(); back.run(); });
+                heading.addView(previous);
+                dialog.setOnCancelListener(d -> back.run());
+            }
+            TextView name = text(title, 25, INK, true);
             name.setTypeface(Typeface.DEFAULT_BOLD);
-            singleLine(name,15,23);
+            singleLine(name,15,25);
+            androidx.core.view.ViewCompat.setAccessibilityHeading(name, true);
             heading.addView(name, flex(54));
             ImageView close = icon(R.drawable.ic_close, "Close", 48);
+            close.setImageDrawable(drawable(R.drawable.ic_close, 19, MUTED));
+            close.setBackground(new android.graphics.drawable.InsetDrawable(box(0xffe3e5eb, 19), dp(7)));
+            close.setPadding(dp(14), dp(14), dp(14), dp(14));
             close.setOnClickListener(v -> dialog.dismiss());
             heading.addView(close);
-            content.addView(heading, row(64));
+            panel.addView(heading, row(68));
             scroll.addView(content, new ScrollView.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
-            dialog.setContentView(scroll);
+            panel.addView(scroll, row(WRAP_CONTENT));
+            dialog.setContentView(panel);
             Window window = dialog.getWindow();
             window.setGravity(Gravity.BOTTOM);
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            window.setDimAmount(.32f);
+            window.setDimAmount(.24f);
             window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         }
 
-        void option(String label, String detail, int image, boolean checked, Runnable action) {
+        LinearLayout option(String label, String detail, int image, boolean checked, Runnable action) {
+            if (options == null || content.getChildAt(content.getChildCount()-1) != options) {
+                options = group();
+                LinearLayout.LayoutParams lp = row(WRAP_CONTENT);
+                lp.topMargin = dp(6);
+                content.addView(options, lp);
+            } else rule(options, image == 0 ? 16 : 52);
             LinearLayout item = stack(false);
-            item.setPadding(dp(14), dp(12), dp(12), dp(12));
-            item.setMinimumHeight(dp(56));
-            clickable(item, checked ? MINT : WHITE, 14);
+            item.setPadding(dp(16), dp(12), dp(13), dp(12));
+            item.setMinimumHeight(dp(52));
+            clickable(item, WHITE, 0);
             if (image != 0) {
                 ImageView symbol = new ImageView(activity);
-                symbol.setImageDrawable(drawable(image, 23, PINE));
+                symbol.setImageDrawable(drawable(image, 23, BLUE));
                 item.addView(symbol, dp(24), dp(24));
             }
             LinearLayout lines = stack(true);
-            if (image != 0) lines.setPadding(dp(14), 0, dp(10), 0);
-            lines.addView(text(label, 17, checked ? PINE : INK, true), row(WRAP_CONTENT));
+            lines.setPadding(dp(image == 0 ? 0 : 12), 0, dp(10), 0);
+            lines.addView(text(label, 16, checked ? BLUE : INK, checked), row(WRAP_CONTENT));
             if (detail != null) {
                 TextView subtitle = text(detail, 14, MUTED, false);
                 subtitle.setPadding(0, dp(4), 0, 0);
@@ -185,23 +232,27 @@ final class Ui {
             item.addView(lines, flex(WRAP_CONTENT));
             if (checked || detail != null) {
                 ImageView tick = new ImageView(activity);
-                tick.setImageDrawable(drawable(checked ? R.drawable.ic_check : R.drawable.ic_forward, 20, PINE));
-                item.addView(tick, dp(20), dp(20));
+                int size = checked ? 20 : 16;
+                tick.setImageDrawable(drawable(checked ? R.drawable.ic_check : R.drawable.ic_forward,
+                        size, checked ? BLUE : 0xff91959e));
+                item.addView(tick, dp(size), dp(size));
             }
             item.setOnClickListener(v -> { dialog.dismiss(); action.run(); });
-            content.addView(item, row(WRAP_CONTENT));
+            options.addView(item, row(WRAP_CONTENT));
+            return item;
         }
 
         TextView line(String value, boolean heading) {
             TextView t = text(value, heading ? 17 : 14, heading ? INK : MUTED, heading);
-            t.setPadding(dp(6), dp(heading ? 14 : 6), dp(6), dp(6));
+            t.setPadding(dp(6), dp(heading ? 20 : 7), dp(6), dp(4));
+            if (heading) androidx.core.view.ViewCompat.setAccessibilityHeading(t, true);
             t.setLineSpacing(dp(2),1.05f);
             content.addView(t,row(WRAP_CONTENT));
             return t;
         }
 
         TextView action(String label,Runnable run) {
-            TextView t = button(label,0,PINE,WHITE);
+            TextView t = button(label,0,BLUE,WHITE);
             t.setOnClickListener(v -> run.run());
             LinearLayout.LayoutParams lp = row(52);
             lp.topMargin=dp(12);

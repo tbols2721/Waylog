@@ -23,7 +23,7 @@ final class Guard {
 
     Guard(MainActivity a) {
         this.a=a;
-        unlock=a.ui.button("Unlock Waylog",0,Ui.PINE,Ui.WHITE);
+        unlock=a.ui.button("Unlock Waylog",0,Ui.BLUE,Ui.WHITE);
         unlock.setOnClickListener(v->requireUnlock());
         prompt=new BiometricPrompt(a,ContextCompat.getMainExecutor(a),new BiometricPrompt.AuthenticationCallback() {
             @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {

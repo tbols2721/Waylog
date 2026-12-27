@@ -44,10 +44,11 @@ public final class WaylogApp extends Application {
     @Override public void onCreate() {
         super.onCreate();
         power = new PowerLog(this);
+        power.baseline.resume();
         counters = new HealthCounters(Prefs.prefs(this), getSharedPreferences("health", MODE_PRIVATE));
         store = new TrackStore(this, "waylog.db");
         IConfigurationProvider maps = Configuration.getInstance();
-        maps.setUserAgentValue("Waylog/1.6.2 (" + getPackageName() + ")");
+        maps.setUserAgentValue("Waylog/1.7.0 (" + getPackageName() + ")");
         maps.setOsmdroidBasePath(new File(getCacheDir(), "map"));
         maps.setOsmdroidTileCache(new File(getCacheDir(), "map/tiles"));
         maps.setTileDownloadThreads((short) 2);

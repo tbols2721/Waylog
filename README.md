@@ -33,19 +33,38 @@ Waylog requests precise GPS, including while stationary, with no minimum movemen
 
 Battery optimizations are automatic. Waylog saves each accepted GPS fix immediately and combines less urgent battery and health statistics in memory. Recent diagnostic counts and unplugged time can be lost if Android kills the process before the next checkpoint. GPS points use separate database commits. The marker shows each live fix. In follow mode, the camera pans when the marker leaves a small area around the center. Closing the map avoids screen updates while the recording service continues.
 
-<img src="examples/gps-interval.png" alt="GPS and battery panel with five seconds selected and two simulated fixes 5.0 seconds apart" width="290">
+<p>
+  <img src="examples/gps-interval.png" alt="GPS settings showing a simulated time estimate at five seconds" width="250">
+  <img src="examples/battery-details.png" alt="Breakdown of simulated total drain and estimated tracking use" width="250">
+  <img src="examples/compare-intervals.png" alt="Estimated time left across four simulated intervals" width="250">
+</p>
+
+#### How much charge will I have left?
+
+Tap the **GPS** button. The ring shows your phone’s current charge. The time estimate uses the **whole phone’s** average unplugged drain at that interval. When plugged in, it projects from the current charge as if you unplugged now. **Battery details** also shows runtime from a full charge.
+
+Track unplugged for at least **30 minutes and a two-percentage-point drop** at the selected interval. Several sessions can contribute. Until both thresholds are met, the forecast says **Learning**. **Compare intervals** charts estimated time left from the same charge and lists the highest and lowest measured drain. Tap an interval to use it. Adaptive GPS contributes time at the intervals it actually requests. Its forecast assumes the current interval continues.
+
+#### How much does Waylog use?
+
+1. Stop tracking and unplug the phone. Tap **GPS → Needs baseline** or **GPS → Battery details → Measure baseline**.
+2. Tap **Start test**. Use your phone as you would while tracking, with similar screen use, apps and signal. You can lock the screen or leave Waylog.
+3. After at least 30 minutes and a two-point drop, return to **Measure baseline → Finish test** within 24 hours. Save only if the phone stayed unplugged. Starting GPS, a reboot or detected charging cancels a pending test. A repeat test replaces the saved baseline only when you confirm.
+4. **Waylog estimate** shows the extra drain per hour compared with that baseline. **Battery details** shows the estimated share of total drain and, during tracking, estimated charge spent since the current interval began. An inconclusive result means there was no clear increase beyond the resolution of whole-percent readings. Try longer, similar runs.
+
+The screenshots use **simulated readings**. At 78% charge, a phone draining 6 percentage points per hour has about 13 hours left. With tracking off, that example phone used 3 points per hour. The estimated extra cost of tracking is 3 points per hour, or 50% of total drain.
+
+Other apps, screen brightness and reception can change the result. This comparison estimates the extra cost of tracking. Android restricts [direct battery statistics](https://developer.android.com/reference/android/Manifest.permission#BATTERY_STATS). For Android’s own per-app report, tap **Battery details → Android battery usage** and choose **App battery usage** or **Battery** where available. Estimates stay on this phone. **Reset battery data** clears the comparison and per-interval measurements while keeping GPS history.
+
+#### Recording options
 
 **Adaptive GPS** starts at five seconds and estimates motion from GPS. It requests 60 seconds at rest, 15 seconds while walking, five while cycling and three while driving. Faster sampling begins when movement is detected. The app waits before slowing down. It can take up to the current interval to detect a change. Adaptive mode, battery saver and fixed intervals are alternatives.
 
 The optional **GPS quality filter** drops readings with reported horizontal uncertainty over 75 m, rejects jumps over 100 m/s beyond GPS uncertainty, and stabilizes small stationary changes. Keep it off for high-speed travel or when raw fixes matter.
 
-**Battery experiment** includes your custom intervals and recommends the lowest measured drain after at least two intervals qualify. Results include adaptive time at those intervals. Reset and run fixed settings for a controlled comparison.
-
 One second requests up to 3,600 fixes per hour and usually uses the most power. Five seconds requests 720, one minute requests 60 and five minutes requests 12. These counts describe requests. Actual fixes depend on GPS reception and [Android location and power management](https://developer.android.com/develop/sensors-and-location/location/battery).
 
-- **GPS & battery** shows charge, charging and system saver status, session length, fix count, last fix age, reported horizontal accuracy when available and the observed gap between the last two fixes. Reopen the panel to refresh.
-- Each interval has an expected cost and its own observed history for the whole phone while tracking unplugged. Waylog displays percentage points per hour after at least 30 minutes and a two-point drop for that interval. After two settings qualify, it highlights the highest observed rate. A remaining-hours estimate assumes unchanged conditions.
-- Compare similar routes and screen use. Other apps, poor signal and screen brightness affect these measurements. They cannot isolate the GPS chip's consumption. Reset measurements without deleting tracks.
+**GPS & battery** updates while open. During recording it shows elapsed time, fix count, last fix time, reported horizontal accuracy when available and the observed gap between fixes.
 
 **More options → Resume after restart** is optional. On Android 10 and later, grant background location access in Android Settings, return and enable the switch. Waylog attempts to resume an active recording after a restart if GPS is enabled. [Android startup restrictions](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start) may delay or prevent this. Start again manually after a force stop or a permission change.
 
@@ -62,7 +81,7 @@ One second requests up to 3,600 fixes per hour and usually uses the most power. 
 - **Timeline** shows trips and stops in the selected period. Stop detection looks for at least three minutes within 60 m. Stationary, walking, cycling and driving labels are estimates based on average speed. Select a trip to see times, save the start, tag it Business or Personal, or see its route.
 - **Replay** plays the selected period. Drag the slider, pause, or tap the speed control to cycle through 1×, 5×, 10×, 30×, 60× and 300×.
 - **Insights** includes latest, average and peak speeds, mileage reports and calendar totals for today, this week starting Monday, this month and this year. Tap a total to see the route. Displayed speeds may be estimated from positions when a GPS reading is missing or zero despite significant movement.
-- **Layers** offers streets, monochrome, satellite imagery, speed coloring and a heatmap weighted by time spent in each area. **Cached maps only** stops requests for new imagery.
+- **Layers** (the stacked lines at the top right of the map) offers streets, monochrome, satellite imagery, speed coloring and a heatmap weighted by time spent in each area. **Cached maps only** stops requests for new imagery.
 - Long-press the map or choose **More options → Saved places & visits**. Enter coordinates and a radius, search all visits, or save a named place for later.
 
 - Select a timeline entry and choose **Edit trip & notes** to rename, categorize, attach a reduced photo, update activity or split and merge segments. Select a fix before opening Timeline for a split at that point. Otherwise Waylog uses the nearest interior fix to the midpoint. Only segments with a common boundary can merge. Automatic boundaries can be restored. Edits leave GPS fixes intact.

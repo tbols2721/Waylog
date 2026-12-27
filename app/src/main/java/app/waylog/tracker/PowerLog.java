@@ -12,6 +12,8 @@ final class PowerLog extends BroadcastReceiver {
     private static final long CHECKPOINT_MS = 300_000;
     private final Context context;
     private final SharedPreferences data;
+    final BatteryBaseline baseline;
+    long intervalTime;
     private int seconds;
     private long lastTime = -1, pendingTime;
     private int lastLevel;
@@ -28,19 +30,28 @@ final class PowerLog extends BroadcastReceiver {
     PowerLog(Context c, SharedPreferences readings) {
         context = c;
         data = readings;
+        baseline = new BatteryBaseline(c, readings);
     }
     static String label(int s) { return s >= 60 && s % 60 == 0 ? (s / 60) + " min" : s + " s"; }
     static double rate(int drop, long time) {
         return time >= MIN_TIME && drop >= 2 ? drop * 3600000.0 / time : Double.NaN;
     }
     static int percent(Intent intent) {
-        return Math.round(100f * intent.getIntExtra(BatteryManager.EXTRA_LEVEL,0) /
-                Math.max(1,intent.getIntExtra(BatteryManager.EXTRA_SCALE,100)));
+        if (intent == null) return -1;
+        int level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+        int scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+        return level < 0 || scale <= 0 || level > scale ? -1 : Math.round(100f * level / scale);
+    }
+    static boolean plugged(Intent intent) {
+        return intent == null || intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1) != 0 ||
+                intent.getIntExtra(BatteryManager.EXTRA_STATUS, 0) == BatteryManager.BATTERY_STATUS_CHARGING;
     }
     static Intent reading(Context c) {
         return c.registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
     }
     void start(int interval) {
+        baseline.cancel();
+        intervalTime = 0;
         seconds = interval;
         started = SystemClock.elapsedRealtime();
         lastTime = -1;
@@ -61,6 +72,7 @@ final class PowerLog extends BroadcastReceiver {
         onReceive(context, reading(context));
         flush(0);
         seconds = interval;
+        intervalTime = 0;
         previousNanos = spacingNanos = 0;
     }
     void stop() {
@@ -69,8 +81,8 @@ final class PowerLog extends BroadcastReceiver {
         context.unregisterReceiver(this);
     }
     @Override public void onReceive(Context c, Intent i) {
-        if (i == null || seconds == 0 || !i.hasExtra(BatteryManager.EXTRA_LEVEL)) return;
-        sample(seconds, SystemClock.elapsedRealtime(), percent(i), i.getIntExtra(BatteryManager.EXTRA_PLUGGED,0) != 0);
+        if (seconds == 0) return;
+        sample(seconds, SystemClock.elapsedRealtime(), percent(i), plugged(i));
     }
 
     // Voltage and temperature broadcasts can arrive even when the level hasn't
@@ -79,11 +91,18 @@ final class PowerLog extends BroadcastReceiver {
         if (seconds != interval) {
             flush(0);
             seconds = interval;
+            intervalTime = 0;
             lastTime = -1;
         }
+        if (level < 0 || level > 100) {
+            flush(0);
+            lastTime = -1;
+            return;
+        }
         int drop = 0;
-        if (lastTime >= 0 && now >= lastTime && unplugged && !plugged && level <= lastLevel) {
+        if (lastTime >= 0 && now > lastTime && unplugged && !plugged && level <= lastLevel) {
             pendingTime += now - lastTime;
+            intervalTime += now - lastTime;
             drop = lastLevel - level;
         }
         if (drop > 0 || plugged || pendingTime >= CHECKPOINT_MS) flush(drop);
@@ -102,9 +121,13 @@ final class PowerLog extends BroadcastReceiver {
     long time(int setting) { return data.getLong("time"+setting,0) + (setting == seconds ? pendingTime : 0); }
     int drop(int setting) { return data.getInt("drop"+setting,0); }
     double rate(int setting) { return rate(drop(setting),time(setting)); }
+    BatteryEstimate estimate(int setting) {
+        return new BatteryEstimate(drop(setting), time(setting), baseline.drop(), baseline.time());
+    }
     void clear() {
+        baseline.cancel();
         data.edit().clear().apply();
-        pendingTime = 0;
+        pendingTime = intervalTime = 0;
         lastTime = -1;
     }
     TreeSet<Integer> settings() {

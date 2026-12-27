@@ -1,4 +1,16 @@
 <resources>
     <string name="invalid_range">The end must be at or after the start.</string>
     <string name="coordinates">%1$s%2$s\n%3$s</string>
+    <string name="battery_remaining">Est. time left at %1$s</string>
+    <string name="battery_unplug">Time off charger at %1$s</string>
+    <string name="battery_missing">Waiting for a reading</string>
+    <string name="battery_learning" formatted="false">Track unplugged for 30 min and a 2% drop.</string>
+    <string name="battery_plugged">Plugged in · from current charge</string>
+    <string name="tracking_interval">Tracking interval  ·  %1$s</string>
+    <string name="interval_mode">%1$s · High accuracy · %2$s%3$s</string>
+    <string name="saver_active">\nAndroid Battery Saver is on</string>
+    <string name="steady_forecast">Assumes similar phone use and signal at %1$s.</string>
+    <string name="adaptive_forecast">Assumes similar conditions and a steady %1$s interval. Adaptive GPS can change intervals.</string>
+    <string name="battery_attribution">%1$sWaylog’s estimate subtracts your baseline from total drain. Screen use and other apps can affect it.</string>
+    <string name="share_of_drain">%1$d%% of drain</string>
 </resources>

@@ -17,8 +17,8 @@ import org.osmdroid.views.overlay.Overlay;
 import java.util.function.IntConsumer;
 
 final class RouteOverlay extends Overlay {
-    private static final int BLUE = 0xff1866e5;
-    private static final int INK = 0xff102e35;
+    private static final int BLUE = Ui.BLUE;
+    private static final int INK = Ui.INK;
     private final float dp;
     private final IntConsumer select;
     private final Runnable stopFollowing;
@@ -79,8 +79,9 @@ final class RouteOverlay extends Overlay {
         if (track.count == 0 || map.getWidth() == 0 || map.getHeight() == 0) return;
         double xSpan = Math.max(1e-8, track.maxX - track.minX);
         double ySpan = Math.max(1e-8, track.maxY - track.minY);
-        double scale = Math.min(Math.max(map.getWidth() - 128 * dp, map.getWidth() * .5) / xSpan,
-                Math.max(map.getHeight() - 174 * dp, map.getHeight() * .48) / ySpan);
+        // Leave the start and end clear of the date picker and map controls on short screens.
+        double scale = Math.min(Math.max(map.getWidth() - 154 * dp, map.getWidth() * .5) / xSpan,
+                Math.max(map.getHeight() - 174 * dp, map.getHeight() * .28) / ySpan);
         double zoom = Math.log(scale / TileSystem.getTileSize()) / Math.log(2);
         double x = (track.minX + track.maxX) * 0.5;
         double lon = (x - Math.floor(x)) * 360 - 180;

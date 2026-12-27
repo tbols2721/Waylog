@@ -1,13 +1,13 @@
 <resources>
     <string name="app_name">Waylog</string>
-    <color name="pine">#006853</color>
+    <color name="waylog_blue">#0864D3</color>
     <style name="BaseTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">@color/pine</item>
+        <item name="android:colorAccent">@color/waylog_blue</item>
         <item name="android:windowBackground">#FFFFFF</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:statusBarColor">#FFFFFF</item>
-        <item name="android:navigationBarColor">#102E35</item>
+        <item name="android:navigationBarColor">#17191F</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
     <style name="AppTheme" parent="BaseTheme"/>

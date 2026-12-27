@@ -1,5 +1,26 @@
 # Waylog performance and battery checks
 
+## Battery estimates in 1.7.0
+
+The charge ring shows the most recent Android battery percentage. Runtime uses remaining charge divided by total drain at the selected interval. We round to five minutes. The estimate for tracking alone subtracts an unplugged, tracking-off baseline measured on the same device. Its share is the difference divided by total drain. The current interval’s estimated cost multiplies that difference by unplugged hours since the last interval change or tracking start.
+
+Each rate needs at least 30 unplugged minutes and two percentage points of loss. The comparison treats a difference of up to one percentage point per observation window divided by its duration, summed across the two rates, as inconclusive. This is a rounding guard. It cannot account for different workloads, signal quality, repeated short runs or other battery reporting errors.
+
+We tested the Android 16 API 36 x86_64 emulator with simulated charge, location and elapsed-time samples. These checks verify behavior. A physical phone is needed to assess forecast accuracy or battery savings.
+
+| Check | Observation |
+| --- | --- |
+| Debug fixture with 78% left, 12 points used over two hours at five seconds, six points over two hours with tracking off | 13 hours left, 16h 40m from full, 3.0%/h estimated extra use and 50% of drain |
+| Switch to 15 seconds with 15 points used over three hours | 15h 35m left and 2.0%/h estimated extra use |
+| Switch to 30 seconds with seven points used over two hours | 22h 15m left and inconclusive tracking attribution |
+| Test with tracking off | Reopening preserved progress. Connecting power or starting GPS canceled the test. Short tests could not be saved. |
+| Five-second debug recording | Android reported a five-second high-accuracy request and the panel showed a 5.0 s fix gap |
+| Signed upgrade from 1.6.2 | The simulated 16-point route and selected five-second interval were retained |
+
+The comparison has no extra GPS request, alarm or periodic job. It records a start reading and checks the end reading after confirmation. Battery broadcasts during the test allow cancellation on observed charging. Confirmation matters because the process may be stopped between readings.
+
+For a rendering check, we reset Android’s frame statistics on the signed release build, opened **GPS & battery**, switched from five seconds to 15 seconds and back, opened **Battery details**, returned and closed the sheet. In one emulator run, `dumpsys gfxinfo` reported a 5 ms median, a 17 ms 90th percentile and 22 late frames out of 448 (4.91%). This includes sheet transitions and emulated graphics. It does not establish a phone’s frame rate or energy use. To investigate late frames further, repeat the same flow on a physical phone with a frame timeline trace.
+
 ## Recording checks in 1.6.2
 
 Waylog keeps precise GPS, a fixed five-second default, zero minimum movement and no requested batching delay. The changes reduce work around recording. GPS positions still go to SQLite immediately. Battery time and health counters can wait for a checkpoint. If Android terminates the process, the most recent unflushed diagnostics can be lost.

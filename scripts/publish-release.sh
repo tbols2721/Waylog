@@ -40,11 +40,10 @@ cat > build/distribution/notes.md <<NOTES
 
 **New in this release**
 
-- Tap **GPS · 5 s** to pick a preset or enter a custom interval from 1 to 300 whole seconds. Changes take effect while tracking.
-- Five seconds remains the default. Tap **5 s** to turn off Adaptive GPS and Battery saver and keep that fixed rate.
-- The GPS panel shows the most recent reported accuracy and the time between your last two fixes. Custom intervals appear in Battery experiment.
-- Recording uses fewer background callbacks and diagnostic writes. Waylog still requests precise GPS with no minimum movement and saves each accepted point immediately.
-- Reopening the map after a short break reads only new points where possible.
+- Tap **GPS · 5 s** for a charge ring, estimated time left and a chart comparing intervals. Each interval needs 30 minutes of unplugged tracking and a two-point drop before a forecast appears.
+- With tracking off, choose **GPS → Needs baseline**. Run an unplugged comparison for at least 30 minutes and a two-point drop. Return within 24 hours to finish it.
+- **Battery details** estimates the extra charge used by tracking and its share of total drain. Other apps and screen use affect the estimate. Use **Android battery usage** to open Waylog’s app info and choose Battery for Android’s own report.
+- The map and settings have new line icons, simpler controls and grouped rows. Precise five-second tracking remains the default. No additional permissions are needed.
 
 **Upgrading from 1.3** · Daily GitHub exports pause until you set an export passphrase under More options → Data & privacy → Daily GitHub export. New files are encrypted on your phone. Existing JSON files are unchanged. Keep your passphrase for recovery.
 

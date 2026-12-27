@@ -34,12 +34,14 @@ final class TrackerView {
     final LinearLayout root;
     final MapView map;
     final RouteOverlay overlay;
-    final TextView record, export, period, status, attribution, timeline, replay, insights, battery, layers;
+    final TextView record, export, period, status, attribution;
+    final LinearLayout timeline, replay, insights, battery;
+    private final TextView intervalLabel;
     final LinearLayout playback;
     final TextView play,rate,done;
     final android.widget.SeekBar scrub;
-    final ImageView more, fit, latest;
-    private final View dot;
+    final ImageView more, fit, latest, layers;
+    private final View dot, actionRule;
     private final LinearLayout summary, overview, empty, selection;
     private final TextView summaryLine, emptyTitle, emptyText, coord, stamp;
     private final TextView[] values = new TextView[3];
@@ -70,15 +72,13 @@ final class TrackerView {
         LinearLayout bar = ui.stack(false);
         bar.setPadding(ui.dp(20), 0, ui.dp(5), 0);
         ImageView logo = new ImageView(a);
-        logo.setBackground(ui.box(PINE, 11));
-        logo.setImageResource(R.drawable.ic_route);
-        logo.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6));
-        bar.addView(logo, ui.dp(36), ui.dp(36));
-        TextView brand = ui.text("Waylog", 24, INK, true);
+        logo.setImageDrawable(ui.drawable(R.drawable.ic_route, 30, BLUE));
+        bar.addView(logo, ui.dp(30), ui.dp(30));
+        TextView brand = ui.text("Waylog", 28, INK, true);
         brand.setTypeface(Typeface.DEFAULT_BOLD);
         brand.setLetterSpacing(-.045f);
         brand.setPadding(ui.dp(10), 0, ui.dp(6), 0);
-        ui.singleLine(brand, 15, 24);
+        ui.singleLine(brand, 15, 28);
         bar.addView(brand, ui.flex(48));
         LinearLayout badge = ui.stack(false);
         badge.setPadding(ui.dp(11), ui.dp(7), ui.dp(11), ui.dp(7));
@@ -89,18 +89,19 @@ final class TrackerView {
         badge.addView(status);
         bar.addView(badge);
         more = ui.icon(R.drawable.ic_more, "More options", 48);
+        more.setImageDrawable(ui.drawable(R.drawable.ic_more, 23, BLUE));
         bar.addView(more);
-        root.addView(bar, ui.row(split ? 54 : 66));
+        root.addView(bar, ui.row(split ? 48 : 58));
 
         LinearLayout nav = ui.stack(false);
-        nav.setPadding(ui.dp(10),0,ui.dp(10),ui.dp(4));
-        timeline=tab(nav,"Timeline");
-        replay=tab(nav,"Replay");
-        insights=tab(nav,"Insights");
-        battery=tab(nav,"5 s");
-        battery.setBackground(ui.box(MINT,12));
-        battery.setContentDescription("GPS interval and battery");
-        root.addView(nav,ui.row(split ? 40 : 48));
+        nav.setPadding(ui.dp(6),0,ui.dp(6),ui.dp(5));
+        timeline=tab(nav,ui.text("Timeline",14,BLUE,true), R.drawable.ic_timeline);
+        replay=tab(nav,ui.text("Replay",14,BLUE,true), R.drawable.ic_playback);
+        insights=tab(nav,ui.text("Insights",14,BLUE,true), R.drawable.ic_insights);
+        intervalLabel = ui.text("",14,BLUE,true);
+        battery=tab(nav,intervalLabel, R.drawable.ic_energy);
+        root.addView(nav,ui.row(split ? 46 : 53));
+        ui.rule(root,0);
 
         LinearLayout body = ui.stack(!split);
         root.addView(body, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
@@ -120,50 +121,47 @@ final class TrackerView {
         map.getMapOverlay().setLoadingBackgroundColor(0xffedf3f2);
         map.getMapOverlay().setLoadingLineColor(0xffdce6e4);
         ColorMatrix style = new ColorMatrix();
-        style.setSaturation(.72f);
+        style.setSaturation(.65f);
+        style.postConcat(new ColorMatrix(new float[] {
+                .82f,0,0,0,46, 0,.82f,0,0,46, 0,0,.82f,0,46, 0,0,0,1,0}));
         map.getMapOverlay().setColorFilter(new ColorMatrixColorFilter(style));
         overlay = new RouteOverlay(ui.density, select, stopFollowing);
         map.getOverlays().add(overlay);
         panel.addView(map, MATCH_PARENT, MATCH_PARENT);
 
         period = ui.button("Today", 0, WHITE, INK);
-        ui.adorn(period, R.drawable.ic_calendar, R.drawable.ic_chevron, PINE);
-        period.setElevation(ui.dp(4));
+        ui.adorn(period, R.drawable.ic_calendar, R.drawable.ic_chevron, BLUE);
+        ui.clickable(period,WHITE,24);
+        period.setElevation(ui.dp(3));
         period.setMaxWidth(ui.dp(Math.max(160, a.getResources().getConfiguration().screenWidthDp
                 - (split ? 410 : 105))));
         FrameLayout.LayoutParams filter = ui.floating(Gravity.TOP | Gravity.START, 16);
         filter.height = ui.dp(48);
         panel.addView(period, filter);
 
-        layers=ui.button("Layers",0,WHITE,PINE);
-        layers.setElevation(ui.dp(4));
-        FrameLayout.LayoutParams layersLp=ui.floating(Gravity.TOP|Gravity.START,16);
-        layersLp.topMargin=ui.dp(74);
-        layersLp.height=ui.dp(43);
-        panel.addView(layers,layersLp);
-
+        LinearLayout tools = ui.group();
+        tools.setElevation(ui.dp(3));
+        layers = mapControl(tools, R.drawable.ic_layers, "Layers");
         LinearLayout zoom = ui.stack(true);
-        zoom.setBackground(ui.box(WHITE, 15));
-        zoom.setElevation(ui.dp(4));
-        ImageView in = ui.icon(R.drawable.ic_plus, "Zoom in", 48);
+        ui.rule(zoom,0);
+        ImageView in = mapControl(zoom,R.drawable.ic_plus, "Zoom in");
         in.setOnClickListener(v -> map.getController().zoomIn());
-        ImageView out = ui.icon(R.drawable.ic_minus, "Zoom out", 48);
+        ui.rule(zoom,0);
+        ImageView out = mapControl(zoom,R.drawable.ic_minus, "Zoom out");
         out.setOnClickListener(v -> map.getController().zoomOut());
-        zoom.addView(in);
-        View separator = new View(a);
-        separator.setBackgroundColor(0xffe3eae8);
-        zoom.addView(separator, MATCH_PARENT, ui.dp(1));
-        zoom.addView(out);
-        panel.addView(zoom, ui.floating(Gravity.TOP | Gravity.END, 16));
+        tools.addView(zoom, ui.row(WRAP_CONTENT));
+        panel.addView(tools, ui.floating(Gravity.TOP | Gravity.END, 16));
 
-        LinearLayout actions = ui.stack(true);
+        LinearLayout actions = ui.group();
+        actions.setElevation(ui.dp(3));
         fit = mapControl(actions, R.drawable.ic_fit, "Fit entire route");
+        actionRule = ui.rule(actions,0);
         latest = mapControl(actions, R.drawable.ic_locate, "Center on last point");
         FrameLayout.LayoutParams pin = ui.floating(Gravity.BOTTOM | Gravity.END, 16);
         pin.bottomMargin = ui.dp(split ? 12 : 38);
         panel.addView(actions, pin);
         panel.addOnLayoutChangeListener((v, l,t,r,b,ol,ot,or,ob) ->
-                zoom.setVisibility(b - t < ui.dp(276) ? View.GONE : View.VISIBLE));
+                zoom.setVisibility(b - t < ui.dp(310) ? View.GONE : View.VISIBLE));
 
         attribution = ui.text("© OpenStreetMap contributors", 11, INK, false);
         attribution.setPadding(ui.dp(6), ui.dp(4), ui.dp(6), ui.dp(4));
@@ -173,9 +171,9 @@ final class TrackerView {
         panel.addView(attribution, credit);
 
         LinearLayout sheet = ui.stack(true);
-        sheet.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(19));
-        sheet.setBackground(ui.surface(split ? 0 : 24));
-        sheet.setElevation(ui.dp(7));
+        sheet.setPadding(ui.dp(18), ui.dp(10), ui.dp(18), ui.dp(14));
+        sheet.setBackground(ui.surface(split ? 0 : 26));
+        sheet.setElevation(ui.dp(4));
         LinearLayout.LayoutParams card = split ?
                 new LinearLayout.LayoutParams(ui.dp(310), MATCH_PARENT) : ui.row(WRAP_CONTENT);
         if (!split) card.topMargin = ui.dp(-20);
@@ -188,26 +186,26 @@ final class TrackerView {
         for (int i = 0; i < 3; i++) {
             if (i != 0) {
                 View rule = new View(a);
-                rule.setBackgroundColor(0xffdce5e3);
-                stats.addView(rule, ui.dp(1), ui.dp(35));
+                rule.setBackgroundColor(RULE);
+                stats.addView(rule, ui.hairline(), ui.dp(35));
             }
             LinearLayout column = ui.stack(true);
             column.setGravity(Gravity.CENTER);
             TextView label = ui.text(labels[i], 13, MUTED, false);
             ui.singleLine(label, 10, 13);
             label.setGravity(Gravity.CENTER);
-            column.addView(label, ui.row(21));
-            TextView value = values[i] = ui.text("", 22, INK, true);
+            TextView value = values[i] = ui.text("", 24, INK, true);
             value.setTypeface(Typeface.DEFAULT_BOLD);
             value.setLetterSpacing(-.025f);
-            ui.singleLine(value, 12, 22);
+            ui.singleLine(value, 12, 24);
             value.setGravity(Gravity.CENTER);
             value.setPadding(ui.dp(4), 0, ui.dp(4), 0);
             column.addView(value, ui.row(33));
+            column.addView(label, ui.row(21));
             stats.addView(column, ui.flex(60));
         }
         overview.addView(stats, ui.row(62));
-        summaryLine = ui.text("", 14, MUTED, false);
+        summaryLine = ui.text("", 14, BLUE, false);
         summaryLine.setGravity(Gravity.CENTER);
         ui.singleLine(summaryLine, 11, 14);
         overview.addView(summaryLine, ui.row(32));
@@ -215,8 +213,8 @@ final class TrackerView {
 
         empty = ui.stack(false);
         ImageView route = new ImageView(a);
-        route.setImageDrawable(ui.drawable(R.drawable.ic_route, 25, PINE));
-        route.setBackground(ui.box(MINT, 15));
+        route.setImageDrawable(ui.drawable(R.drawable.ic_route, 25, BLUE));
+        route.setBackground(ui.box(SKY, 15));
         route.setPadding(ui.dp(11), ui.dp(11), ui.dp(11), ui.dp(11));
         empty.addView(route, ui.dp(48), ui.dp(48));
         LinearLayout intro = ui.stack(true);
@@ -249,7 +247,7 @@ final class TrackerView {
         summary.addView(selection, ui.row(MATCH_PARENT));
 
         playback=ui.stack(false);
-        play=ui.button("Play",0,PINE,WHITE);
+        play=ui.button("Play",0,BLUE,WHITE);
         rate=ui.button("10×",0,CLOUD,INK);
         done=ui.button("End",0,CLOUD,INK);
         scrub=new android.widget.SeekBar(a);
@@ -262,21 +260,41 @@ final class TrackerView {
         sheet.addView(playback,ui.row(56));
 
         LinearLayout buttons = ui.stack(false);
-        record = ui.button("", R.drawable.ic_record, PINE, WHITE);
+        record = ui.button("", R.drawable.ic_record, BLUE, WHITE);
         buttons.addView(record, ui.flex(56));
-        export = ui.button("Export", R.drawable.ic_export, CLOUD, INK);
-        LinearLayout.LayoutParams save = new LinearLayout.LayoutParams(ui.dp(split ? 108 : 123), ui.dp(56));
+        export = ui.button("Export", R.drawable.ic_export, SKY, BLUE);
+        boolean compact = split || a.getResources().getConfiguration().screenWidthDp < 360;
+        LinearLayout.LayoutParams save = new LinearLayout.LayoutParams(ui.dp(compact ? 106 : 123), ui.dp(56));
+        if (compact) {
+            export.setPadding(ui.dp(9),0,ui.dp(9),0);
+            record.setPadding(ui.dp(10),0,ui.dp(10),0);
+        }
         save.setMarginStart(ui.dp(12));
         buttons.addView(export, save);
         sheet.addView(buttons, ui.row(62));
     }
 
-    private TextView tab(LinearLayout nav,String name) {
-        TextView t=ui.button(name,0,WHITE,PINE);
-        t.setPadding(ui.dp(2),0,ui.dp(2),0);
-        ui.singleLine(t,11,14);
-        nav.addView(t,ui.flex(MATCH_PARENT));
-        return t;
+    private LinearLayout tab(LinearLayout nav,TextView label,int icon) {
+        if (nav.getChildCount() > 0) {
+            View line = new View(ui.activity);
+            line.setBackgroundColor(RULE);
+            nav.addView(line, ui.hairline(),ui.dp(17));
+        }
+        LinearLayout cell = ui.stack(false);
+        cell.setGravity(Gravity.CENTER);
+        cell.setPadding(ui.dp(4),0,ui.dp(4),0);
+        ui.clickable(cell, WHITE, 12);
+        if (ui.activity.getResources().getConfiguration().screenWidthDp >= 384) {
+            ImageView mark = new ImageView(ui.activity);
+            mark.setImageDrawable(ui.drawable(icon,18,BLUE));
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(ui.dp(18), ui.dp(18));
+            size.setMarginEnd(ui.dp(5));
+            cell.addView(mark, size);
+        }
+        ui.singleLine(label,10,14);
+        cell.addView(label,WRAP_CONTENT,MATCH_PARENT);
+        nav.addView(cell,ui.flex(MATCH_PARENT));
+        return cell;
     }
 
     private ImageView step(LinearLayout parent, int image, String description, int offset) {
@@ -288,10 +306,7 @@ final class TrackerView {
 
     private ImageView mapControl(LinearLayout parent, int image, String description) {
         ImageView button = ui.icon(image, description, 48);
-        ui.clickable(button, WHITE, 15);
-        button.setElevation(ui.dp(4));
-        LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) button.getLayoutParams();
-        params.topMargin = ui.dp(10);
+        button.setImageDrawable(ui.drawable(image,22,BLUE));
         parent.addView(button);
         return button;
     }
@@ -320,10 +335,8 @@ final class TrackerView {
     void setStatus(Status state, boolean exporting) {
         boolean active = state != Status.OFF;
         boolean waiting = state == Status.WAITING || state == Status.NO_GPS;
-        int tone = !active ? MUTED : waiting ? 0xff915309 : PINE;
+        int tone = !active ? MUTED : waiting ? 0xff915309 : 0xff11733b;
         dot.setBackground(ui.box(tone, 8));
-        ((View) status.getParent()).setBackground(ui.box(!active ? CLOUD :
-                waiting ? 0xffffefcf : MINT, 20));
         status.setTextColor(tone);
         status.setText(switch (state) {
             case WAITING -> ((WaylogApp)ui.activity.getApplication()).inPrivateZone ? "Private" : "Finding GPS";
@@ -333,7 +346,7 @@ final class TrackerView {
         });
         record.setText(active ? "Stop tracking" : "Start tracking");
         ui.adorn(record, active ? R.drawable.ic_stop : R.drawable.ic_record, 0, WHITE);
-        ui.clickable(record, active ? RED : PINE, 15);
+        ui.clickable(record, active ? RED : BLUE, 15);
         export.setEnabled(!exporting);
         export.setText(exporting ? "Saving…" : "Export");
     }
@@ -341,13 +354,18 @@ final class TrackerView {
     void display(Track track, TimeRange range, int selected, Status state, boolean loading) {
         WaylogApp current=(WaylogApp) ui.activity.getApplication();
         int interval = current.activeSeconds>0 ? current.activeSeconds : Prefs.seconds(ui.activity);
-        battery.setText((Prefs.prefs(ui.activity).getBoolean("adaptive",false)?"Auto · ":"GPS · ")+PowerLog.label(interval));
+        String gps = (Prefs.prefs(ui.activity).getBoolean("adaptive",false)?"Auto · ":"GPS · ")+PowerLog.label(interval);
+        if (!gps.contentEquals(intervalLabel.getText())) {
+            intervalLabel.setText(gps);
+            battery.setContentDescription("GPS interval and battery, " + gps);
+        }
         boolean hasPoints = track.count > 0;
         String title = rangeTitle(range);
         period.setText(title);
         period.setContentDescription("Choose time period, " + title);
         latest.setVisibility(hasPoints ? View.VISIBLE : View.GONE);
         fit.setVisibility(track.count > 1 ? View.VISIBLE : View.GONE);
+        actionRule.setVisibility(fit.getVisibility());
         overview.setVisibility(hasPoints && selected < 0 ? View.VISIBLE : View.GONE);
         empty.setVisibility(hasPoints ? View.GONE : View.VISIBLE);
         selection.setVisibility(selected >= 0 ? View.VISIBLE : View.GONE);
@@ -363,7 +381,7 @@ final class TrackerView {
                     String.format(Locale.getDefault(), "%dm %02ds", seconds / 60, seconds % 60));
             values[2].setText(String.format(Locale.getDefault(), "%,d", track.count));
             summaryLine.setText(track.count > track.fixes.size() ? "Simplified map  ·  Export includes every point" :
-                    "Tap the route to see when you were there");
+                    "Tap the route for timestamps");
             summaryLine.setOnClickListener(v -> select.accept(track.fixes.size() - 1));
             summaryLine.setContentDescription("Inspect last point");
         } else if (loading) {
@@ -376,7 +394,7 @@ final class TrackerView {
         } else if (state != Status.OFF) {
             message("Waiting for GPS", "Your route will appear here as soon as a signal is available.");
         } else {
-            message("Ready to track", "GPS interval · "+PowerLog.label(interval)+". Keep tracking even when your screen is off.");
+            message("Ready to track", "Records every "+interval+" second"+(interval==1?"":"s")+", even with the screen off.");
         }
     }
 

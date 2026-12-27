@@ -50,7 +50,7 @@ final class RangePicker {
         Endpoint end = new Endpoint(sheet, "Through", to, zone);
         TextView note = ui.text("Includes the final minute. Times in " + zone.getId() + ".", 13, MUTED, false);
         sheet.content.addView(note, ui.row(58));
-        TextView apply = ui.button("Show route", 0, PINE, WHITE);
+        TextView apply = ui.button("Show route", 0, BLUE, WHITE);
         apply.setOnClickListener(v -> {
             long first = start.value.toInstant().toEpochMilli();
             long until = end.value.plusMinutes(1).toInstant().toEpochMilli();

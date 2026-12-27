@@ -69,7 +69,7 @@ public final class TrackingService extends Service implements LocationListener {
                 .setSmallIcon(R.drawable.ic_route).setContentTitle("Waylog tracking is on")
                 .setContentText(text).setContentIntent(open).setOngoing(true)
                 .setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_SERVICE)
-                .setColor(getColor(R.color.pine)).setShowWhen(false)
+                .setColor(getColor(R.color.waylog_blue)).setShowWhen(false)
                 .addAction(new Notification.Action.Builder(null, "Stop tracking", stop).build());
         if (Build.VERSION.SDK_INT >= 31) {
             builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
