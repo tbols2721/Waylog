@@ -2,7 +2,7 @@
 
 [**Download Waylog.apk**](https://github.com/tbols2721/Waylog/releases/latest/download/Waylog.apk) · [**Download desktop viewer**](https://github.com/tbols2721/Waylog/releases/latest/download/Waylog-viewer.zip) · [Releases](https://github.com/tbols2721/Waylog/releases/latest) · [Android CI](https://github.com/tbols2721/Waylog/actions/workflows/android.yml)
 
-Waylog records your personal GPS history on Android 8.0 or later. Review trips on your phone or in a local desktop browser. Recording and manual exports work without an account or map API key.
+Waylog records your personal GPS history on Android 8.0 or later and iPhone with iOS 17 or later. Review trips on your phone or in a local desktop browser. Recording and manual exports work without an account or map API key.
 
 <p>
   <img src="examples/route.png" alt="Route overview with distance, duration and number of GPS points" width="260">
@@ -11,7 +11,13 @@ Waylog records your personal GPS history on Android 8.0 or later. Review trips o
 
 The screenshots and [sample JSON file](examples/simulated-route.json) use simulated points.
 
-## Install on your phone
+## iPhone
+
+[Download the Xcode project](https://github.com/tbols2721/Waylog/releases/latest/download/Waylog-iPhone.zip) · [Setup and platform differences](ios/README.md) · [iPhone CI](https://github.com/tbols2721/Waylog/actions/workflows/ios.yml)
+
+Extract the entire folder on a Mac. Open **ios/Waylog.xcodeproj** and select the Waylog scheme. The project supports the iPhone simulator. A phone install needs Apple signing in Xcode. The instructions below describe the Android version.
+
+## Install on Android
 
 1. In GitHub, open **[Releases](https://github.com/tbols2721/Waylog/releases/latest)** and select **Waylog.apk** under **Assets**. The download link at the top goes straight to the APK. If the GitHub app cannot open the download, open the same link in your browser.
 2. Open **Waylog.apk** in Downloads. If Android prompts you, allow installation from that source. You can turn this permission off after installation.
@@ -68,7 +74,7 @@ One second requests up to 3,600 fixes per hour and usually uses the most power. 
 
 **More options → Resume after restart** is optional. On Android 10 and later, grant background location access in Android Settings, return and enable the switch. Waylog attempts to resume an active recording after a restart if GPS is enabled. [Android startup restrictions](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start) may delay or prevent this. Start again manually after a force stop or a permission change.
 
-**More options → Health & storage** shows missed GPS updates, weak fixes, jumps, drift corrections, gaps in the selected period, and backup status. Database growth is an estimate based on the last seven days. Automatic deletion defaults to off. After confirmation, retention keeps 30, 90, 180 or 365 calendar days. Older fixes may be removed even if they have not yet been backed up.
+**More options → GPS health & storage** shows missed GPS updates, weak fixes, jumps, drift corrections, gaps in the selected period, and backup status. Database growth is an estimate based on the last seven days. Automatic deletion defaults to off. After confirmation, retention keeps 30, 90, 180 or 365 calendar days. Older fixes may be removed even if they have not yet been backed up.
 
 ## Explore your history
 
@@ -87,6 +93,35 @@ One second requests up to 3,600 fixes per hour and usually uses the most power. 
 - Select a timeline entry and choose **Edit trip & notes** to rename, categorize, attach a reduced photo, update activity or split and merge segments. Select a fix before opening Timeline for a split at that point. Otherwise Waylog uses the nearest interior fix to the midpoint. Only segments with a common boundary can merge. Automatic boundaries can be restored. Edits leave GPS fixes intact.
 - Under **Saved places & visits**, choose **Discover frequent places** to review suggestions for unnamed stops within 120 m on two or more visits.
 - **Layers → Offline streets** opens the [Mapsforge download directory](https://download.mapsforge.org/maps/v5/). Download a regional .map file in the browser, then install it from that menu. One region is stored at a time. The app renders its streets locally using [Mapsforge](https://github.com/mapsforge/mapsforge) and OpenStreetMap data. It does not bulk-download tiles from the public street map service.
+
+## Explore on Android
+
+Tap **Explore** on the map, or use **More options → Explore** on a short screen. Select a period and tap a point first to choose a reference segment.
+
+<p>
+  <img src="examples/fog-neon.png" alt="Fog of War revealing a simulated route in neon mode" width="230">
+  <img src="examples/terrain.png" alt="Terrain replay of a simulated route" width="230">
+  <img src="examples/weather.png" alt="Hourly weather for a point on the simulated route" width="230">
+</p>
+
+### Movement intelligence
+
+- **Travel patterns** estimates walking, cycling, driving and stationary time, plus time at stops. Gaps and implausible jumps are excluded. Timestamps use your current time zone. Traffic lights, slow traffic and transit can affect these estimates.
+- **Commutes & routines** groups trips of at least 100 m with starts and ends within 250 m. The best departure hour compares actual averages. Tap a route for the fastest recorded trip. Three trips enable routine and unusual departure or duration checks. **Traffic bottlenecks** finds repeated slowdowns lasting 15 seconds to three minutes between driving stretches. Tap one to center the map.
+- **Find my car** checks history for driving followed by a walk or long stop. Keep recording after you leave the vehicle. Choose **Guide me back** to see the likely location and a straight-line bearing.
+- **Ghost mode** compares you with a recorded segment. Enable it and start tracking within 45 m of its start. A pink marker shows the earlier pace. The time difference uses the nearest reference fix. **Breadcrumbs** guides you back through a segment in reverse. These tools use the tracking service and save new points. They never provide obstacle checks or street routing. End guidance from the map banner.
+- **Steps & health** lets you enable the [phone step sensor](https://developer.android.com/develop/sensors-and-location/sensors/sensors_motion) while recording. If available, allow Physical activity. The map shows a total for the selected period and each selected point shows steps since the previous accepted fix. Sensor latency, longer intervals and GPS interruptions can miss steps. Fast travel and private recording gaps are excluded. You can erase local step counts separately.
+- On Android 14 and newer with [Health Connect](https://developer.android.com/health-and-fitness/health-connect/get-started), **View health summary** requests only the activity, heart or sleep permissions you select. It can read steps, distance, floors, climb, active energy, exercise, heart rate range and average, resting pulse and sleep for the map period within the last 30 days. These values can include a watch or another tracker. They stay separate from Waylog's counts. Waylog never writes to Health Connect or reads it in the background. Health and step data are excluded from route exports, backups and GitHub uploads.
+- **Weather** looks up conditions at the selected fix or last visible point. **Load hourly weather** sends the UTC date, latitude and longitude rounded to 0.1° and your IP address to [Open-Meteo](https://open-meteo.com/). Weather stays in memory until you leave the app. Private zones and **Cached maps only** disable requests. [Historical data](https://open-meteo.com/en/docs/historical-weather-api) and recent hourly models estimate conditions over the area. Temperature, wind and precipitation units are switchable. Weather data is licensed under CC BY 4.0 and the [free API terms](https://open-meteo.com/en/terms) cover noncommercial use.
+
+### Advanced GPS and exploration
+
+- **Elevation & 3D replay** uses recorded GPS height offline. Swipe to rotate, scrub, or play a 30-second flyover. The chart uses GPS elevation. Changes of at least 3 m count toward ascent or descent. Grade calculations require 20 m between samples. The optional **Load terrain from AWS** control requests up to four [Mapzen elevation tiles](https://registry.opendata.aws/terrain-tiles/) that identify the area to Amazon. The mesh exaggerates relief. GPS elevation and terrain can differ. Terrain credits are in the panel.
+- **Satellite dashboard** displays the [GNSS readings Android supplies](https://developer.android.com/reference/android/location/GnssStatus) while recording. View the sky plot, constellations, signal strengths and satellites used. The listener stops when you leave.
+- **Checkpoints & reminders** draws a line from a selected point or map center to a second center position. Pan, reopen the panel and choose **Finish line**. To set a place reminder, first long-press the map and save a named place. Choose Arrive, Leave or Both. Android notifications and active tracking are required for live alerts. Do not record zones cannot trigger reminders. **Review crossings** applies current rules to saved points in the selected period. A crossing time means the first reliable sample on the other side. Long intervals, weak signals and gaps can miss crossings. Rules are device-local. Delete them separately from GPS history.
+- **Trip planner** compares battery costs by distance and reported accuracy. Enter minutes until arrival for a forecast and an optional one-time warning if measured whole-phone drain would leave less than 10%. It suggests a measured interval without changing your settings.
+- **Fog of War** reveals the displayed track. **’80s mode** changes colors. **Exploration atlas** scans saved fixes on demand for new areas, challenges and nearby cities. Each area is about 110 m across. The first 200,000 areas are indexed. Cities use the nearest Natural Earth city within 15 km. Street completion estimates mapped street and path length within roughly 25 m of observed travel in the zoom 15 tile at map center. Install an offline regional map first. Parallel streets can overlap.
+- **Historical maps** includes six approximate border overlays from 1800 to 2000 and 179 selected events. Choose an era or explore events by distance. These are global historical reconstructions with modern base maps. See the [map data licenses and event sources](viewer/data/SOURCES.txt), including [Historical Basemaps](https://github.com/aourednik/historical-basemaps) and [USGS ComCat](https://earthquake.usgs.gov/fdsnws/event/1/).
 
 ## Privacy and backups
 
@@ -127,6 +162,7 @@ Choose **Open files** to load multiple Waylog JSON, encrypted .wlg or Google Tim
 - **Insights** includes daily totals, previous weeks, months and years, time allocation, frequently visited places, route comparisons and recording gaps. Commute groups use similar endpoints and midpoints. Fastest departure hours reflect the trips you recorded. Check the sample count.
 - **Travel milestones** uses all loaded points, even when filtered. Simplified [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) public-domain boundaries estimate countries, states or provinces, and US counties. Nearby city centers within 20 km are approximate. Border, coastal and rural results may be incomplete.
 - **Find** includes a calendar and local question patterns for visits, distance, activities, periods and commutes. Try “When was I last in Chicago?” or “How long did I drive last month?” Save a destination as Work before asking about the fastest route to work. Commute questions use selected trips. Other searches look across loaded files.
+- **Explore** adds fog, first visits, ’80s colors, historical overlays, an interactive 3D time heatmap, a 30-second year replay, monthly and annual CSV reports and a local photo timeline. For photo matching, check file times and correct them to the camera time. Photos loaded in this timeline stay outside exports.
 - **Save journal** writes all loaded points and edits to a private, unencrypted JSON file. Reopen it with **Open files**. Changes made in the browser are separate from the Android journal and are lost when closed unless saved. **Export selection** only exports the selected period and omits journal names, notes and photos. Use Waylog JSON to transfer points to Android.
 
 For a private archive, choose **GitHub** and enter a separate, fine-grained **read-only Contents** token scoped to your repository. Select dates by filename. Enter the export passphrase for .wlg files. The viewer reads the files directly from GitHub, decrypts locally and does not save the token. Legacy JSON is also supported. Import large archives a few days at a time. Full .waylog recovery files open on Android.

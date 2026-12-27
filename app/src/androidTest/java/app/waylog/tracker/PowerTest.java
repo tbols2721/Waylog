@@ -91,6 +91,26 @@ public class PowerTest {
         assertEquals(0L, log.spacingNanos);
     }
 
+    @Test public void energyPerKmSkipsGapsAndKeepsAccuracyGroupsSeparate() {
+        PowerLog log=new PowerLog(context,readings);
+        log.sample(5,0,88,false);
+        log.position(new Track.Fix(1,1,0,0,0,5));
+        log.position(new Track.Fix(2,1,5000,0,.001,4));
+        Track.Fix after=new Track.Fix(3,1,10000,0,.005,4);
+        after.breakBefore=true;
+        log.position(after);
+        assertTrue(readings.getAll().isEmpty());
+        log.sample(5,3600000,82,false);
+        assertEquals(111.2,log.meters(5),.1);
+        assertEquals(6,log.tripDrop(5));
+        assertEquals(6,log.accuracyRate(5,true),.001);
+        log.position(new Track.Fix(4,1,3600000,0,.006,23));
+        log.sample(5,7200000,78,false);
+        assertEquals(4,log.accuracyRate(5,false),.001);
+        log.clear();
+        assertEquals(0,log.meters(5),0);
+    }
+
     @Test public void frequentDiagnosticsNeverRewriteJournalPreferences() {
         settings.edit().putInt("drift", 80).putString("journal.photo", "example").apply();
         HealthCounters counts = new HealthCounters(settings, readings);

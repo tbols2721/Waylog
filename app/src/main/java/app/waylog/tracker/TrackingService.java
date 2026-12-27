@@ -29,12 +29,14 @@ public final class TrackingService extends Service implements LocationListener {
     private WaylogApp app;
     private LocationManager gps;
     private NotificationManager notifications;
+    private FieldAlerts alerts;
     private long session;
     private long startElapsedNs;
     private long lastElapsedNs;
     private boolean active;
     private int seconds;
     private boolean adaptive, gap;
+    private Pedometer stepSensor;
     private long nextPrune;
     private Location previous;
     private String loadedPlaces;
@@ -49,6 +51,8 @@ public final class TrackingService extends Service implements LocationListener {
         super.onCreate();
         app = (WaylogApp) getApplication();
         settings=Prefs.prefs(this);
+        alerts=new FieldAlerts(this);
+        stepSensor=new Pedometer(this);
         gps = getSystemService(LocationManager.class);
         notifications = getSystemService(NotificationManager.class);
         notifications.createNotificationChannel(new NotificationChannel(CHANNEL,
@@ -84,7 +88,10 @@ public final class TrackingService extends Service implements LocationListener {
         }
         int requested = Prefs.seconds(this);
         boolean auto = settings.getBoolean("adaptive",false);
-        if (active && seconds == requested && adaptive == auto) return START_STICKY;
+        if (active && seconds == requested && adaptive == auto) {
+            if (app.counting!=Pedometer.enabled(this)) foreground(app.status);
+            return START_STICKY;
+        }
         adaptive=auto;
         previous=null;
         motion=new Sampling();
@@ -104,12 +111,12 @@ public final class TrackingService extends Service implements LocationListener {
             session = System.currentTimeMillis();
             startElapsedNs = SystemClock.elapsedRealtimeNanos();
             lastElapsedNs = 0;
-            Notification note = notification(Status.WAITING);
-            if (Build.VERSION.SDK_INT >= 29) {
-                startForeground(NOTIFICATION, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
-            } else startForeground(NOTIFICATION, note);
+            foreground(Status.WAITING);
             active = true;
             app.activeSeconds=seconds;
+            app.current=null;
+            alerts.reset();
+            app.power.checkPlan=alerts::checkBattery;
             app.power.start(seconds);
             Prefs.prefs(this).edit().putBoolean("active",true).apply();
             app.setStatus(Status.WAITING);
@@ -121,6 +128,23 @@ public final class TrackingService extends Service implements LocationListener {
             shutdown();
             return START_NOT_STICKY;
         }
+    }
+
+    private void foreground(Status state) {
+        boolean count=Pedometer.enabled(this);
+        stepSensor.stop();
+        Notification note=notification(state);
+        if (Build.VERSION.SDK_INT>=29) {
+            int types=ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION;
+            if (Build.VERSION.SDK_INT>=34 && count) types|=ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH;
+            try {startForeground(NOTIFICATION,note,types);}
+            catch (SecurityException denied) {
+                count=false;
+                startForeground(NOTIFICATION,note,ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+            }
+        } else startForeground(NOTIFICATION,note);
+        app.counting=count && stepSensor.start();
+        if (count && !app.counting) app.message("Step sensor unavailable. GPS recording continues.");
     }
 
     @androidx.annotation.RequiresApi(31)
@@ -198,12 +222,16 @@ public final class TrackingService extends Service implements LocationListener {
         }
         app.main.removeCallbacks(signalTimeout);
         if (hidden) {
+            app.current=null;
+            stepSensor.reset();
+            if (app.guidance!=null) app.guidance.reset();
+            alerts.reset();
             previous=null;
             gap=true;
             update(Status.WAITING);
             return;
         }
-        // A fixed, unfiltered recording needs no distance, speed or motion model.
+        // Only use the motion model for adaptive sampling and optional filtering.
         boolean filter = settings.getBoolean("filter", false);
         Location sample = new Location(location);
         double speed = location.hasSpeed() ? location.getSpeed() : Double.NaN;
@@ -234,6 +262,14 @@ public final class TrackingService extends Service implements LocationListener {
         int interval = seconds;
         long recording = session;
         boolean split = gap;
+        Track.Fix reading = new Track.Fix(0,recording,sample.getTime(),sample.getLatitude(),
+                sample.getLongitude(),app.power.accuracy,(float)speed,seconds);
+        reading.breakBefore=split;
+        int steps=stepSensor.sample(reading,elapsed);
+        if (app.guidance!=null) app.guidance.update(reading);
+        app.power.position(reading);
+        app.current=reading;
+        alerts.fix(reading);
         gap = false;
         if (adaptive) adapt(speed, now);
         scheduleTimeout();
@@ -243,7 +279,7 @@ public final class TrackingService extends Service implements LocationListener {
                     nextPrune=sample.getTime()+86400000L;
                     Health.prune(app);
                 }
-                Track.Fix fix = app.store.save(recording, sample, interval,split);
+                Track.Fix fix = app.store.save(recording, sample, interval,split,steps);
                 // A stopped activity reloads from the database. Only wake the UI
                 // for a visible map or the first saved fix after signal acquisition.
                 if (app.observer == null && app.status == Status.RECORDING) return;
@@ -281,6 +317,11 @@ public final class TrackingService extends Service implements LocationListener {
         if (active) gps.removeUpdates(this);
         active = false;
         app.activeSeconds=0;
+        stepSensor.stop();
+        app.counting=false;
+        if (app.guidance!=null) app.guidance.reset();
+        app.current=null;
+        app.power.checkPlan=null;
         app.inPrivateZone=false;
         app.counters.flush();
         app.power.stop();
@@ -293,6 +334,7 @@ public final class TrackingService extends Service implements LocationListener {
 
     @Override public void onDestroy() {
         if (active) shutdown();
+        alerts.close();
         super.onDestroy();
     }
 

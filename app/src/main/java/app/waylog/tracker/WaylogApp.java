@@ -39,6 +39,9 @@ public final class WaylogApp extends Application {
     volatile Status status = Status.OFF;
     boolean exporting;
     int activeSeconds;
+    Track.Fix current;
+    Guide guidance;
+    boolean counting;
     boolean inPrivateZone;
 
     @Override public void onCreate() {
@@ -48,7 +51,7 @@ public final class WaylogApp extends Application {
         counters = new HealthCounters(Prefs.prefs(this), getSharedPreferences("health", MODE_PRIVATE));
         store = new TrackStore(this, "waylog.db");
         IConfigurationProvider maps = Configuration.getInstance();
-        maps.setUserAgentValue("Waylog/1.7.0 (" + getPackageName() + ")");
+        maps.setUserAgentValue("Waylog/2.1.0 (" + getPackageName() + ")");
         maps.setOsmdroidBasePath(new File(getCacheDir(), "map"));
         maps.setOsmdroidTileCache(new File(getCacheDir(), "map/tiles"));
         maps.setTileDownloadThreads((short) 2);

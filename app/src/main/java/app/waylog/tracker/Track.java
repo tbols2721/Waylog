@@ -16,6 +16,8 @@ final class Track {
         final float accuracy;
         final int interval;
         float speed;
+        double altitude = Double.NaN;
+        int steps = -1; // Unavailable, disabled, or outside a continuous walking sample window.
         double x, y; // Only projected when added to a visible track.
         boolean connected, breakBefore;
 
@@ -42,7 +44,7 @@ final class Track {
     }
 
     final ArrayList<Fix> fixes = new ArrayList<>();
-    long count, duration, throughId, deletionVersion;
+    long count, duration, throughId, deletionVersion, steps, stepSamples;
     TimeRange loadedRange;
     double maxSpeed;
     double distance, minX, maxX, minY, maxY;
@@ -53,6 +55,7 @@ final class Track {
 
     void add(Fix fix) {
         fix.project();
+        if (fix.steps>=0) {steps+=fix.steps;stepSamples++;}
         Fix prev = last();
         if (prev == null) {
             minX = maxX = unwrappedX = fix.x;
@@ -127,9 +130,13 @@ final class Track {
 
     static boolean joins(Fix a, Fix b) {
         long gap = b.time - a.time;
-        return !b.breakBefore && a.session == b.session && withinInterval(gap, a.interval, b.interval);
+        if (b.breakBefore || a.session!=b.session || !withinInterval(gap,a.interval,b.interval)) return false;
+        // Leave room for aircraft and noisy fixes. Fast path avoids trigonometry on ordinary legs.
+        double limit=plausibleDistance(gap);
+        return (Math.abs(a.lat-b.lat)+Math.abs(a.lon-b.lon))*111200<=limit || meters(a,b)<=limit;
     }
 
+    static double plausibleDistance(long gap) {return Math.max(150,gap*.4);}
     static boolean withinInterval(long gap, int first, int second) {
         return gap >= 0 && gap <= Math.max(MAX_GAP_MS, 2500L * Math.max(first, second));
     }

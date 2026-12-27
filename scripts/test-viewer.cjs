@@ -46,6 +46,44 @@ async function test() {
     assert.equal(await loc('points').innerText(), '17');
     await loc('maps').click();
     assert.equal(await page.locator('#tiles img').count(), 0);
+    await loc('expedition').click();
+    const feature=page.getByLabel('Explore features');
+    for(const name of ['Fog of War','First visits','’80s mode']){
+      const button=page.getByText(name,{exact:true});
+      await button.click();
+      assert.equal(await button.getAttribute('aria-pressed'),'true');
+      await button.click();
+    }
+    await feature.selectOption('heat');
+    await page.getByText('Open 3D heatmap').click();
+    assert(await page.locator('#editor canvas').isVisible());
+    await page.getByRole('slider',{name:'Rotation'}).press('ArrowRight');
+    await page.locator('#editor button:not(.close)').first().click();
+    assert(!(await loc('editor').isVisible()));
+    await feature.selectOption('year');
+    await loc('yearStop').click();
+    await page.waitForFunction(()=>Number(document.querySelector('#seek').value)>0);
+    await loc('yearStop').click();
+    assert.equal(await loc('yearStatus').count(),0);
+    const [csvReport]=await Promise.all([page.waitForEvent('download'),page.getByText('Download monthly & annual CSV').click()]);
+    const summary=fs.readFileSync(await csvReport.path(),'utf8').trim().split(/\r?\n/);
+    assert.equal(summary.length,14);
+    assert.match(summary[1],/^2026,798\.\d+,80,17$/);
+    await feature.selectOption('photos');
+    await page.getByLabel('Select photos').setInputFiles({name:'local.png',mimeType:'image/png',
+      buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aT8kAAAAASUVORK5CYII=','base64')});
+    await page.locator('#report input[type=datetime-local]').fill('2026-12-26T16:04:53');
+    await page.locator('#report input[type=datetime-local]').blur();
+    await page.locator('.photo').click();
+    assert.equal(await loc('seek').inputValue(),'3');
+    await page.getByText('Clear photos').click();
+    assert.equal(await page.locator('.photo').count(),0);
+    await feature.selectOption('history');
+    await page.getByLabel('Historical layer').selectOption('1900');
+    await page.getByText(/1893 · World’s Columbian Exposition/).first().click();
+    assert.equal(await page.evaluate(()=>era.year),1900);
+    await page.getByLabel('Historical layer').selectOption('off');
+    await loc('timeline').click();
     const [picker]=await Promise.all([page.waitForEvent('filechooser'),loc('open').click()]);
     await picker.setFiles(['examples/simulated-route.json','examples/simulated-route.json']);
     await page.getByText('2 local files').waitFor();
@@ -167,6 +205,10 @@ async function test() {
     await local.goto(require('node:url').pathToFileURL('viewer/Waylog.html').href);
     await local.waitForFunction(()=>width>0);
     assert.equal(await local.evaluate(()=>typeof atlasData),'undefined');
+    await local.evaluate(()=>setEra('1800'));
+    assert.equal(await local.evaluate(()=>era.year),1800);
+    await local.evaluate(()=>setEra('off'));
+    assert.equal(await local.evaluate(()=>connected(source[0],{...source[1],lat:0})),false);
     assert.equal(await local.evaluate(async()=>(await atlas())(source[0]).city),'Chicago');
     const history=await local.evaluate(()=>{
       const t=1800000000000;

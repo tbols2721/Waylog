@@ -47,6 +47,26 @@ public class TrackStoreTest {
         return l;
     }
 
+    @Test public void localStepsFollowRangeButNeverLeaveWithAnExport() throws Exception {
+        TimeRange period=TimeRange.custom(START,START+15000);
+        store.save(1,fix(START,41.883),5,false,-1);
+        store.save(1,fix(START+5000,41.88305),5,false,9);
+        store.save(1,fix(START+10000,41.8831),5,false,8);
+        store.save(1,fix(START+15000,41.8832),5,false,7);
+        Track t=store.load(period,null);
+        assertEquals(17,t.steps);
+        assertEquals(2,t.stepSamples);
+        assertEquals(8,t.last().steps);
+        StringWriter json=new StringWriter();store.export(period,json);
+        assertFalse(json.toString().toLowerCase(java.util.Locale.ROOT).contains("step"));
+        store.clearSteps();
+        assertNull(store.updates(t,period,null));
+        Track cleared=store.load(period,null);
+        assertEquals(0,cleared.stepSamples);
+        assertEquals(3,cleared.count);
+        assertEquals(t.distance,cleared.distance,0);
+    }
+
     @Test public void resumeAddsOnlyNewFixesAndFallsBackOnChangedHistory() {
         TimeRange period = TimeRange.custom(START, START + 100000);
         assertFalse(store.hasFixes(period));

@@ -36,6 +36,7 @@ final class TrackerView {
     final RouteOverlay overlay;
     final TextView record, export, period, status, attribution;
     final LinearLayout timeline, replay, insights, battery;
+    final TextView expedition, guidance;
     private final TextView intervalLabel;
     final LinearLayout playback;
     final TextView play,rate,done;
@@ -74,8 +75,8 @@ final class TrackerView {
         ImageView logo = new ImageView(a);
         logo.setImageDrawable(ui.drawable(R.drawable.ic_route, 30, BLUE));
         bar.addView(logo, ui.dp(30), ui.dp(30));
-        TextView brand = ui.text("Waylog", 28, INK, true);
-        brand.setTypeface(Typeface.DEFAULT_BOLD);
+        TextView brand = ui.text(ui.retro?"WAYLOG ’85":"Waylog", 28, ui.retro?RED:INK, true);
+        brand.setTypeface(ui.retro?Typeface.create(Typeface.MONOSPACE,Typeface.BOLD_ITALIC):Typeface.DEFAULT_BOLD);
         brand.setLetterSpacing(-.045f);
         brand.setPadding(ui.dp(10), 0, ui.dp(6), 0);
         ui.singleLine(brand, 15, 28);
@@ -138,6 +139,13 @@ final class TrackerView {
         FrameLayout.LayoutParams filter = ui.floating(Gravity.TOP | Gravity.START, 16);
         filter.height = ui.dp(48);
         panel.addView(period, filter);
+        expedition=ui.button("Explore",R.drawable.ic_explore,WHITE,BLUE);
+        ui.clickable(expedition,WHITE,24);
+        expedition.setElevation(ui.dp(3));
+        FrameLayout.LayoutParams extra=ui.floating(Gravity.TOP|Gravity.START,16);
+        extra.height=ui.dp(46);
+        extra.topMargin=ui.dp(72);
+        panel.addView(expedition,extra);
 
         LinearLayout tools = ui.group();
         tools.setElevation(ui.dp(3));
@@ -160,12 +168,14 @@ final class TrackerView {
         FrameLayout.LayoutParams pin = ui.floating(Gravity.BOTTOM | Gravity.END, 16);
         pin.bottomMargin = ui.dp(split ? 12 : 38);
         panel.addView(actions, pin);
-        panel.addOnLayoutChangeListener((v, l,t,r,b,ol,ot,or,ob) ->
-                zoom.setVisibility(b - t < ui.dp(310) ? View.GONE : View.VISIBLE));
+        panel.addOnLayoutChangeListener((v, l,t,r,b,ol,ot,or,ob) -> {
+            zoom.setVisibility(b-t<ui.dp(310)?View.GONE:View.VISIBLE);
+            expedition.setVisibility(b-t<ui.dp(320)?View.GONE:View.VISIBLE);
+        });
 
         attribution = ui.text("© OpenStreetMap contributors", 11, INK, false);
         attribution.setPadding(ui.dp(6), ui.dp(4), ui.dp(6), ui.dp(4));
-        ui.clickable(attribution, 0xeaFFFFFF, 5);
+        ui.clickable(attribution, WHITE, 5);
         FrameLayout.LayoutParams credit = ui.floating(Gravity.BOTTOM | Gravity.START, 8);
         credit.bottomMargin = ui.dp(split ? 8 : 30);
         panel.addView(attribution, credit);
@@ -178,6 +188,9 @@ final class TrackerView {
                 new LinearLayout.LayoutParams(ui.dp(310), MATCH_PARENT) : ui.row(WRAP_CONTENT);
         if (!split) card.topMargin = ui.dp(-20);
         body.addView(sheet, card);
+        guidance=ui.button("",0,SKY,BLUE);
+        guidance.setVisibility(View.GONE);
+        sheet.addView(guidance,ui.row(44));
         summary = ui.stack(true);
         sheet.addView(summary, ui.row(108));
         overview = ui.stack(true);
@@ -335,7 +348,7 @@ final class TrackerView {
     void setStatus(Status state, boolean exporting) {
         boolean active = state != Status.OFF;
         boolean waiting = state == Status.WAITING || state == Status.NO_GPS;
-        int tone = !active ? MUTED : waiting ? 0xff915309 : 0xff11733b;
+        int tone = !active ? MUTED : waiting ? (ui.retro?RED:0xff915309) : (ui.retro?GREEN:0xff11733b);
         dot.setBackground(ui.box(tone, 8));
         status.setTextColor(tone);
         status.setText(switch (state) {
@@ -380,10 +393,14 @@ final class TrackerView {
                     "%dh %02dm", seconds / 3600, seconds / 60 % 60) :
                     String.format(Locale.getDefault(), "%dm %02ds", seconds / 60, seconds % 60));
             values[2].setText(String.format(Locale.getDefault(), "%,d", track.count));
-            summaryLine.setText(track.count > track.fixes.size() ? "Simplified map  ·  Export includes every point" :
+            summaryLine.setText(track.stepSamples>0 ? String.format(Locale.getDefault(),"%,d walking steps  ·  Steps & health",track.steps) :
+                    track.count > track.fixes.size() ? "Simplified map  ·  Export includes every point" :
                     "Tap the route for timestamps");
-            summaryLine.setOnClickListener(v -> select.accept(track.fixes.size() - 1));
-            summaryLine.setContentDescription("Inspect last point");
+            summaryLine.setOnClickListener(v -> {
+                if (track.stepSamples>0) ((MainActivity)ui.activity).fitness.show();
+                else select.accept(track.fixes.size()-1);
+            });
+            summaryLine.setContentDescription(track.stepSamples>0?summaryLine.getText():"Inspect last point");
         } else if (loading) {
             message("Loading history", "Reading saved GPS points…");
         } else if (!range.contains(System.currentTimeMillis()) ||
@@ -407,7 +424,7 @@ final class TrackerView {
             Track.Fix point = track.fixes.get(selected);
             enabled(previous, selected > 0);
             enabled(next, selected < track.fixes.size() - 1);
-            stamp.setText(label);
+            stamp.setText(label+(point.steps>=0?" · "+point.steps+" steps":""));
             String accuracy = Float.isNaN(point.accuracy) ? "" : "   ·   ±" + Math.round(point.accuracy) + " m";
             coord.setText(ui.activity.getString(R.string.coordinates,
                     format(point.time, "EEE, MMM d, yyyy  ·  z"), accuracy,

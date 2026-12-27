@@ -1,11 +1,14 @@
 """Serve the bundled viewer only on this computer. Files and tokens stay in the browser."""
-import sys
+import argparse
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).parent
 FILES = {"/": "Waylog.html", "/files.js": "files.js", "/review.js": "review.js", "/atlas.js": "atlas.js"}
+for script in ["explore.js", "data/historyEvents.js", *[f"data/world{year}.js"
+               for year in (1800, 1900, 1914, 1945, 1960, 2000)]]:
+    FILES["/" + script] = script
 
 
 class Viewer(BaseHTTPRequestHandler):
@@ -33,10 +36,14 @@ class Viewer(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    with ThreadingHTTPServer(("127.0.0.1", 0), Viewer) as server:
+    parser = argparse.ArgumentParser(description="Run the Waylog viewer on this computer.")
+    parser.add_argument("--port", type=int, default=0, help="Use a specific local port")
+    parser.add_argument("--no-browser", action="store_true")
+    args = parser.parse_args()
+    with ThreadingHTTPServer(("127.0.0.1", args.port), Viewer) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
         print(f"Open {url} to view your files. Press Ctrl+C to stop.", flush=True)
-        if "--no-browser" not in sys.argv:
+        if not args.no_browser:
             webbrowser.open(url)
         try:
             server.serve_forever()

@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https://tile.openstreetmap.org; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: https://tile.openstreetmap.org; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
 <title>Waylog · Desktop viewer</title>
 <style>
 :root{--pine:#006449;--ink:#101f2c;--muted:#526370;--rule:#d3dcde;--mint:#cef8e6;--route:#2755fb;font:15px/1.35 system-ui,sans-serif;color:var(--ink)}
@@ -47,7 +47,7 @@ header div{gap:14px}
 #github svg{stroke-width:1.7}
 #map{background-color:#e1eceb;background-image:linear-gradient(#50747515 1px,transparent 1px),linear-gradient(90deg,#50747515 1px,transparent 1px);background-size:48px 48px}
 #maps{position:absolute;top:16px;left:16px;box-shadow:0 2px 7px #00182720;font-size:14px}
-#notice{top:65px}
+#notice{top:65px}#yearStatus{position:absolute;top:72px;left:16px;background:#0a243bed;color:white;padding:9px 14px;border-radius:8px;font-weight:bold}
 nav,.tools,.dialogTitle{display:flex;align-items:center;justify-content:space-between;gap:8px}
 nav{margin:0 20px 6px;gap:0;border-bottom:1px solid var(--rule)}
 nav button{border:0;border-radius:0;font-weight:600;color:var(--muted);flex:1;padding:12px 4px;border-bottom:3px solid transparent}
@@ -97,6 +97,23 @@ dialog .close{padding:4px 10px;font-size:18px}dialog button{width:100%}.close{wi
 @media(max-width:950px){.tools svg{display:none}.tools button,#reset{font-size:13px;padding:7px 5px}nav{margin-inline:10px}}
 @media(max-width:720px){#report{min-height:150px}#report[hidden]{display:none}}
 @media(max-height:660px) and (min-width:721px){aside{overflow:auto}#list,#report{min-height:200px}.filters{margin-top:8px}h1{font-size:20px;margin:2px 0}.metrics{padding:6px 0}}
+nav button{padding-inline:2px;font-size:13px}
+#report .switch{display:flex;justify-content:space-between;gap:6px;font-weight:600}
+.switch::after{content:'Off';background:#edf1f3;color:#526370;padding:3px 12px;border-radius:20px;font-size:13px}
+.switch[aria-pressed=true]::after{content:'On';background:var(--mint);color:var(--pine)}
+#report .photo{display:flex;justify-content:flex-start;align-items:center}
+.photo img{width:58px;height:50px;object-fit:cover;border-radius:7px;flex:none}
+#editor:has(.relief){width:660px;max-width:95vw}.relief{display:block;position:static;width:100%;height:auto;border-radius:10px;background:#0b2034;cursor:pointer}
+#report .jump{font-size:14px;color:var(--pine);font-weight:650}
+body.retro{--ink:#f9f1ff;--muted:#c4badc;--rule:#514570;--pine:#63f7fc;--mint:#393164;--route:#ff68bb;color:var(--ink);background:#130d25;color-scheme:dark}
+.retro :is(aside,button,select,input,dialog,textarea,.player,footer,#notice,.answer:not(:empty)),.retro #editor select,.retro #report select{background:#21183c;border-color:var(--rule);color:var(--ink)}
+.retro :is(.brand svg,.primary,.search button){background:#ff73b7;color:#180f29}
+.retro .brand{color:#62faff;font-style:italic;letter-spacing:-1px;text-shadow:2px 2px #b32891}
+.retro button:hover,.retro #report .days button:enabled{background:var(--mint);color:var(--pine)}
+.retro #map{background-color:#110f29;background-image:linear-gradient(#bd438f40 1px,transparent 1px),linear-gradient(90deg,#bd438f40 1px,transparent 1px)}
+.retro #tiles{filter:invert(1) hue-rotate(174deg) saturate(1.9) brightness(.86)}
+.retro nav button[aria-pressed=true]{color:var(--pine);border-color:var(--pine)}
+.retro .subtitle{color:#ff83c1}
 </style>
 <header>
 <div><span class="brand"><svg viewBox="0 0 24 24"><path d="M4 19h11c5 0 5-7 0-7H9C4 12 4 5 9 5h11m-4-3 4 3-4 3"/><circle cx="4" cy="19" r="1.6"/></svg>Waylog</span><span class="subtitle">Desktop viewer</span></div>
@@ -113,7 +130,7 @@ dialog .close{padding:4px 10px;font-size:18px}dialog button{width:100%}.close{wi
 <div class="tools"><button id="reset">Reset</button><button id="saveJournal">Save journal</button>
 <button id="download"><svg viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M4 15v6h16v-6"/></svg>Export selection</button></div></div>
 <div class="metrics"><div>Distance<strong id="distance"></strong></div><div>Time<strong id="time"></strong></div><div>Points<strong id="points"></strong></div></div>
-<nav aria-label="View history"><button id="timeline" aria-pressed="true">Timeline</button><button id="trips">Trips</button><button id="insights">Insights</button><button id="find">Find</button></nav>
+<nav aria-label="View history"><button id="timeline" aria-pressed="true">Timeline</button><button id="trips">Trips</button><button id="insights">Insights</button><button id="find">Find</button><button id="expedition">Explore</button></nav>
 <div id="list"></div><div id="report" hidden></div>
 </aside>
 <section id="map" aria-label="Route map">
@@ -161,6 +178,7 @@ dialog .close{padding:4px 10px;font-size:18px}dialog button{width:100%}.close{wi
 </dialog>
 <script src="files.js"></script>
 <script src="review.js"></script>
+<script src="explore.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), canvas=$('track'), ctx=canvas.getContext('2d'), map=$('map');
@@ -191,6 +209,7 @@ function load(data,name){
     return {raw:p,x,y,lat,lon,t,session:p.sessionId,interval:Number.isFinite(p.intervalSeconds)?clamp(p.intervalSeconds,1,300):5,
             sx:0,sy:0,join:false,velocity:0,leg:0,elapsed:0,split:p.segmentStart||p.breakBefore,speed:p.speedMetersPerSecond,accuracy:Number.isFinite(p.accuracyMeters)?p.accuracyMeters:5};
   }).sort((a,b)=>a.t-b.t);
+  clearExpedition();
   source=parsed.filter((p,i)=>{
     const a=parsed[i-1];
     return !a||p.t!==a.t||p.session!==a.session||a.lat!==p.lat||a.lon!==p.lon;
@@ -354,20 +373,24 @@ function dot(layer,p,r,fill,stroke){
 function paint(){
   ctx.clearRect(0,0,width,height);
   if(!points.length){paintMarker();return}
-  const blue=comparison.length?'#8c99a6':'#244dff';
+  const blue=comparison.length?'#8c99a6':neon?'#45faff':'#244dff';
+  const end=yearFrame?selected:points.length-1;
+  backdrop(end);
   ctx.lineJoin=ctx.lineCap='round';
-  traceRoute(0,points.length-1);
-  ctx.strokeStyle='white';ctx.lineWidth=11;ctx.stroke();
+  traceRoute(0,end);
+  ctx.strokeStyle=neon?'#e62288':'white';ctx.lineWidth=11;ctx.stroke();
   ctx.strokeStyle=blue;ctx.lineWidth=6;ctx.stroke();
   let prev;
-  for(const p of points){
+  for(let i=0;i<=end;i++){
+    const p=points[i];
     if(!p.join||(p.sx-prev.sx)**2+(p.sy-prev.sy)**2>24*24){
       if(p.sx>=-8&&p.sx<=width+8&&p.sy>=-8&&p.sy<=height+8) dot(ctx,p,6,'white',blue);
       prev=p;
     }
   }
-  comparePaint();
-  dot(ctx,points[0],10,'#00a164','white');dot(ctx,points.at(-1),10,blue,'white');
+  if(!yearFrame) comparePaint();
+  if(showFirst) markNew(end);
+  dot(ctx,points[0],10,'#00a164','white');dot(ctx,points[end],10,blue,'white');
   paintMarker();
 }
 // Updating a timestamp never retraces the route at a fixed camera position.
@@ -421,6 +444,7 @@ $('fit').onclick=fit;
 $('reset').onclick=reset;
 $('to').onchange=$('from').onchange=()=>filter();
 function pause(){
+  stopYear();
   clearTimeout(timer);timer=0;
   $('play').setAttribute('aria-label','Play');
   $('playIcon').setAttribute('d','M6 4v16l14-8z');
@@ -434,7 +458,7 @@ function play(){
   timer=setTimeout(()=>{select(selected+1);play()},Math.max(16,delay));
 }
 $('play').onclick=()=>{
-  if(timer) return pause();
+  if(timer||yearFrame) return pause();
   if(selected===points.length-1) select(0);
   play();
 };
@@ -486,19 +510,21 @@ function chooseRange(a,b){
   changeTab('timeline');filter();
 }
 function changeTab(next){
+  if(yearFrame) pause();
   tab=next;
-  for(const key of ['timeline','trips','insights','find']) $(key).setAttribute('aria-pressed',String(key===tab));
+  for(const key of ['timeline','trips','insights','find','expedition']) $(key).setAttribute('aria-pressed',String(key===tab));
   $('list').hidden=tab!=='timeline';
   $('report').hidden=tab==='timeline';
   if(tab==='timeline'){renderRows();select(selected)}
   else renderReport();
 }
-for(const key of ['timeline','trips','insights','find']) $(key).onclick=()=>changeTab(key);
+for(const key of ['timeline','trips','insights','find','expedition']) $(key).onclick=()=>changeTab(key);
 function renderReport(){
   const report=$('report');
   report.replaceChildren();
   report.scrollTop=0;
   if(tab==='timeline') return;
+  if(tab==='expedition') return exploration(report);
   if(!points.length){
     if(tab==='find'&&source.length) searchPanel(report);
     else report.textContent='No fixes for these dates. Choose Reset or open a file.';
@@ -598,11 +624,11 @@ $('file').onchange=async e=>{
 };
 $('download').onclick=()=>{pause();$('downloadDialog').showModal()};
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
-function download(content,ext){
+function download(content,ext,filename){
   const a=document.createElement('a');
   const url=URL.createObjectURL(new Blob([content],{type:ext==='json'?'application/json':'text/csv'}));
   a.href=url;
-  a.download='waylog-'+dateInput(points[0].t).slice(0,10)+'.'+ext;
+  a.download=(filename||'waylog-'+dateInput(points[0].t).slice(0,10))+'.'+ext;
   a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   $('downloadDialog').close();
 }

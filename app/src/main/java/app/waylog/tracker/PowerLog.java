@@ -23,6 +23,18 @@ final class PowerLog extends BroadcastReceiver {
     private long previousNanos;
     long spacingNanos;
     float accuracy = Float.NaN;
+    java.util.function.BiConsumer<Integer,Integer> checkPlan;
+    private Track.Fix previous;
+    private double distance, uncertainty;
+    private int readings;
+
+    void position(Track.Fix p) {
+        if (unplugged && lastTime>=0) {
+            if (previous!=null && Track.joins(previous,p)) distance+=Track.meters(previous,p);
+            if (Float.isFinite(p.accuracy)) { uncertainty+=p.accuracy; readings++; }
+            previous=p;
+        } else previous=null;
+    }
 
     PowerLog(Context c) {
         this(c,c.getSharedPreferences("battery",Context.MODE_PRIVATE));
@@ -71,6 +83,7 @@ final class PowerLog extends BroadcastReceiver {
         // Close out the old interval without re-registering the receiver.
         onReceive(context, reading(context));
         flush(0);
+        previous=null;
         seconds = interval;
         intervalTime = 0;
         previousNanos = spacingNanos = 0;
@@ -83,6 +96,7 @@ final class PowerLog extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i) {
         if (seconds == 0) return;
         sample(seconds, SystemClock.elapsedRealtime(), percent(i), plugged(i));
+        if (unplugged && checkPlan!=null) checkPlan.accept(percent(i),seconds);
     }
 
     // Voltage and temperature broadcasts can arrive even when the level hasn't
@@ -95,6 +109,7 @@ final class PowerLog extends BroadcastReceiver {
             lastTime = -1;
         }
         if (level < 0 || level > 100) {
+            previous=null;
             flush(0);
             lastTime = -1;
             return;
@@ -106,16 +121,33 @@ final class PowerLog extends BroadcastReceiver {
             drop = lastLevel - level;
         }
         if (drop > 0 || plugged || pendingTime >= CHECKPOINT_MS) flush(drop);
+        if (plugged || !unplugged) previous=null;
         unplugged = !plugged;
         lastLevel = level;
         lastTime = now;
     }
 
     private void flush(int drop) {
-        if (pendingTime == 0 && drop == 0) return;
-        data.edit().putLong("time"+seconds, time(seconds))
-                .putInt("drop"+seconds, drop(seconds)+drop).apply();
+        if (pendingTime > 0 || drop > 0) {
+            SharedPreferences.Editor out=data.edit().putLong("time"+seconds, time(seconds))
+                    .putInt("drop"+seconds, drop(seconds)+drop);
+            if (readings>0) {
+                String key=(uncertainty/readings<=15?"strong":"weak")+seconds;
+                out.putLong(key,data.getLong(key,0)+pendingTime)
+                        .putInt(key+"loss",data.getInt(key+"loss",0)+drop);
+                out.putFloat("meters"+seconds,meters(seconds)+(float)distance)
+                        .putInt("tripDrop"+seconds,tripDrop(seconds)+drop);
+            }
+            out.apply();
+        }
+        distance=uncertainty=readings=0;
         pendingTime = 0;
+    }
+    float meters(int s) { return data.getFloat("meters"+s,0); }
+    int tripDrop(int s) { return data.getInt("tripDrop"+s,0); }
+    double accuracyRate(int s,boolean good) {
+        String key=(good?"strong":"weak")+s;
+        return rate(data.getInt(key+"loss",0),data.getLong(key,0));
     }
 
     long time(int setting) { return data.getLong("time"+setting,0) + (setting == seconds ? pendingTime : 0); }
@@ -128,6 +160,8 @@ final class PowerLog extends BroadcastReceiver {
         baseline.cancel();
         data.edit().clear().apply();
         pendingTime = intervalTime = 0;
+        previous=null;
+        distance=uncertainty=readings=0;
         lastTime = -1;
     }
     TreeSet<Integer> settings() {

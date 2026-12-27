@@ -38,6 +38,9 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
     Journal journal;
     Explore explore;
     PowerPanel power;
+    FieldPanel field;
+    Fitness fitness;
+    WeatherPanel weather;
     Replay player;
     private Exchange.Format format=Exchange.Format.JSON;
     private long restoreId = -1;
@@ -46,6 +49,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
     private final java.util.ArrayList<Track.Fix> pendingFixes = new java.util.ArrayList<>();
     private boolean fitOnLoad = true;
     private boolean follow;
+    void browseMap() {follow=false;}
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -68,6 +72,11 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
         explore=new Explore(this);
         power=new PowerPanel(this);
         player=new Replay(this);
+        field=new FieldPanel(this);
+        fitness=new Fitness(this);
+        weather=new WeatherPanel(this);
+        screen.expedition.setOnClickListener(v->field.show());
+        screen.guidance.setOnClickListener(v->field.show());
         if (saved!=null) format=Exchange.Format.valueOf(saved.getString("format","JSON"));
         screen.timeline.setOnClickListener(v->explore.timeline(null));
         screen.insights.setOnClickListener(v->explore.stats());
@@ -160,6 +169,8 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
     }
 
     @Override protected void onStop() {
+        weather.clear();
+        field.pause();
         power.pause();
         unregisterReceiver(clockChanged);
         guard.stop();
@@ -275,6 +286,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
     }
 
     @Override public void onNewFix(Track.Fix fix) {
+        field.live(fix);
         power.fixChanged();
         if (range.kind == Kind.HOUR || (range.kind != Kind.CUSTOM && !range.contains(fix.time))) refreshWindow();
         if (!range.contains(fix.time)) return;
@@ -295,6 +307,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
     }
 
     @Override public void onStateChanged() {
+        field.status();
         screen.setStatus(app.status, app.exporting);
         power.refresh();
         display();
@@ -379,6 +392,9 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if (code==Fitness.MOTION || code==Fitness.HEALTH) {
+            guard.afterUnlock(()->fitness.result(code));return;
+        }
         if (code == LOCATION) {
             if (granted(Manifest.permission.ACCESS_FINE_LOCATION)) requestTracking();
             else {
@@ -460,8 +476,11 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
 
     private void menu() {
         Ui.Sheet sheet=ui.new Sheet("Waylog");
+        sheet.option("Explore","Movement, advanced GPS, history and ’80s mode",R.drawable.ic_explore,false,field::show);
         sheet.option("GPS & battery","Tracking interval, battery use and time left",R.drawable.ic_energy,false,power::show);
-        sheet.option("Health & storage","GPS gaps, backup status and retention",R.drawable.ic_pulse,false,()->new Health(this).show());
+        sheet.option("Steps & health","Walking and Health Connect",R.drawable.ic_walk,false,fitness::show);
+        sheet.option("Weather","At the selected or latest point",R.drawable.ic_weather,false,weather::show);
+        sheet.option("GPS health & storage","GPS gaps, backup status and retention",R.drawable.ic_pulse,false,()->new Health(this).show());
         sheet.option("Saved places & visits","Search an area and manage private zones",R.drawable.ic_pin,false,explore::places);
         sheet.option("Data & privacy","GitHub, backups, import and app lock",R.drawable.ic_shield,false,data::options);
         sheet.option("Resume after restart",Prefs.prefs(this).getBoolean("resume",false) ? "On" : "Off",R.drawable.ic_history,false,power::reboot);
@@ -498,6 +517,8 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
                         app.main.post(() -> {
                             if (!isDestroyed()) changeRange(TimeRange.preset(Kind.TODAY));
                             app.message("GPS history deleted");
+                            field.clear();
+                            weather.clear();
                         });
                     } catch (RuntimeException e) {
                         app.main.post(() -> app.message("Couldn’t delete history. Please try again."));

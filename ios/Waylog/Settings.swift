@@ -52,7 +52,10 @@ struct SettingsView:View {
 struct BackupView:View {
     @EnvironmentObject var log:Recorder
     @AppStorage("daily") var enabled=false
-    @State var repo="",token="",phrase="",busy=false
+    @State var repo=""
+    @State var token=""
+    @State var phrase=""
+    @State var busy=false
     var body:some View {
         Form {
             Text("Off by default. Saves encrypted completed days from today onward to a private repository you control. Checks during recording and on launch. Protect the passphrase for the desktop viewer.")
@@ -89,7 +92,8 @@ struct BackupView:View {
 
 struct HealthView:View {
     @EnvironmentObject var log:Recorder
-    @State var results=[String](),busy=false
+    @State var results=[String]()
+    @State var busy=false
     private let store=HKHealthStore()
     var body:some View {
         Form {
@@ -151,7 +155,8 @@ struct HealthView:View {
 struct WeatherView:View {
     @EnvironmentObject var log:Recorder
     let point:Point
-    @State var report="",busy=false
+    @State var report=""
+    @State var busy=false
     @AppStorage("imperial") var imperial=Locale.current.region?.identifier=="US"
     var body:some View {
         Form {

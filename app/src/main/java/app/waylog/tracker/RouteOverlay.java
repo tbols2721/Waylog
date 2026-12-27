@@ -17,8 +17,9 @@ import org.osmdroid.views.overlay.Overlay;
 import java.util.function.IntConsumer;
 
 final class RouteOverlay extends Overlay {
-    private static final int BLUE = Ui.BLUE;
-    private static final int INK = Ui.INK;
+    private final int BLUE = Ui.BLUE;
+    private final int INK = Ui.INK;
+    FieldPanel field;
     private final float dp;
     private final IntConsumer select;
     private final Runnable stopFollowing;
@@ -34,7 +35,7 @@ final class RouteOverlay extends Overlay {
     String mode="Route";
     java.util.function.BiConsumer<Double,Double> longPress;
     private final Path[] speeds={new Path(),new Path(),new Path()};
-    private static final int[] COLORS={0xff06885a,BLUE,0xffe45c0b};
+    private final int[] COLORS={0xff06885a,BLUE,0xffe45c0b};
     private long lastCount;
     private String projectedMode;
     private int width, height;
@@ -155,16 +156,19 @@ final class RouteOverlay extends Overlay {
 
     @Override public void draw(Canvas canvas, Projection p) {
         int n = track.fixes.size();
+        if (field!=null) field.background(canvas,p);
         if (n == 0) return;
         project(p);
+        if (field!=null) field.mask(canvas,p,line,xs,ys,track);
         drawRoute(canvas, n);
+        if (field!=null) field.highlight(canvas,p,xs,ys,track);
         drawSelection(canvas, p, n);
     }
 
     private void drawRoute(Canvas canvas, int n) {
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(7.5f * dp);
-        paint.setColor(0xeeffffff);
+        paint.setColor(field!=null && field.a.ui.retro?Ui.RED:0xeeffffff);
         canvas.drawPath(line, paint);
         paint.setStrokeWidth(4.5f * dp);
         if ("Speed".equals(mode)) {
@@ -220,7 +224,7 @@ final class RouteOverlay extends Overlay {
             labelRect.set(x - w, y - 16 * dp, x + w, y + 16 * dp);
             paint.setColor(INK);
             canvas.drawRoundRect(labelRect, dp * 10, dp * 10, paint);
-            paint.setColor(Color.WHITE);
+            paint.setColor(Ui.WHITE);
             canvas.drawText(label, x, y - (paint.descent() + paint.ascent()) / 2, paint);
         }
     }

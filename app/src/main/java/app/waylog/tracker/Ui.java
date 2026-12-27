@@ -24,21 +24,26 @@ import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
 final class Ui {
-    static final int INK = 0xff17191f;
-    static final int MUTED = 0xff60646f;
-    static final int BLUE = 0xff0864d3;
-    static final int CLOUD = 0xfff2f3f7;
-    static final int SKY = 0xffeaf3ff;
-    static final int RULE = 0xffd9dbe2;
-    static final int RED = 0xffca3035;
-    static final int GREEN = 0xff269657;
-    static final int WHITE = Color.WHITE;
+    static int INK=0xff17191f,MUTED=0xff60646f,BLUE=0xff0864d3,CLOUD=0xfff2f3f7,SKY=0xffeaf3ff;
+    static int RULE=0xffd9dbe2, RED=0xffca3035,GREEN=0xff269657,WHITE=Color.WHITE;
+    final boolean retro;
     final Activity activity;
     final float density;
 
     Ui(Activity activity) {
         this.activity = activity;
         density = activity.getResources().getDisplayMetrics().density;
+        retro=Prefs.prefs(activity).getBoolean("retro",false);
+        INK=retro?0xfffff0fd:0xff17191f;
+        MUTED=retro?0xffbab4db:0xff60646f;
+        BLUE=retro?0xff53f3f4:0xff0864d3;
+        CLOUD=retro?0xff100e26:0xfff2f3f7;
+        SKY=retro?0xff332350:0xffeaf3ff;
+        RULE=retro?0xff44345f:0xffd9dbe2;
+        RED=retro?0xffff5995:0xffca3035;
+        GREEN=retro?0xff69ffb7:0xff269657;
+        WHITE=retro?0xff201939:Color.WHITE;
+        if (retro) activity.getWindow().getDecorView().setSystemUiVisibility(0);
     }
 
     int dp(float value) { return Math.round(value * density); }
@@ -190,7 +195,7 @@ final class Ui {
             heading.addView(name, flex(54));
             ImageView close = icon(R.drawable.ic_close, "Close", 48);
             close.setImageDrawable(drawable(R.drawable.ic_close, 19, MUTED));
-            close.setBackground(new android.graphics.drawable.InsetDrawable(box(0xffe3e5eb, 19), dp(7)));
+            close.setBackground(new android.graphics.drawable.InsetDrawable(box(retro?SKY:0xffe3e5eb, 19), dp(7)));
             close.setPadding(dp(14), dp(14), dp(14), dp(14));
             close.setOnClickListener(v -> dialog.dismiss());
             heading.addView(close);
@@ -263,6 +268,8 @@ final class Ui {
         android.widget.EditText input(String hint,String value,boolean secret) {
             android.widget.EditText field=new android.widget.EditText(activity);
             field.setTextSize(16);
+            field.setTextColor(INK);
+            field.setHintTextColor(MUTED);
             field.setHint(hint);
             field.setSingleLine(true);
             field.setText(value);

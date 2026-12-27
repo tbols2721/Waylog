@@ -38,7 +38,7 @@ final class GithubExport implements DailyExport.Destination {
         c.setConnectTimeout(15_000);
         c.setReadTimeout(40_000);
         c.setRequestProperty("Authorization","Bearer "+token);
-        c.setRequestProperty("User-Agent","Waylog-Android/1.7.0");
+        c.setRequestProperty("User-Agent","Waylog-Android/2.1.0");
         c.setRequestProperty("Accept","application/vnd.github+json");
         return c;
     }

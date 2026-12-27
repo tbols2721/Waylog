@@ -48,7 +48,10 @@ struct RouteView:View {
     @State var camera=MapCameraPosition.automatic
     @State var frame=MKCoordinateRegion()
     @State var file:JSONFile?
-    @State var saving=false,opening=false,exportOptions=false,working=false
+    @State var saving=false
+    @State var opening=false
+    @State var exportOptions=false
+    @State var working=false
     @State var index=0.0
     @State var playback=false
     @State var lines=[Line]()

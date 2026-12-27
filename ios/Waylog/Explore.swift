@@ -61,7 +61,8 @@ struct ExploreView:View {
     @AppStorage("imagery") var imagery=false
     @State var info=Analysis()
     @State var events=[Event]()
-    @State var loading=true,loadingMap=false
+    @State var loading=true
+    @State var loadingMap=false
     @State var label=""
     var reference:Point? {log.selected ?? log.points.last}
     var segment:[Point] {

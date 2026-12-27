@@ -8,13 +8,14 @@ def hasSigningKey = new File(localSigning, 'waylog.p12').isFile()
 android {
     namespace 'app.waylog.tracker'
     compileSdk 36
+    sourceSets.main.assets.srcDir '../viewer/data'
 
     defaultConfig {
         applicationId 'app.waylog.tracker'
         minSdk 26
         targetSdk 36
-        versionCode 8
-        versionName '1.7.0'
+        versionCode 9
+        versionName '2.1.0'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
 

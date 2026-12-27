@@ -26,13 +26,13 @@ final class TrackStore extends SQLiteOpenHelper {
     private static final String ORDER = "time_ms, id";
     // All projections start with the same columns for sorted, bounded reads.
     private static final String[] ROUTE_COLUMNS = {"id", "session", "time_ms", "latitude", "longitude",
-            "accuracy_m", "speed_mps", "interval_s", "break_before"};
+            "accuracy_m", "speed_mps", "interval_s", "break_before", "altitude_m", "walk_steps"};
     private static final String[] EXPORT_COLUMNS =
             {"id", "session", "time_ms", "latitude", "longitude", "accuracy_m",
                     "altitude_m", "speed_mps", "bearing_deg", "offset_seconds","interval_s","break_before"};
 
     TrackStore(Context context, String file) {
-        super(context, file, null, 2);
+        super(context, file, null, 3);
         setWriteAheadLoggingEnabled(true);
     }
 
@@ -40,7 +40,7 @@ final class TrackStore extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE fixes (id INTEGER PRIMARY KEY AUTOINCREMENT," +
                 "session INTEGER NOT NULL, time_ms INTEGER NOT NULL, latitude REAL NOT NULL," +
                 "longitude REAL NOT NULL, accuracy_m REAL, altitude_m REAL, speed_mps REAL," +
-                "bearing_deg REAL, offset_seconds INTEGER NOT NULL, interval_s INTEGER NOT NULL DEFAULT 5, break_before INTEGER NOT NULL DEFAULT 0)");
+                "bearing_deg REAL, offset_seconds INTEGER NOT NULL, interval_s INTEGER NOT NULL DEFAULT 5, break_before INTEGER NOT NULL DEFAULT 0, walk_steps INTEGER)");
         db.execSQL("CREATE INDEX fixes_time ON fixes(time_ms)");
     }
 
@@ -49,6 +49,7 @@ final class TrackStore extends SQLiteOpenHelper {
             db.execSQL("ALTER TABLE fixes ADD COLUMN interval_s INTEGER NOT NULL DEFAULT 5");
             db.execSQL("ALTER TABLE fixes ADD COLUMN break_before INTEGER NOT NULL DEFAULT 0");
         }
+        if (oldVersion<3) db.execSQL("ALTER TABLE fixes ADD COLUMN walk_steps INTEGER");
     }
 
     Track.Fix save(long session, Location location) {
@@ -60,6 +61,10 @@ final class TrackStore extends SQLiteOpenHelper {
     }
 
     Track.Fix save(long session, Location location, int seconds, boolean gap) {
+        return save(session,location,seconds,gap,-1);
+    }
+
+    Track.Fix save(long session, Location location, int seconds, boolean gap,int steps) {
         long time = location.getTime();
         long id;
         // Keep one prepared statement across callbacks. Every fix still has its
@@ -68,8 +73,8 @@ final class TrackStore extends SQLiteOpenHelper {
             if (recordingInsert == null) {
                 recordingInsert = getWritableDatabase().compileStatement(
                         "INSERT INTO fixes (session,time_ms,latitude,longitude,offset_seconds," +
-                        "interval_s,break_before,accuracy_m,altitude_m,speed_mps,bearing_deg) " +
-                        "VALUES(?,?,?,?,?,?,?,?,?,?,?)");
+                        "interval_s,break_before,accuracy_m,altitude_m,speed_mps,bearing_deg,walk_steps) " +
+                        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)");
             }
             SQLiteStatement insert = recordingInsert;
             insert.bindLong(1, session);
@@ -84,11 +89,14 @@ final class TrackStore extends SQLiteOpenHelper {
             if (location.hasAltitude()) insert.bindDouble(9, location.getAltitude()); else insert.bindNull(9);
             if (location.hasSpeed()) insert.bindDouble(10, location.getSpeed()); else insert.bindNull(10);
             if (location.hasBearing()) insert.bindDouble(11, location.getBearing()); else insert.bindNull(11);
+            if (steps>=0) insert.bindLong(12,steps); else insert.bindNull(12);
             id = insert.executeInsert();
         }
         Track.Fix fix = new Track.Fix(id, session, time, location.getLatitude(), location.getLongitude(),
                 location.hasAccuracy() ? location.getAccuracy() : Float.NaN, location.hasSpeed() ? location.getSpeed() : Float.NaN,seconds);
         fix.breakBefore = gap;
+        fix.steps=steps;
+        if (location.hasAltitude()) fix.altitude = location.getAltitude();
         return fix;
     }
 
@@ -205,6 +213,8 @@ final class TrackStore extends SQLiteOpenHelper {
                 c.getDouble(3), c.getDouble(4), c.isNull(5) ? Float.NaN : c.getFloat(5),
                 c.isNull(6) ? Float.NaN : c.getFloat(6), c.getInt(7));
         f.breakBefore = c.getInt(8) != 0;
+        if (!c.isNull(9)) f.altitude = c.getDouble(9);
+        if (!c.isNull(10)) f.steps=c.getInt(10);
         return f;
     }
 
@@ -213,6 +223,7 @@ final class TrackStore extends SQLiteOpenHelper {
                 c.getDouble(3), c.getDouble(4), c.isNull(5) ? Float.NaN : c.getFloat(5),
                 c.isNull(7) ? Float.NaN : c.getFloat(7), c.getInt(10));
         point.breakBefore = c.getInt(11) != 0;
+        if (!c.isNull(6)) point.altitude = c.getDouble(6);
         return point;
     }
 
@@ -273,7 +284,7 @@ final class TrackStore extends SQLiteOpenHelper {
                         }
                     } else if (distance) {
                         double leg = Track.meters(lastLat, lastLon, lat, lon);
-                        for (int i = 0; i < starts.length; i++) {
+                        for (int i = 0; leg<=Track.plausibleDistance(delta) && i < starts.length; i++) {
                             if (lastTime < starts[i]) continue;
                             totals.meters[i] += leg;
                             totals.duration[i] += delta;
@@ -288,6 +299,11 @@ final class TrackStore extends SQLiteOpenHelper {
             }
         }
         return totals;
+    }
+
+    void clearSteps() {
+        getWritableDatabase().execSQL("UPDATE fixes SET walk_steps=NULL WHERE walk_steps IS NOT NULL");
+        deletions.incrementAndGet();
     }
 
     void delete(TimeRange range) {

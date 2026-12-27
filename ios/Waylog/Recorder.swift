@@ -4,7 +4,7 @@ import CoreMotion
 import UserNotifications
 
 @MainActor
-final class Recorder: NSObject,ObservableObject,CLLocationManagerDelegate {
+final class Recorder: NSObject,ObservableObject,@preconcurrency CLLocationManagerDelegate {
     let database=RouteLog()
     let manager=CLLocationManager()
     let counter=CMPedometer()

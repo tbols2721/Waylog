@@ -297,7 +297,9 @@ async function achievements(parent){
   }catch{result.textContent='Keep atlas.js in the viewer folder and use a recent browser.'}
 }
 function connected(a,b){
-  return !b.split&&b.session===a.session&&b.t-a.t<=Math.max(30000,2500*Math.max(a.interval,b.interval));
+  const gap=b.t-a.t,limit=Math.max(150,gap*.4);
+  return !b.split&&b.session===a.session&&gap>=0&&gap<=Math.max(30000,2500*Math.max(a.interval,b.interval))&&
+    ((Math.abs(a.lat-b.lat)+Math.abs(a.lon-b.lon))*111200<=limit||distanceBetween(a,b)<=limit);
 }
 function rangeStats(start,end){
   const a=firstAt(start),b=firstAt(end);

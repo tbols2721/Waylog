@@ -193,6 +193,8 @@ final class Explore {
                         app.message("Choose a different place name.");return;
                     }
                     list.add(p);
+                    if (old!=null && (p.block || !Crossings.key(p).equals(Crossings.key(old))))
+                        Prefs.prefs(a).edit().remove(Crossings.key(old)).apply();
                     Prefs.save(a,list);
                     app.message("Place saved");
                 } else timeline(p);
@@ -206,6 +208,7 @@ final class Explore {
                     .setPositiveButton("Remove",(d,w)->{
                         ArrayList<Journey.Place> list=Prefs.places(a);
                         list.removeIf(p->p.name.equals(old.name));
+                        Prefs.prefs(a).edit().remove(Crossings.key(old)).apply();
                         Prefs.save(a,list);
                     }).setNegativeButton("Cancel",null).create();
             if (a.guard.show(confirm)) confirm.show();
@@ -217,6 +220,7 @@ final class Explore {
     private static final String[] LINES={"Route","Speed","Time heatmap"};
     void layers() {
         Ui.Sheet s=ui.new Sheet("Map layers");
+        s.option("Explore","Fog of War, historical maps and ’80s mode",R.drawable.ic_explore,false,a.field::show);
         s.line("Base map",true);
         for (String style:STYLES) s.option(style,style.equals("Satellite")?"EOX Sentinel-2 · 2016 imagery":null,0,
                 style.equals(prefs.getString("style","Streets")),()->{
@@ -244,7 +248,7 @@ final class Explore {
         boolean sat=satellite();
         boolean local="Offline".equals(prefs.getString("style",""));
         view.overlay.mode=prefs.getString("line","Route");
-        if (a.offline.apply(local)) { view.map.invalidate();return; }
+        if (a.offline.apply(local)) { if (ui.retro) neon(); view.map.invalidate();return; }
         view.map.setUseDataConnection(!local && !prefs.getBoolean("offline",false));
         ITileSource source=sat ? new XYTileSource("EOX2016",0,14,256,".jpg",new String[]{
                 "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/"}) {
@@ -258,8 +262,15 @@ final class Explore {
         ColorMatrix style=new ColorMatrix();
         style.setSaturation(sat ? 1 : "Monochrome".equals(prefs.getString("style","")) ? 0 : .72f);
         view.map.getMapOverlay().setColorFilter(new ColorMatrixColorFilter(style));
+        if (ui.retro) neon();
         view.attribution.setText(sat?"© EOX · Copernicus 2016 · CC BY 4.0":"© OpenStreetMap contributors");
         view.overlay.mode=prefs.getString("line","Route");
         view.map.invalidate();
+    }
+    private void neon() {
+        view.map.getMapOverlay().setColorFilter(new ColorMatrixColorFilter(new float[]{
+                -.26f,0,0,0,86, 0,-.30f,0,0,88, 0,0,-.46f,0,158, 0,0,0,1,0}));
+        view.map.getMapOverlay().setLoadingBackgroundColor(Ui.CLOUD);
+        view.map.getMapOverlay().setLoadingLineColor(Ui.RULE);
     }
 }

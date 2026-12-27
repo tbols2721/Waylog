@@ -1,4 +1,4 @@
-Waylog 1.7.0 local web interface
+Waylog 2.1.0 local web interface
 
 Extract the whole ZIP. Keep the HTML and JavaScript files together.
 The viewer runs on your computer. There is no public Waylog website.
@@ -8,7 +8,7 @@ For street maps, use Python 3.9 or newer and a recent browser.
   macOS          Run Waylog.command or type python3 Waylog.py
   Linux          Type python3 Waylog.py
 
-The launcher opens a browser tab on 127.0.0.1. It serves only the four viewer
+The launcher opens a browser tab on 127.0.0.1. It serves only the bundled viewer
 assets. Keep the terminal open while using it. Press Ctrl+C there to stop it.
 For an offline route view, open Waylog.html directly without Python.
 
@@ -49,3 +49,20 @@ Map data
   states and provinces, admin 2 counties and populated places datasets from
   https://www.naturalearthdata.com/ . Locations near borders may be inaccurate.
   Cities are approximate nearby centers within 20 km. Counties cover the US.
+
+
+Explore
+  Choose Explore on the left, then use the menu above the controls. Try Fog of
+  War, First visits and ’80s mode together. Use the map tile toggle to work
+  offline. Keep the data folder next to Waylog.html for historical maps and
+  selected events. See data/SOURCES.txt for attribution.
+
+  Year in Review uses the full chosen year from open files and can export a
+  monthly and annual CSV. Replay compresses recorded time into 30 seconds.
+  The 3D heatmap weights each area by recorded time. Rotate it and select
+  a column to see the first corresponding point.
+
+  Photo timeline starts with file modification times. Correct each time to
+  the camera clock if needed. Only measured nearby fixes are matched. Clear
+  photos, open another set of GPS files or close the tab to forget the photos.
+  This timeline never appends photos to your exports or journal.

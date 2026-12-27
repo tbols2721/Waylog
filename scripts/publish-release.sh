@@ -13,6 +13,10 @@ result=$(gh run list --repo "$repo" --workflow android.yml --branch main --commi
   --limit 1 --json conclusion --jq '.[0].conclusion')
 [[ "$result" == success ]] || fail 'Wait for Android CI to pass on this commit.'
 
+iphone=$(gh run list --repo "$repo" --workflow ios.yml --branch main --commit "$commit" \
+  --limit 1 --json conclusion --jq '.[0].conclusion')
+[[ "$iphone" == success ]] || fail 'Wait for iPhone CI to pass on this commit.'
+
 tools="${ANDROID_HOME:?Set ANDROID_HOME to the Android SDK}/build-tools/35.0.0"
 [[ -f .waylog-signing/waylog.p12 && -f .waylog-signing/password ]] || fail 'Missing local release signing files.'
 ./gradlew :app:assembleRelease
@@ -28,7 +32,8 @@ tag="v$metadata"
 mkdir -p build/distribution
 cp "$apk" build/distribution/Waylog.apk
 git archive --format=zip --prefix=Waylog-viewer/ --output=build/distribution/Waylog-viewer.zip "$commit:viewer"
-(cd build/distribution && sha256sum Waylog.apk > Waylog.apk.sha256 && sha256sum Waylog-viewer.zip > Waylog-viewer.zip.sha256)
+git archive --format=zip --prefix=Waylog-iPhone/ --output=build/distribution/Waylog-iPhone.zip "$commit" ios viewer/data examples/simulated-route.json
+(cd build/distribution && sha256sum Waylog-iPhone.zip > Waylog-iPhone.zip.sha256 && sha256sum Waylog.apk > Waylog.apk.sha256 && sha256sum Waylog-viewer.zip > Waylog-viewer.zip.sha256)
 
 cat > build/distribution/notes.md <<NOTES
 [**Download Waylog.apk**](https://github.com/$repo/releases/download/$tag/Waylog.apk) for Android 8.0 or later.
@@ -40,10 +45,12 @@ cat > build/distribution/notes.md <<NOTES
 
 **New in this release**
 
-- Tap **GPS · 5 s** for a charge ring, estimated time left and a chart comparing intervals. Each interval needs 30 minutes of unplugged tracking and a two-point drop before a forecast appears.
-- With tracking off, choose **GPS → Needs baseline**. Run an unplugged comparison for at least 30 minutes and a two-point drop. Return within 24 hours to finish it.
-- **Battery details** estimates the extra charge used by tracking and its share of total drain. Other apps and screen use affect the estimate. Use **Android battery usage** to open Waylog’s app info and choose Battery for Android’s own report.
-- The map and settings have new line icons, simpler controls and grouped rows. Precise five-second tracking remains the default. No additional permissions are needed.
+- Open **Explore** for travel patterns, routines, bottlenecks, parking, ghost races and breadcrumb guidance. Use the period button or Timeline to pick a trip.
+- Try 3D replay, elevation, the live satellite dashboard, checkpoint lines and place reminders. Choose **Trip planner** for an optional low-reserve alert. The default remains five seconds.
+- Enable **Steps & health** for walking steps or optional Health Connect summaries. These stay on your phone. **Weather** requests rounded coordinates and a date from Open-Meteo only on demand.
+- Turn on **Fog of War** and **’80s mode** or choose historical borders and events. The local viewer adds year replay, monthly and annual reports, an interactive time heatmap and photo matching.
+
+[**Download the iPhone Xcode project**](https://github.com/$repo/releases/download/$tag/Waylog-iPhone.zip) for iOS 17 or newer. Extract the full folder and open ios/Waylog.xcodeproj on a Mac. Installing on an iPhone requires Apple signing. See the [iPhone guide](https://github.com/$repo/blob/$tag/ios/README.md) for features and setup.
 
 **Upgrading from 1.3** · Daily GitHub exports pause until you set an export passphrase under More options → Data & privacy → Daily GitHub export. New files are encrypted on your phone. Existing JSON files are unchanged. Keep your passphrase for recovery.
 
@@ -55,6 +62,7 @@ Install over the previous signed release to keep your history. Protect exported 
 NOTES
 
 gh release create "$tag" --repo "$repo" --target "$commit" --latest \
-  --title "Waylog $metadata for Android" --notes-file build/distribution/notes.md \
+  --title "Waylog $metadata for Android, iPhone and desktop" --notes-file build/distribution/notes.md \
+  build/distribution/Waylog-iPhone.zip build/distribution/Waylog-iPhone.zip.sha256 \
   build/distribution/Waylog.apk build/distribution/Waylog.apk.sha256 \
   build/distribution/Waylog-viewer.zip build/distribution/Waylog-viewer.zip.sha256
