@@ -43,6 +43,19 @@ struct Point: Codable, Identifiable, Equatable {
         return Int64(row)*400000+Int64(floor((longitude+180)*1000*cos(((row+0.5)/1000-90)*Double.pi/180)))
     }
 }
+extension Array where Element == Point {
+    // Rank by spherical distance without allocating CLLocation objects for every sample.
+    func nearest(to c: CLLocationCoordinate2D) -> Int? {
+        let halfRad=Double.pi/360,latScale=cos(c.latitude*2*halfRad)
+        var index:Int?,score=Double.infinity
+        for (i,p) in enumerated() {
+            let y=sin((p.latitude-c.latitude)*halfRad),x=sin((p.longitude-c.longitude)*halfRad)
+            let distance=y*y+latScale*cos(p.latitude*2*halfRad)*x*x
+            if distance<score {index=i;score=distance}
+        }
+        return index
+    }
+}
 struct Place: Codable, Identifiable {
     var id=UUID()
     var name: String

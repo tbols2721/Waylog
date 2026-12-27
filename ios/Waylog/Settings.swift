@@ -38,6 +38,8 @@ struct SettingsView:View {
                     Text("Clears GPS fixes and local steps. Saved places, checkpoints and existing files remain.").font(.footnote)
                 }
             }.navigationTitle("Settings").toolbar{Button("Done"){done()}}
+                .onAppear {UIDevice.current.isBatteryMonitoringEnabled=true}
+                .onDisappear {if !log.recording {UIDevice.current.isBatteryMonitoringEnabled=false}}
                 .confirmationDialog("Permanently delete all local GPS history?",isPresented:$erase,titleVisibility:.visible) {
                     Button("Erase history",role:.destructive) {
                         Task {

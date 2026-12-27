@@ -110,8 +110,12 @@ struct RouteView:View {
         }
         .tint(ink).preferredColorScheme(neon ? .dark:nil)
         .onChange(of:log.points.last?.id){_,_ in refresh()}
-        .onChange(of:log.range){_,_ in playback=false;log.follow=true}
-        .onChange(of:log.generationShown){_,_ in refresh()}
+        .onChange(of:log.range){_,_ in playback=false;index=0;log.follow=true}
+        .onChange(of:log.generationShown,initial:true){_,_ in refresh()}
+        .onChange(of:log.selected?.id){_,id in
+            if let id,log.points.indices.contains(Int(index)),log.points[Int(index)].id != id,
+               let i=log.points.firstIndex(where:{$0.id==id}) {index=Double(i)}
+        }
         .onChange(of:focus){_,p in if let p {move(p);focus=nil}}
         .onChange(of:history.year){_,year in if year>0 {
             camera = .region(.init(center:log.selected?.coordinate ?? log.points.last?.coordinate ?? .init(latitude:30,longitude:0),latitudinalMeters:4000000,longitudinalMeters:4000000))
@@ -148,7 +152,10 @@ struct RouteView:View {
             }
             .mapStyle(imagery ? .hybrid(elevation:.realistic) : .standard(elevation:.realistic))
             .mapControls {MapCompass();MapScaleView()}
-            .onMapCameraChange(frequency:.continuous){event in frame=event.region;if camera.positionedByUser {log.follow=false}}
+            .onMapCameraChange(frequency:.continuous){event in
+                if fog {frame=event.region}
+                if log.follow && camera.positionedByUser {log.follow=false}
+            }
             .overlay {
                 if fog && !log.points.isEmpty {
                     Canvas { ctx,size in
@@ -171,8 +178,7 @@ struct RouteView:View {
             .onTapGesture(coordinateSpace:.local){xy in
                 playback=false
                 if let c=proxy.convert(xy,from:.local) {
-                    let loc=CLLocation(latitude:c.latitude,longitude:c.longitude)
-                    if let i=log.points.indices.min(by:{log.points[$0].location.distance(from:loc)<log.points[$1].location.distance(from:loc)}) {select(i)}
+                    if let i=log.points.nearest(to:c) {select(i)}
                 }
             }
             .overlay(alignment:.topLeading) {
@@ -197,7 +203,7 @@ struct RouteView:View {
                     Spacer()
                     VStack {
                         Text(p.date.formatted(date:.abbreviated,time:.standard)).bold()
-                        Text(p.label+"  ·  "+(p.altitudeMeters.map{"\(Int($0.rounded())) m"} ?? "—")).font(.caption)
+                        Text(p.label+"  ·  "+(p.altitudeMeters.map{String(format:"%.0f m",$0)} ?? "—")).font(.caption)
                     }
                     Spacer()
                     Button {select(min(log.points.count-1,Int(index)+1))} label:{Image(systemName:"chevron.right")}

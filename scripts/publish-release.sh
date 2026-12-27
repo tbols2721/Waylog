@@ -32,7 +32,7 @@ tag="v$metadata"
 mkdir -p build/distribution
 cp "$apk" build/distribution/Waylog.apk
 git archive --format=zip --prefix=Waylog-viewer/ --output=build/distribution/Waylog-viewer.zip "$commit:viewer"
-git archive --format=zip --prefix=Waylog-iPhone/ --output=build/distribution/Waylog-iPhone.zip "$commit" ios viewer/data examples/simulated-route.json
+git archive --format=zip --prefix=Waylog-iPhone/ --output=build/distribution/Waylog-iPhone.zip "$commit" ios viewer/data viewer/README.txt examples/simulated-route.json
 (cd build/distribution && sha256sum Waylog-iPhone.zip > Waylog-iPhone.zip.sha256 && sha256sum Waylog.apk > Waylog.apk.sha256 && sha256sum Waylog-viewer.zip > Waylog-viewer.zip.sha256)
 
 cat > build/distribution/notes.md <<NOTES

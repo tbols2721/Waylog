@@ -7,7 +7,9 @@ import UserNotifications
 final class Recorder: NSObject,ObservableObject,@preconcurrency CLLocationManagerDelegate {
     let database=RouteLog()
     let manager=CLLocationManager()
-    let counter=CMPedometer()
+    // Creating CMPedometer can trigger the system motion permission dialog.
+    // Leave it uninitialized until the user opts in and starts a recording.
+    private(set) var counter:CMPedometer?
     @Published var recording=false
     @Published var status="Stopped"
     @Published var problem: String?
@@ -35,6 +37,11 @@ final class Recorder: NSObject,ObservableObject,@preconcurrency CLLocationManage
     private var late=[Point]()
     private var lastAccepted:Date?
     private let defaults=UserDefaults.standard
+    private let localDate:ISO8601DateFormatter = {
+        let format=ISO8601DateFormatter()
+        format.formatOptions=[.withInternetDateTime,.withFractionalSeconds]
+        return format
+    }()
 
     override init() {
         super.init()
@@ -118,6 +125,9 @@ final class Recorder: NSObject,ObservableObject,@preconcurrency CLLocationManage
                 continue
             }
             if pausedForZone {pausedForZone=false;pedometer()}
+            // Preserve the time zone of each fix even after the user travels.
+            localDate.timeZone = .current
+            point.timestampLocal=localDate.string(from:location.timestamp)
             point.segmentStart=gap;gap=false
             if let old=previous,point.joins(old) {
                 if countSteps,let before=lastSteps,CMPedometer.isStepCountingAvailable(),CMPedometer.authorizationStatus() == .authorized {
@@ -157,10 +167,12 @@ final class Recorder: NSObject,ObservableObject,@preconcurrency CLLocationManage
         }
     }
     private func pedometer() {
-        counter.stopUpdates();stepCount=0;lastSteps=nil;counterID+=1
+        counter?.stopUpdates();counter=nil;stepCount=0;lastSteps=nil;counterID+=1
         guard recording,countSteps,!pausedForZone,CMPedometer.isStepCountingAvailable() else {return}
+        let pedometer=CMPedometer()
+        counter=pedometer
         let id=counterID
-        counter.startUpdates(from:Date()){[weak self] event,error in
+        pedometer.startUpdates(from:Date()){[weak self] event,error in
             let total=event?.numberOfSteps.intValue
             Task { @MainActor in
                 guard let self,self.counterID==id else {return}

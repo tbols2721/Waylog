@@ -4,6 +4,11 @@ import CryptoKit
 @testable import Waylog
 
 final class WaylogTests:XCTestCase {
+    @MainActor func testPedometerDoesNotStartOnLaunch() async {
+        let recorder=Recorder()
+        XCTAssertFalse(recorder.recording)
+        XCTAssertNil(recorder.counter)
+    }
     func p(_ t:Int64,_ lon:Double) -> Point {
         Point(sessionId:1,timestampMs:1700000000000+t*1000,latitude:0,longitude:lon)
     }
@@ -14,6 +19,31 @@ final class WaylogTests:XCTestCase {
         XCTAssertTrue(p(5,-179.999).joins(p(0,179.999)))
         var next=p(125,0.01);next.intervalSeconds=60
         XCTAssertTrue(next.joins(p(0,0)))
+    }
+    func testSelectNearestPointAcrossDateLine() {
+        let target=CLLocationCoordinate2D(latitude:0,longitude:179.9998)
+        XCTAssertNil([Point]().nearest(to:target))
+        XCTAssertEqual([p(0,179.98),p(5,-179.9999)].nearest(to:target),1)
+    }
+    func testStoredExportPreservesLocalTimeAndPrivacyGap() async throws {
+        let folder=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+        defer {try? FileManager.default.removeItem(at:folder)}
+        let db=RouteLog(url:folder.appendingPathComponent("test.sqlite"))
+        var first=p(0,0)
+        first.timestampLocal="2023-11-15T07:13:20+09:00"
+        first.localSteps=10
+        let stop=p(5,0.001)
+        try await db.append([first,stop,p(10,0.002)])
+        let home=Place(name:"Private",point:stop,radius:25,privacy:2,reminder:0)
+        let json=try await db.export(.all,places:[home])
+        let points=try RouteFile.read(json)
+        XCTAssertEqual(points.map(\.timestampMs),[first.timestampMs,first.timestampMs+10000])
+        XCTAssertEqual(points.first?.timestampLocal,first.timestampLocal)
+        XCTAssertEqual(Analysis(points).segments.count,2)
+        let text=String(decoding:json,as:UTF8.self)
+        XCTAssertFalse(text.contains("localSteps"))
+        XCTAssertFalse(text.contains("Private"))
     }
     func testPrivacyAndInteroperability() throws {
         var first=p(0,0);first.localSteps=32
