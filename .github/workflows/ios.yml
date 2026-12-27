@@ -63,8 +63,16 @@ jobs:
                              (p["timestampMs"], p["sessionId"], json.dumps(p).encode()))
           PY
           xcrun simctl launch "$SIMULATOR" app.waylog.tracker
-          sleep 8
-          xcrun simctl io "$SIMULATOR" screenshot "$RUNNER_TEMP/iPhone.png"
+          # Cold simulator launches can show the initial map grid for several seconds.
+          # Wait for details before capturing evidence, without making test success
+          # depend on the availability of Apple's map tiles.
+          for delay in 15 10 15 25; do
+            sleep "$delay"
+            xcrun simctl io "$SIMULATOR" screenshot "$RUNNER_TEMP/iPhone.png"
+            if [ "$(stat -f%z "$RUNNER_TEMP/iPhone.png")" -gt 550000 ]; then
+              break
+            fi
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
