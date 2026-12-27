@@ -4,6 +4,9 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.location.LocationManager;
@@ -132,11 +135,16 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
     @Override protected void onStart() {
         super.onStart();
         app.observer = this;
+        IntentFilter clock = new IntentFilter(Intent.ACTION_DATE_CHANGED);
+        clock.addAction(Intent.ACTION_TIME_CHANGED);
+        clock.addAction(Intent.ACTION_TIMEZONE_CHANGED);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(clockChanged, clock, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(clockChanged, clock);
         range = range.refreshed();
         if (Prefs.prefs(this).getInt("retention",0)>0) app.reads.execute(()->Health.prune(app));
-        reload();
+        reload(true);
         onStateChanged();
-        app.main.postDelayed(refreshTime, 15_000);
+        scheduleRefresh();
     }
 
     @Override protected void onResume() {
@@ -151,6 +159,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
     }
 
     @Override protected void onStop() {
+        unregisterReceiver(clockChanged);
         guard.stop();
         player.pause();
         if (follow && selected < 0) fitOnLoad = true;
@@ -161,12 +170,29 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
         super.onStop();
     }
 
+    private final BroadcastReceiver clockChanged = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (range.kind == Kind.HOUR) {
+                range = range.refreshed();
+                reload();
+            } else refreshWindow();
+            display();
+        }
+    };
+
     private final Runnable refreshTime = new Runnable() {
         @Override public void run() {
             refreshWindow();
-            app.main.postDelayed(this, 15_000);
+            scheduleRefresh();
         }
     };
+
+    private void scheduleRefresh() {
+        app.main.removeCallbacks(refreshTime);
+        // Calendar boundaries use Android's clock broadcasts. Only the rolling
+        // hour needs an expiry check between GPS fixes.
+        if (range.kind == Kind.HOUR) app.main.postDelayed(refreshTime, 15_000);
+    }
 
     private void refreshWindow() {
         TimeRange newRange = range.refreshed();
@@ -186,27 +212,34 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
         track = new Track();
         follow = false;
         fitOnLoad = true;
+        if (app.observer == this) scheduleRefresh();
         reload();
     }
 
-    private void reload() {
+    private void reload() { reload(false); }
+
+    private void reload(boolean resume) {
         if (loading != null) loading.cancel();
         pendingFixes.clear();
         CancellationSignal request = loading = new CancellationSignal();
         TimeRange query = range;
+        Track displayed = track;
         display();
         app.reads.execute(() -> {
             try {
-                Track loaded = app.store.load(query, request);
+                java.util.List<Track.Fix> additions = resume ? app.store.updates(displayed, query, request) : null;
+                Track loaded = additions == null ? app.store.load(query, request) : displayed;
                 app.main.post(() -> {
                     if (request != loading) return;
+                    long wanted = selected >= 0 ? track.fixes.get(selected).id : restoreId;
+                    boolean wasEmpty = track.count == 0;
+                    if (additions != null) pendingFixes.addAll(0, additions);
                     for (Track.Fix pending : pendingFixes) {
                         if (!loaded.appendLive(pending)) { reload(); return; }
                     }
                     pendingFixes.clear();
                     loading = null;
-                    long wanted = selected >= 0 ? track.fixes.get(selected).id : restoreId;
-                    boolean firstFix = track.count == 0 && loaded.count > 0;
+                    boolean firstFix = wasEmpty && loaded.count > 0;
                     track = loaded;
                     selected = findPoint(wanted);
                     restoreId = -1;
@@ -240,7 +273,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
     }
 
     @Override public void onNewFix(Track.Fix fix) {
-        refreshWindow();
+        if (range.kind == Kind.HOUR || (range.kind != Kind.CUSTOM && !range.contains(fix.time))) refreshWindow();
         if (!range.contains(fix.time)) return;
         if (loading != null) {
             pendingFixes.add(fix);
@@ -252,7 +285,10 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
             selected = findPoint(focused);
         display();
         if (track.count == 1) follow = true;
-        if (follow) centerLast(track.count == 1);
+        if (follow) {
+            if (track.count == 1) centerLast(true);
+            else followPoint(fix);
+        }
     }
 
     @Override public void onStateChanged() {
@@ -288,6 +324,15 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
                 pixel.y < ui.dp(75) || pixel.y > screen.map.getHeight() - ui.dp(65)) {
             center(point);
         }
+    }
+
+    // Keep the exact marker moving but avoid shifting map tiles for every
+    // small change of position. Explicit centering always goes to the fix.
+    private void followPoint(Track.Fix fix) {
+        android.graphics.Point pixel = screen.map.getProjection().toPixels(new GeoPoint(fix.lat, fix.lon), null);
+        int tolerance = ui.dp(20);
+        if (Math.abs(pixel.x - screen.map.getWidth() / 2) > tolerance ||
+                Math.abs(pixel.y - screen.map.getHeight() / 2) > tolerance) center(fix);
     }
 
     private void center(Track.Fix point) {

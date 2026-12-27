@@ -20,22 +20,30 @@ The screenshots and [sample JSON file](examples/simulated-route.json) use simula
 ## Record a trip
 
 1. Turn on the phone's location setting. Open Waylog and tap **Start tracking**. Choose **Precise** and **While using the app** if Android offers those options. Allow notifications for an easy way to stop.
-2. Once you have a GPS signal, leave the app or lock the screen. Waylog requests a point every five seconds, including when stationary. Recording continues through a [location foreground service](https://developer.android.com/develop/background-work/services/fgs/service-types#location). The visible tracking notification provides a stop control.
+2. Once you have a GPS signal, leave the app or lock the screen. By default, Waylog requests a point every five seconds, including when stationary. Recording continues through a [location foreground service](https://developer.android.com/develop/background-work/services/fgs/service-types#location). The visible tracking notification provides a stop control.
 3. Tap **Stop tracking** in Waylog or expand its notification and tap **Stop tracking**. Opening the app, viewing history and exporting do not stop an active recording.
 
 ### GPS and battery
 
-Tap **GPS · 5 s** to select 1, 3, 5, 10, 15, 30, 60, 120 or 300 seconds. The default is five seconds. Changing the interval while tracking starts a new segment immediately. Battery saver keeps your usual interval and requests at most one fix a minute until you switch it off. Selecting a specific interval also turns off the app's saver.
+Tap **GPS · 5 s** on the map to change the tracking interval. Choose a preset or **Custom interval**, enter a whole number from 1 to 300 seconds, then tap **Apply interval**. The selection is saved and changes an active recording immediately, starting a new segment. Updates keep your existing settings.
+
+**To keep five-second tracking**, tap **5 s**. This is the default for a new installation. Choosing any fixed interval disables both Adaptive GPS and Waylog’s Battery saver. The optional **Battery saver** requests fixes at least 60 seconds apart and retains your previous fixed interval.
+
+Waylog requests precise GPS, including while stationary, with no minimum movement threshold or intentional delivery delay. Android and signal conditions determine when fixes actually arrive. The [Android location request settings](https://developer.android.com/reference/android/location/LocationRequest.Builder) control the requested cadence and accuracy.
+
+Battery optimizations are automatic. Waylog saves each accepted GPS fix immediately and combines less urgent battery and health statistics in memory. Recent diagnostic counts and unplugged time can be lost if Android kills the process before the next checkpoint. GPS points use separate database commits. The marker shows each live fix. In follow mode, the camera pans when the marker leaves a small area around the center. Closing the map avoids screen updates while the recording service continues.
+
+<img src="examples/gps-interval.png" alt="GPS and battery panel with five seconds selected and two simulated fixes 5.0 seconds apart" width="290">
 
 **Adaptive GPS** starts at five seconds and estimates motion from GPS. It requests 60 seconds at rest, 15 seconds while walking, five while cycling and three while driving. Faster sampling begins when movement is detected. The app waits before slowing down. It can take up to the current interval to detect a change. Adaptive mode, battery saver and fixed intervals are alternatives.
 
 The optional **GPS quality filter** drops readings with reported horizontal uncertainty over 75 m, rejects jumps over 100 m/s beyond GPS uncertainty, and stabilizes small stationary changes. Keep it off for high-speed travel or when raw fixes matter.
 
-**Battery experiment** helps compare settings and recommends the lowest measured drain after at least two intervals qualify. Results include adaptive time at those intervals. Reset and run fixed settings for a controlled comparison.
+**Battery experiment** includes your custom intervals and recommends the lowest measured drain after at least two intervals qualify. Results include adaptive time at those intervals. Reset and run fixed settings for a controlled comparison.
 
 One second requests up to 3,600 fixes per hour and usually uses the most power. Five seconds requests 720, one minute requests 60 and five minutes requests 12. These counts describe requests. Actual fixes depend on GPS reception and [Android location and power management](https://developer.android.com/develop/sensors-and-location/location/battery).
 
-- **GPS & battery** shows charge, charging and system saver status, session length, fixes and last fix age. Reopen the panel to refresh.
+- **GPS & battery** shows charge, charging and system saver status, session length, fix count, last fix age, reported horizontal accuracy when available and the observed gap between the last two fixes. Reopen the panel to refresh.
 - Each interval has an expected cost and its own observed history for the whole phone while tracking unplugged. Waylog displays percentage points per hour after at least 30 minutes and a two-point drop for that interval. After two settings qualify, it highlights the highest observed rate. A remaining-hours estimate assumes unchanged conditions.
 - Compare similar routes and screen use. Other apps, poor signal and screen brightness affect these measurements. They cannot isolate the GPS chip's consumption. Reset measurements without deleting tracks.
 

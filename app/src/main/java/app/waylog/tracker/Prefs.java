@@ -12,11 +12,32 @@ final class Prefs {
     static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("waylog",Context.MODE_PRIVATE);
     }
+    static final int DEFAULT_SECONDS = 5;
+    static final int MAX_SECONDS = 300;
+
+    static int parseInterval(String value) {
+        try {
+            int seconds = Integer.parseInt(value.trim());
+            return seconds >= 1 && seconds <= MAX_SECONDS ? seconds : 0;
+        } catch (NumberFormatException invalid) { return 0; }
+    }
+
+    static int fixedSeconds(SharedPreferences p) {
+        int seconds = p.getInt("seconds", DEFAULT_SECONDS);
+        return seconds >= 1 && seconds <= MAX_SECONDS ? seconds : DEFAULT_SECONDS;
+    }
+
     static int seconds(Context context) {
         SharedPreferences p = prefs(context);
-        return p.getBoolean("adaptive",false) ? 5 :
-                Math.max(p.getInt("seconds", 5), p.getBoolean("saver",false) ? 60 : 1);
+        if (p.getBoolean("adaptive", false)) return DEFAULT_SECONDS;
+        return Math.max(fixedSeconds(p), p.getBoolean("saver", false) ? 60 : 1);
     }
+
+    static void setInterval(SharedPreferences p, int seconds) {
+        if (seconds < 1 || seconds > MAX_SECONDS) throw new IllegalArgumentException("Invalid GPS interval");
+        p.edit().putBoolean("adaptive", false).putBoolean("saver", false).putInt("seconds", seconds).apply();
+    }
+
     static ArrayList<Journey.Place> places(Context context) {
         return parsePlaces(prefs(context).getString("places","[]"));
     }

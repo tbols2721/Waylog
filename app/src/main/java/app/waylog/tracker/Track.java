@@ -42,7 +42,8 @@ final class Track {
     }
 
     final ArrayList<Fix> fixes = new ArrayList<>();
-    long count, duration, throughId;
+    long count, duration, throughId, deletionVersion;
+    TimeRange loadedRange;
     double maxSpeed;
     double distance, minX, maxX, minY, maxY;
     private int stride = 1;

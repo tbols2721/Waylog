@@ -40,11 +40,11 @@ cat > build/distribution/notes.md <<NOTES
 
 **New in this release**
 
-- Faster replay and map interactions on long routes. Speed and heatmap layers only run when selected.
-- Faster history loading and calendar totals. GPS fixes arriving during a load are added once.
-- Large imports and exports use bounded database reads. Repeated imports still skip duplicate points.
-- The local viewer updates timestamps separately from the route and loads its offline atlas on demand.
-- Recording intervals, saved data, privacy settings and file formats stay the same.
+- Tap **GPS · 5 s** to pick a preset or enter a custom interval from 1 to 300 whole seconds. Changes take effect while tracking.
+- Five seconds remains the default. Tap **5 s** to turn off Adaptive GPS and Battery saver and keep that fixed rate.
+- The GPS panel shows the most recent reported accuracy and the time between your last two fixes. Custom intervals appear in Battery experiment.
+- Recording uses fewer background callbacks and diagnostic writes. Waylog still requests precise GPS with no minimum movement and saves each accepted point immediately.
+- Reopening the map after a short break reads only new points where possible.
 
 **Upgrading from 1.3** · Daily GitHub exports pause until you set an export passphrase under More options → Data & privacy → Daily GitHub export. New files are encrypted on your phone. Existing JSON files are unchanged. Keep your passphrase for recovery.
 

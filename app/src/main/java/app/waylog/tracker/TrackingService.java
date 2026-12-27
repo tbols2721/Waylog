@@ -42,7 +42,7 @@ public final class TrackingService extends Service implements LocationListener {
     private Sampling motion = new Sampling();
     private android.content.SharedPreferences settings;
     private void count(String name) {
-        settings.edit().putInt(name,settings.getInt(name,0)+1).apply();
+        app.counters.increment(name, SystemClock.elapsedRealtime());
     }
 
     @Override public void onCreate() {
@@ -89,6 +89,7 @@ public final class TrackingService extends Service implements LocationListener {
         previous=null;
         motion=new Sampling();
         if (active) {
+            app.main.removeCallbacks(signalTimeout);
             gps.removeUpdates(this);
             app.power.stop();
         }
@@ -122,18 +123,25 @@ public final class TrackingService extends Service implements LocationListener {
         }
     }
 
+    @androidx.annotation.RequiresApi(31)
+    static LocationRequest preciseRequest(int seconds) {
+        long interval = seconds * 1000L;
+        return new LocationRequest.Builder(interval)
+                .setMinUpdateIntervalMillis(interval)
+                .setQuality(LocationRequest.QUALITY_HIGH_ACCURACY)
+                .setMinUpdateDistanceMeters(0)
+                .setMaxUpdateDelayMillis(0)
+                .build();
+    }
+
     @SuppressLint("MissingPermission")
     private void requestFixes() {
-            if (Build.VERSION.SDK_INT >= 31) {
-                LocationRequest request = new LocationRequest.Builder(seconds * 1000L)
-                        .setMinUpdateIntervalMillis(seconds * 1000L)
-                        .setQuality(LocationRequest.QUALITY_HIGH_ACCURACY)
-                        .setMinUpdateDistanceMeters(0).setMaxUpdateDelayMillis(0).build();
-                gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, request, getMainExecutor(), this);
-            } else {
-                gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, seconds * 1000L, 0f, this,
-                        Looper.getMainLooper());
-            }
+        if (Build.VERSION.SDK_INT >= 31) {
+            gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, preciseRequest(seconds), getMainExecutor(), this);
+        } else {
+            gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, seconds * 1000L, 0f, this,
+                    Looper.getMainLooper());
+        }
     }
 
     private void adapt(double speed,long now) {
@@ -142,15 +150,9 @@ public final class TrackingService extends Service implements LocationListener {
         if (desired==seconds) return;
         try {
             gps.removeUpdates(this);
-            long started=app.power.started,lastFix=app.power.lastFix;
-            int fixes=app.power.fixes;
-            app.power.stop();
-            seconds=desired;
-            app.activeSeconds=seconds;
-            app.power.start(seconds);
-            app.power.started=started;
-            app.power.lastFix=lastFix;
-            app.power.fixes=fixes;
+            seconds = desired;
+            app.activeSeconds = seconds;
+            app.power.changeInterval(seconds);
             requestFixes();
             refreshNotification();
             app.setStatus(app.status);
@@ -187,7 +189,7 @@ public final class TrackingService extends Service implements LocationListener {
                 zones = Prefs.parsePlaces(places);
                 loadedPlaces = places;
             }
-            hidden = Sampling.blocked(location.getLatitude(), location.getLongitude(), zones);
+            hidden = !zones.isEmpty() && Sampling.blocked(location.getLatitude(), location.getLongitude(), zones);
         } catch (RuntimeException invalidSettings) { hidden = true; }
         if (app.inPrivateZone!=hidden) {
             app.inPrivateZone=hidden;
@@ -201,37 +203,40 @@ public final class TrackingService extends Service implements LocationListener {
             update(Status.WAITING);
             return;
         }
-        app.main.postDelayed(signalTimeout, Math.max(Track.MAX_GAP_MS,seconds*2500L));
-        double dt=previous==null?0:(elapsed-previous.getElapsedRealtimeNanos())/1e9;
-        double distance=previous==null?0:previous.distanceTo(location);
-        double speed=location.hasSpeed()?location.getSpeed():Double.NaN;
-        Sampling.Quality quality=Sampling.quality(location.getAccuracy(),previous==null?0:previous.getAccuracy(),dt,distance,speed);
-        Location sample=new Location(location);
-        if (settings.getBoolean("filter",false)) {
-            if (quality==Sampling.Quality.INACCURATE || quality==Sampling.Quality.JUMP) {
-                count(quality==Sampling.Quality.JUMP?"jumps":"inaccurate");
-                if (dt>Math.max(120,3*seconds)) { previous=null;gap=true; }
-                return;
+        // A fixed, unfiltered recording needs no distance, speed or motion model.
+        boolean filter = settings.getBoolean("filter", false);
+        Location sample = new Location(location);
+        double speed = location.hasSpeed() ? location.getSpeed() : Double.NaN;
+        if (adaptive || filter) {
+            double dt = previous == null ? 0 : (elapsed - previous.getElapsedRealtimeNanos()) / 1e9;
+            double distance = previous == null ? 0 : previous.distanceTo(location);
+            Sampling.Quality quality = Sampling.quality(location.getAccuracy(),
+                    previous == null ? 0 : previous.getAccuracy(), dt, distance, speed);
+            if (filter) {
+                if (quality == Sampling.Quality.INACCURATE || quality == Sampling.Quality.JUMP) {
+                    count(quality == Sampling.Quality.JUMP ? "jumps" : "inaccurate");
+                    if (dt > Math.max(120, 3 * seconds)) { previous = null; gap = true; }
+                    scheduleTimeout();
+                    return;
+                }
+                if (quality == Sampling.Quality.DRIFT) {
+                    count("drift");
+                    sample.setLatitude(previous.getLatitude());
+                    sample.setLongitude(previous.getLongitude());
+                    sample.setSpeed(0);
+                }
             }
-            if (quality==Sampling.Quality.DRIFT) {
-                count("drift");
-                sample.setLatitude(previous.getLatitude());
-                sample.setLongitude(previous.getLongitude());
-                sample.setSpeed(0);
-            }
+            if (adaptive && (!Double.isFinite(speed) || (speed == 0 && distance > Math.max(10, location.getAccuracy() * 2))))
+                speed = dt > 0 && quality != Sampling.Quality.DRIFT ? distance / dt : 0;
         }
-        if (!Double.isFinite(speed) || (speed==0 && distance>Math.max(10,location.getAccuracy()*2)))
-            speed=dt>0 && quality!=Sampling.Quality.DRIFT ? distance/dt : 0;
-        previous=sample;
-        app.power.fixes++;
-        app.power.lastFix=now;
-        int interval=seconds;
-        long recording=session;
-        boolean split=gap;
-        gap=false;
-        adapt(speed,now);
-        app.main.removeCallbacks(signalTimeout);
-        if (active) app.main.postDelayed(signalTimeout,Math.max(Track.MAX_GAP_MS,seconds*2500L));
+        previous = sample;
+        app.power.fix(elapsed, sample.hasAccuracy() ? sample.getAccuracy() : Float.NaN, gap);
+        int interval = seconds;
+        long recording = session;
+        boolean split = gap;
+        gap = false;
+        if (adaptive) adapt(speed, now);
+        scheduleTimeout();
         app.writes.execute(() -> {
             try {
                 if (sample.getTime()>nextPrune) {
@@ -239,6 +244,9 @@ public final class TrackingService extends Service implements LocationListener {
                     Health.prune(app);
                 }
                 Track.Fix fix = app.store.save(recording, sample, interval,split);
+                // A stopped activity reloads from the database. Only wake the UI
+                // for a visible map or the first saved fix after signal acquisition.
+                if (app.observer == null && app.status == Status.RECORDING) return;
                 app.main.post(() -> {
                     if (active && recording == session && !app.inPrivateZone && app.status != Status.NO_GPS) update(Status.RECORDING);
                     if (app.observer != null) app.observer.onNewFix(fix);
@@ -252,6 +260,10 @@ public final class TrackingService extends Service implements LocationListener {
                 });
             }
         });
+    }
+
+    private void scheduleTimeout() {
+        if (active) app.main.postDelayed(signalTimeout, Math.max(Track.MAX_GAP_MS, seconds * 2500L));
     }
 
     @SuppressLint("MissingPermission") // Android still permits a location FGS if notifications are denied.
@@ -270,6 +282,7 @@ public final class TrackingService extends Service implements LocationListener {
         active = false;
         app.activeSeconds=0;
         app.inPrivateZone=false;
+        app.counters.flush();
         app.power.stop();
         Prefs.prefs(this).edit().putBoolean("active",false).apply();
         app.main.removeCallbacks(signalTimeout);

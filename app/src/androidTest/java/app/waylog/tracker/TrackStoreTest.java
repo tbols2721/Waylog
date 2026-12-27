@@ -47,6 +47,60 @@ public class TrackStoreTest {
         return l;
     }
 
+    @Test public void resumeAddsOnlyNewFixesAndFallsBackOnChangedHistory() {
+        TimeRange period = TimeRange.custom(START, START + 100000);
+        assertFalse(store.hasFixes(period));
+        store.save(10, fix(START, 40));
+        assertTrue(store.hasFixes(period));
+        Track track = store.load(period, null);
+        assertTrue(store.updates(track, period, null).isEmpty());
+        store.save(10, fix(START + 5000, 40), 5);
+        store.save(10, fix(START + 10000, 40.0001), 5);
+        java.util.List<Track.Fix> pending = store.updates(track, period, null);
+        assertEquals(2, pending.size());
+        for (Track.Fix point : pending) assertTrue(track.appendLive(point));
+        assertEquals(3, track.count);
+        assertEquals(10000, track.duration);
+        assertEquals(store.load(period, null).distance, track.distance, .00001);
+        assertNull(store.updates(track, TimeRange.custom(START, START + 200000), null));
+        store.save(10, fix(START + 8000, 40.0002), 5);
+        assertNull(store.updates(track, period, null));
+        Track refreshed = store.load(period, null);
+        store.delete(TimeRange.custom(START, START + 1000));
+        assertNull(store.updates(refreshed, period, null));
+        assertEquals(3, store.load(period, null).count);
+    }
+
+    @Test public void preparedRecordingKeepsEveryFixAndClearsMissingMetrics() throws Exception {
+        Location first = fix(START, 41.123456789);
+        first.setAltitude(111.75);
+        first.setBearing(135.5f);
+        first.setSpeed(2.125f);
+        store.save(1, first, 5);
+        Location next = new Location("gps");
+        next.setTime(START + 5000);
+        next.setLatitude(first.getLatitude());
+        next.setLongitude(first.getLongitude());
+        store.save(1, next, 5);
+        store.close();
+        next.setTime(START + 12000);
+        store.save(2, next, 7, true);
+        StringWriter text = new StringWriter();
+        assertEquals(3, store.export(TimeRange.preset(TimeRange.Kind.ALL), text));
+        JSONArray points = new JSONObject(text.toString()).getJSONArray("points");
+        JSONObject recorded = points.getJSONObject(0), stationary = points.getJSONObject(1);
+        assertEquals(41.123456789, recorded.getDouble("latitude"), 0);
+        assertEquals(111.75, recorded.getDouble("altitudeMeters"), 0);
+        assertEquals(135.5, recorded.getDouble("bearingDegrees"), 0);
+        assertEquals(2.125, recorded.getDouble("speedMetersPerSecond"), 0);
+        assertEquals(3.5, recorded.getDouble("accuracyMeters"), 0);
+        assertEquals(5000, stationary.getLong("timestampMs") - recorded.getLong("timestampMs"));
+        for (String name : new String[]{"altitudeMeters", "speedMetersPerSecond", "bearingDegrees", "accuracyMeters"})
+            assertTrue(stationary.isNull(name));
+        assertEquals(7, points.getJSONObject(2).getInt("intervalSeconds"));
+        assertTrue(points.getJSONObject(2).getBoolean("breakBefore"));
+    }
+
     @Test public void historyAndExportSurviveReopen() throws Exception {
         Location first = fix(START, 41.882);
         first.setAltitude(179);

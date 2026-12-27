@@ -43,21 +43,25 @@ final class DailyExport {
             if (pending == null || !github.alreadySaved(path, id, pending)) {
                 TimeRange range = TimeRange.custom(date.atStartOfDay(zone).toInstant().toEpochMilli(),
                         date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli());
-                File file = File.createTempFile("daily-", ".tmp", cache);
-                try {
-                    long count;
-                    try (OutputStream out = new FileOutputStream(file); Writer w = DailyCipher.writer(out,passphrase)) {
-                        count = Exchange.write(store, range, w, Exchange.Format.JSON, places.get(), settings);
-                    }
-                    if (!enabled.getAsBoolean()) return "Daily export paused";
-                    if (count > 0) {
-                        // Persist the fingerprint before PUT. A timeout can occur after GitHub commits.
-                        try (InputStream in = new FileInputStream(file)) {
-                            if (!settings.edit().putString("pending", digest(in)).commit()) throw new IOException();
+                // Avoid key derivation and a temporary encrypted file for a day
+                // with no GPS rows. The normal export still applies privacy rules.
+                if (store.hasFixes(range)) {
+                    File file = File.createTempFile("daily-", ".tmp", cache);
+                    try {
+                        long count;
+                        try (OutputStream out = new FileOutputStream(file); Writer w = DailyCipher.writer(out,passphrase)) {
+                            count = Exchange.write(store, range, w, Exchange.Format.JSON, places.get(), settings);
                         }
-                        github.upload(file, path, id, enabled);
-                    }
-                } finally { file.delete(); }
+                        if (!enabled.getAsBoolean()) return "Daily export paused";
+                        if (count > 0) {
+                            // Persist the fingerprint before PUT. A timeout can occur after GitHub commits.
+                            try (InputStream in = new FileInputStream(file)) {
+                                if (!settings.edit().putString("pending", digest(in)).commit()) throw new IOException();
+                            }
+                            github.upload(file, path, id, enabled);
+                        }
+                    } finally { file.delete(); }
+                }
             }
             date = date.plusDays(1);
             if (!enabled.getAsBoolean()) return "Daily export paused";

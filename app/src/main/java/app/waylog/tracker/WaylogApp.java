@@ -34,8 +34,9 @@ public final class WaylogApp extends Application {
     final Handler main = new Handler(Looper.getMainLooper());
     TrackStore store;
     PowerLog power;
-    Observer observer;
-    Status status = Status.OFF;
+    HealthCounters counters;
+    volatile Observer observer;
+    volatile Status status = Status.OFF;
     boolean exporting;
     int activeSeconds;
     boolean inPrivateZone;
@@ -43,9 +44,10 @@ public final class WaylogApp extends Application {
     @Override public void onCreate() {
         super.onCreate();
         power = new PowerLog(this);
+        counters = new HealthCounters(Prefs.prefs(this), getSharedPreferences("health", MODE_PRIVATE));
         store = new TrackStore(this, "waylog.db");
         IConfigurationProvider maps = Configuration.getInstance();
-        maps.setUserAgentValue("Waylog/1.6.1 (" + getPackageName() + ")");
+        maps.setUserAgentValue("Waylog/1.6.2 (" + getPackageName() + ")");
         maps.setOsmdroidBasePath(new File(getCacheDir(), "map"));
         maps.setOsmdroidTileCache(new File(getCacheDir(), "map/tiles"));
         maps.setTileDownloadThreads((short) 2);

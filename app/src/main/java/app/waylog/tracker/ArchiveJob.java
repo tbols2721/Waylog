@@ -56,9 +56,12 @@ public final class ArchiveJob extends JobService {
                 if (!p.contains(TOKEN)) return "Daily export disabled";
                 if (!p.contains(DAILY_KEY)) return "Paused. Set your GitHub export passphrase.";
                 ZoneId zone=ZoneId.of(p.getString("zone",ZoneId.systemDefault().getId()));
+                LocalDate exportDay = LocalDate.now(zone);
+                if (!manual && p.contains("next") && !LocalDate.parse(p.getString("next", "")).isBefore(exportDay))
+                    return "Up to date. Next file after midnight.";
                 GithubExport github=new GithubExport(p.getString("repo",""),Vault.open(app,TOKEN));
                 result=DailyExport.send(app.store,p,app.getCacheDir(),()->Prefs.places(app),
-                        LocalDate.now(zone),zone,github,running,Vault.open(app,DAILY_KEY));
+                        exportDay,zone,github,running,Vault.open(app,DAILY_KEY));
             }
             p.edit().putString("last"+type,today.toString()).apply();
         } catch (GithubExport.Rejected e) {

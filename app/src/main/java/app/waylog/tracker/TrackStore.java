@@ -1,11 +1,11 @@
 package app.waylog.tracker;
 
-import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
 import android.database.DatabaseUtils;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
+import android.database.sqlite.SQLiteStatement;
 import android.location.Location;
 import android.os.CancellationSignal;
 import java.util.List;
@@ -19,6 +19,9 @@ import java.time.ZoneId;
 
 
 final class TrackStore extends SQLiteOpenHelper {
+    private final java.util.concurrent.atomic.AtomicLong deletions = new java.util.concurrent.atomic.AtomicLong();
+    private SQLiteStatement recordingInsert;
+    private final Object recordingLock = new Object();
     private static final String WINDOW = "time_ms >= ? AND time_ms < ?";
     private static final String ORDER = "time_ms, id";
     // All projections start with the same columns for sorted, bounded reads.
@@ -57,25 +60,44 @@ final class TrackStore extends SQLiteOpenHelper {
     }
 
     Track.Fix save(long session, Location location, int seconds, boolean gap) {
-        ContentValues row = new ContentValues();
-        row.put("break_before",gap ? 1 : 0);
-        row.put("interval_s",seconds);
         long time = location.getTime();
-        row.put("time_ms", time);
-        row.put("session", session);
-        row.put("latitude", location.getLatitude());
-        row.put("longitude", location.getLongitude());
-        row.put("offset_seconds", ZoneId.systemDefault().getRules()
-                .getOffset(Instant.ofEpochMilli(time)).getTotalSeconds());
-        if (location.hasAccuracy()) row.put("accuracy_m", location.getAccuracy());
-        if (location.hasAltitude()) row.put("altitude_m", location.getAltitude());
-        if (location.hasSpeed()) row.put("speed_mps", location.getSpeed());
-        if (location.hasBearing()) row.put("bearing_deg", location.getBearing());
-        long id = getWritableDatabase().insertOrThrow("fixes", null, row);
+        long id;
+        // Keep one prepared statement across callbacks. Every fix still has its
+        // own SQLite commit, including when the screen is off or the app exits.
+        synchronized (recordingLock) {
+            if (recordingInsert == null) {
+                recordingInsert = getWritableDatabase().compileStatement(
+                        "INSERT INTO fixes (session,time_ms,latitude,longitude,offset_seconds," +
+                        "interval_s,break_before,accuracy_m,altitude_m,speed_mps,bearing_deg) " +
+                        "VALUES(?,?,?,?,?,?,?,?,?,?,?)");
+            }
+            SQLiteStatement insert = recordingInsert;
+            insert.bindLong(1, session);
+            insert.bindLong(2, time);
+            insert.bindDouble(3, location.getLatitude());
+            insert.bindDouble(4, location.getLongitude());
+            insert.bindLong(5, ZoneId.systemDefault().getRules()
+                    .getOffset(Instant.ofEpochMilli(time)).getTotalSeconds());
+            insert.bindLong(6, seconds);
+            insert.bindLong(7, gap ? 1 : 0);
+            if (location.hasAccuracy()) insert.bindDouble(8, location.getAccuracy()); else insert.bindNull(8);
+            if (location.hasAltitude()) insert.bindDouble(9, location.getAltitude()); else insert.bindNull(9);
+            if (location.hasSpeed()) insert.bindDouble(10, location.getSpeed()); else insert.bindNull(10);
+            if (location.hasBearing()) insert.bindDouble(11, location.getBearing()); else insert.bindNull(11);
+            id = insert.executeInsert();
+        }
         Track.Fix fix = new Track.Fix(id, session, time, location.getLatitude(), location.getLongitude(),
                 location.hasAccuracy() ? location.getAccuracy() : Float.NaN, location.hasSpeed() ? location.getSpeed() : Float.NaN,seconds);
         fix.breakBefore = gap;
         return fix;
+    }
+
+    @Override public void close() {
+        synchronized (recordingLock) {
+            if (recordingInsert != null) recordingInsert.close();
+            recordingInsert = null;
+            super.close();
+        }
     }
 
     private String[] args(TimeRange range) {
@@ -84,11 +106,44 @@ final class TrackStore extends SQLiteOpenHelper {
 
     Track load(TimeRange range, CancellationSignal signal) {
         Track result = new Track();
+        result.loadedRange = range;
+        result.deletionVersion = deletions.get();
         result.throughId = lastId();
         try (Rows rows = new Rows(range, signal, 0, result.throughId, ROUTE_COLUMNS)) {
             while (rows.next()) result.add(routeFix(rows.page));
         }
         return result;
+    }
+
+    // A quick return to the same map usually needs only a few new rows.
+    // A changed range, deletion, long absence or late import needs a full read.
+    List<Track.Fix> updates(Track displayed, TimeRange range, CancellationSignal signal) {
+        TimeRange prior = displayed.loadedRange;
+        if (prior == null || prior.start != range.start || prior.end != range.end ||
+                displayed.deletionVersion != deletions.get()) return null;
+        long after = displayed.throughId;
+        long through = lastId();
+        if (through < after || through - after > 256) return null;
+        if (through == after) return Collections.emptyList();
+        long previousTime = displayed.last() == null ? -1 : displayed.last().time;
+        List<Track.Fix> added = new java.util.ArrayList<>();
+        try (Cursor cursor = getReadableDatabase().query(false, "fixes", ROUTE_COLUMNS,
+                "id > ? AND id <= ?", new String[]{Long.toString(after), Long.toString(through)},
+                null, null, "id", null, signal)) {
+            while (cursor.moveToNext()) {
+                Track.Fix fix = routeFix(cursor);
+                if (!range.contains(fix.time)) continue;
+                if (fix.time < previousTime) return null;
+                previousTime = fix.time;
+                added.add(fix);
+            }
+        }
+        return displayed.deletionVersion == deletions.get() ? added : null;
+    }
+
+    boolean hasFixes(TimeRange range) {
+        return DatabaseUtils.longForQuery(getReadableDatabase(),
+                "SELECT EXISTS(SELECT 1 FROM fixes WHERE " + WINDOW + ")", args(range)) != 0;
     }
 
     long lastId() {
@@ -235,7 +290,9 @@ final class TrackStore extends SQLiteOpenHelper {
         return totals;
     }
 
-    void delete(TimeRange range) { getWritableDatabase().delete("fixes", WINDOW, args(range)); }
+    void delete(TimeRange range) {
+        if (getWritableDatabase().delete("fixes", WINDOW, args(range)) > 0) deletions.incrementAndGet();
+    }
 
     long export(TimeRange range, Writer writer) throws IOException {
         return Exchange.write(this,range,writer,Exchange.Format.JSON,Collections.emptyList(),null);

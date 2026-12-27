@@ -21,7 +21,7 @@ final class Health {
         int days=p.getInt("retention",0);
         if (days>0 && !app.exporting) {
             long before=cutoff(days);
-            app.store.getWritableDatabase().delete("fixes","time_ms < ?",new String[]{Long.toString(before)});
+            app.store.delete(TimeRange.custom(Long.MIN_VALUE, before));
         }
     }
     private String when(long t) { return t==0?"None yet":a.screen.format(t,"MMM d, yyyy · HH:mm:ss"); }
@@ -29,8 +29,8 @@ final class Health {
         Ui.Sheet s=a.ui.new Sheet("Health & storage");
         android.widget.TextView last=s.line("Last saved fix · Checking…",true);
         s.line((a.app.inPrivateZone?"No recording inside this zone.\n":"")+
-                prefs.getInt("outages",0)+" GPS timeouts · "+prefs.getInt("inaccurate",0)+" weak fixes dropped\n"+
-                prefs.getInt("jumps",0)+" jumps rejected · "+prefs.getInt("drift",0)+" drift corrections",false);
+                a.app.counters.value("outages")+" GPS timeouts · "+a.app.counters.value("inaccurate")+" weak fixes dropped\n"+
+                a.app.counters.value("jumps")+" jumps rejected · "+a.app.counters.value("drift")+" drift corrections",false);
         android.widget.TextView gaps=s.line("Checking selected period…",false);
         s.option("Encrypted backups",prefs.getString("status"+ArchiveJob.BACKUP,
                 prefs.contains(ArchiveJob.TREE)?"Scheduled":"Off"),0,false,a.data::backup);

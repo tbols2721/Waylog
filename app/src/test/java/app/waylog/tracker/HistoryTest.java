@@ -56,6 +56,18 @@ public class HistoryTest {
         assertEquals("Cycling", j.legs.get(0).mode());
     }
 
+    @Test public void customIntervalsKeepExactSecondsAndRespectFileFormatLimits() {
+        assertEquals(5, Prefs.DEFAULT_SECONDS);
+        for (int seconds = 1; seconds <= 300; seconds++)
+            assertEquals(seconds, Prefs.parseInterval(" " + seconds + " "));
+        for (String invalid : new String[]{"", "0", "-7", "3.5", "301", "999999999999", "five"})
+            assertEquals(0, Prefs.parseInterval(invalid));
+        assertEquals("7 s", PowerLog.label(7));
+        assertEquals("90 s", PowerLog.label(90));
+        assertEquals("2 min", PowerLog.label(120));
+        assertEquals("299 s", PowerLog.label(299));
+    }
+
     @Test public void batteryRatesRequireBothTimeAndDischarge() {
         assertArrayEquals(new int[]{1, 3, 5, 10, 15, 30, 60, 120, 300}, PowerLog.CHOICES);
         assertTrue(Double.isNaN(PowerLog.rate(1, 7200000L)));

@@ -1,4 +1,4 @@
-Waylog 1.6.1 local web interface
+Waylog 1.6.2 local web interface
 
 Extract the whole ZIP. Keep the HTML and JavaScript files together.
 The viewer runs on your computer. There is no public Waylog website.
