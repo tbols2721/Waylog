@@ -24,7 +24,7 @@ public final class PrivacyMonitorActivity extends FragmentActivity {
     private Button shortStart,continuousStart,stop,save,clear,saved,unlock;
     private boolean unlocked,authenticating;
     private BiometricPrompt authentication;
-    private boolean visible;
+    private boolean visible,continuousRequested;
     private String message="Off. Start only when appropriate for your safety.";
 
     @Override public void onCreate(Bundle state){
@@ -60,7 +60,7 @@ public final class PrivacyMonitorActivity extends FragmentActivity {
         });
         stop=button(body,"Stop observation",()->{
             PrivacyMonitorService service=PrivacyMonitorService.current();
-            if(service!=null)service.stop();
+            if(service!=null){service.stop();continuousRequested=false;}
             else if(shortSession!=null)shortSession.stop(true);
             message="Stopped. Only a visible-session aggregate summary can be saved after stopping; continuous data was cleared.";
             refresh();
@@ -70,7 +70,7 @@ public final class PrivacyMonitorActivity extends FragmentActivity {
             if(!canView())return;
             PassiveNearbyMonitor active=current();
             if(active!=null)active.clearWindow();
-            message="Current observations cleared. No prior identifiers retained.";refresh();
+            message="Current observations cleared. No prior identifiers retained.";Toast.makeText(this,message,Toast.LENGTH_SHORT).show();refresh();
         });
         saved=button(body,"View or delete saved reports",this::savedReports);
         button(body,"Android Unknown Tracker Alerts help",()->openHelp("https://support.google.com/android/answer/13658562"));
@@ -114,13 +114,15 @@ public final class PrivacyMonitorActivity extends FragmentActivity {
             }
             if(shortSession!=null){shortSession.stop(false);shortSession=null;}
             try{
+                continuousRequested=true;
                 PrivacyMonitorService.authorize();
                 startForegroundService(new Intent(this,PrivacyMonitorService.class).setAction(PrivacyMonitorService.START));
                 message="Starting continuous mode. No fresh observations until Android delivers results.";
             }catch(RuntimeException unavailable){PrivacyMonitorService.cancelAuthorization();message="Continuous monitoring is unavailable on this device.";}
         }else{
+            continuousRequested=false;
             if(shortSession!=null)shortSession.stop(false);
-            shortSession=new PassiveNearbyMonitor(this,false,()->{message="Visible session ended. Save aggregate summary or clear it.";refresh();});
+            shortSession=new PassiveNearbyMonitor(this,false,()->{message=shortSession.snapshot()!=null?"Visible session ended. Save aggregate summary or clear it.":"Visible session stopped; permission or source unavailable. Observations cleared.";refresh();});
             if(!shortSession.start()){message="No supported passive observation source available. No safety conclusion is possible.";}
             else{getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);message="Visible session active";}
         }
@@ -139,6 +141,8 @@ public final class PrivacyMonitorActivity extends FragmentActivity {
         if(status==null)return;
         PassiveNearbyMonitor m=current();boolean active=m!=null&&m.running();
         boolean continuous=PrivacyMonitorService.current()!=null;
+        if(continuous)continuousRequested=true;
+        else if(continuousRequested&&!active){message=PrivacyMonitorService.state();}
         if(!active)getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         unlock.setVisibility(lockedPreference()&&!unlocked?android.view.View.VISIBLE:android.view.View.GONE);
         if(!canView()){

@@ -14,10 +14,12 @@ public final class PrivacyMonitorService extends Service {
     static final String CHANNEL="privacy_monitor";
     private static volatile PrivacyMonitorService current;
     private static boolean authorized;
+    private static String state="Continuous monitoring is off.";
     private PassiveNearbyMonitor monitor;
     static PrivacyMonitorService current(){return current;}
-    static void authorize(){authorized=true;}
-    static void cancelAuthorization(){authorized=false;}
+    static String state(){return state;}
+    static void authorize(){authorized=true;state="Starting continuous monitoring";}
+    static void cancelAuthorization(){authorized=false;state="Continuous monitoring unavailable; observations cleared."; }
     static boolean canNotify(Context c){
         NotificationManager manager=c.getSystemService(NotificationManager.class);
         NotificationChannel channel=manager==null?null:manager.getNotificationChannel(CHANNEL);
@@ -52,13 +54,13 @@ public final class PrivacyMonitorService extends Service {
             else startForeground(NOTIFICATION,notification);
             monitor=new PassiveNearbyMonitor(this,true,this::stop);
             if(!monitor.start()){stop();return START_NOT_STICKY;}
-            current=this;
+            current=this;state="Continuous monitoring active";
         }catch(RuntimeException unavailable){stop();}
         return START_NOT_STICKY;
     }
     PassiveNearbyMonitor monitor(){return monitor;}
     private void cleanup(){
-        authorized=false;
+        authorized=false;state="Continuous monitoring stopped or unavailable; observations cleared.";
         if(monitor!=null)monitor.stop(false);monitor=null;
         if(current==this)current=null;
         stopForeground(STOP_FOREGROUND_REMOVE);
