@@ -202,7 +202,7 @@ final class Exchange {
 
     /** One prepared statement per import. Bind coordinates as doubles for exact duplicate checks. */
     static final class Inserter implements AutoCloseable {
-        private final SQLiteStatement insert;
+        private final SQLiteStatement insert,shared;
         private static final String[] OPTIONAL = {"accuracy_m", "altitude_m", "speed_mps", "bearing_deg"};
 
         Inserter(SQLiteDatabase db) {
@@ -210,6 +210,10 @@ final class Exchange {
                     "offset_seconds,interval_s,break_before,accuracy_m,altitude_m,speed_mps,bearing_deg) " +
                     "SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11 WHERE NOT EXISTS " +
                     "(SELECT 1 FROM fixes WHERE time_ms=?2 AND session=?1 AND latitude=?3 AND longitude=?4)");
+            // A subsequent confirmed legacy import can share an already imported
+            // fix; its first batch must no longer own that row exclusively.
+            shared=db.compileStatement("UPDATE fixes SET import_batch=NULL WHERE import_batch IS NOT NULL " +
+                    "AND session=? AND time_ms=? AND latitude=? AND longitude=?");
         }
 
         boolean insert(ContentValues v) {
@@ -225,10 +229,16 @@ final class Exchange {
                 if (value == null) insert.bindNull(8 + i);
                 else insert.bindDouble(8 + i, value);
             }
-            return insert.executeInsert() != -1;
+            if (insert.executeInsert()!=-1) return true;
+            shared.bindLong(1,v.getAsLong("session"));
+            shared.bindLong(2,v.getAsLong("time_ms"));
+            shared.bindDouble(3,v.getAsDouble("latitude"));
+            shared.bindDouble(4,v.getAsDouble("longitude"));
+            shared.executeUpdateDelete();
+            return false;
         }
 
-        @Override public void close() { insert.close(); }
+        @Override public void close() { insert.close();shared.close(); }
     }
 
     static ContentValues readPoint(JsonReader r) throws IOException {

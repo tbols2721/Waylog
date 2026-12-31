@@ -32,7 +32,7 @@ final class TrackStore extends SQLiteOpenHelper {
                     "altitude_m", "speed_mps", "bearing_deg", "offset_seconds","interval_s","break_before"};
 
     TrackStore(Context context, String file) {
-        super(context, file, null, 3);
+        super(context, file, null, 4);
         setWriteAheadLoggingEnabled(true);
     }
 
@@ -42,6 +42,7 @@ final class TrackStore extends SQLiteOpenHelper {
                 "longitude REAL NOT NULL, accuracy_m REAL, altitude_m REAL, speed_mps REAL," +
                 "bearing_deg REAL, offset_seconds INTEGER NOT NULL, interval_s INTEGER NOT NULL DEFAULT 5, break_before INTEGER NOT NULL DEFAULT 0, walk_steps INTEGER)");
         db.execSQL("CREATE INDEX fixes_time ON fixes(time_ms)");
+        createImports(db);
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
@@ -50,7 +51,17 @@ final class TrackStore extends SQLiteOpenHelper {
             db.execSQL("ALTER TABLE fixes ADD COLUMN break_before INTEGER NOT NULL DEFAULT 0");
         }
         if (oldVersion<3) db.execSQL("ALTER TABLE fixes ADD COLUMN walk_steps INTEGER");
+        if (oldVersion<4) createImports(db);
     }
+
+    private static void createImports(SQLiteDatabase db) {
+        db.execSQL("ALTER TABLE fixes ADD COLUMN import_batch INTEGER");
+        db.execSQL("CREATE INDEX fixes_import_batch ON fixes(import_batch)");
+        db.execSQL("CREATE TABLE import_batches (id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "format TEXT NOT NULL, added INTEGER NOT NULL, created INTEGER NOT NULL)");
+    }
+    long deletionVersion() {return deletions.get();}
+    void historyChanged() {deletions.incrementAndGet();}
 
     Track.Fix save(long session, Location location) {
         return save(session,location,5);
