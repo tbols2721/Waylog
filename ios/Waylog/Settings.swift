@@ -19,6 +19,7 @@ struct SettingsView:View {
                     Picker("Measurement units",selection:$log.units) {
                         ForEach(MeasurementUnits.allCases,id:\.self) {mode in Text(mode.title).tag(mode)}
                     }.pickerStyle(.inline)
+                    Text(log.units.title).accessibilityIdentifier("measurementUnitsValue")
                     Text("Display only. GPS fixes, saved places, privacy zones and exports keep their original units. Weather has separate units.").font(.footnote)
                     if neon {Button("Turn off ’80s mode"){neon=false}}
                     Text("System follows your iPhone. Satellite imagery retains its natural colors.").font(.footnote)

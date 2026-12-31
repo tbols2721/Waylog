@@ -62,6 +62,7 @@ final class FieldPanel extends FieldLayers {
         if (discoveries!=null) discoveries.accept(f);
     }
     void clear() { guide(null); discoveries=null; gateStart=null; }
+    void refreshGuidance() { updateGuide(); }
     private void updateGuide() {
         a.screen.guidance.setVisibility(guide==null?View.GONE:View.VISIBLE);
         if (guide!=null) a.screen.guidance.setText(a.app.inPrivateZone?"Guidance paused in private zone":

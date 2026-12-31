@@ -508,7 +508,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
         for (Units mode:Units.values()) sheet.option(mode.title,null,0,mode==Units.current(),()->{
             Prefs.prefs(this).edit().putString("units",mode.name()).apply();
             Units.select(mode);
-            if (app.guidance!=null) app.guidance.refreshUnits();
+            if (app.guidance!=null) {app.guidance.refreshUnits();field.refreshGuidance();}
             display();
         });
         sheet.show();

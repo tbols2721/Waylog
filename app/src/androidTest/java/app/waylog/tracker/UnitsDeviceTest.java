@@ -55,7 +55,7 @@ public class UnitsDeviceTest {
         for(int i=0;i<40;i++){
             AccessibilityNodeInfo root=automation.getRootInActiveWindow();
             if(root!=null) for(AccessibilityNodeInfo node:root.findAccessibilityNodeInfosByText(label)) {
-                if(!label.contentEquals(node.getText()))continue;
+                if(node.getText()==null||!label.contentEquals(node.getText()))continue;
                 for(AccessibilityNodeInfo item=node;item!=null;item=item.getParent())
                     if(item.isClickable()&&item.performAction(AccessibilityNodeInfo.ACTION_CLICK))return;
             }

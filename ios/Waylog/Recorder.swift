@@ -81,7 +81,7 @@ final class Recorder: NSObject,ObservableObject,@preconcurrency CLLocationManage
     @Published var countSteps=false {didSet{UserDefaults.standard.set(countSteps,forKey:"walk");pedometer()}}
     @Published var units=MeasurementUnits.selected() {didSet {
         UserDefaults.standard.set(units.rawValue,forKey:"measurementUnits")
-        if let latest { guide?.update(latest,units:units) }
+        if let latest, var copy=guide {copy.update(latest,units:units);guide?.message=copy.message}
     }}
     @Published var follow=true
     private var inside=[UUID:Bool](),hit=[UUID:Date]()
