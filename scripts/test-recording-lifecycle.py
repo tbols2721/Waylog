@@ -21,6 +21,11 @@ def choose(what):
             if what.casefold() not in tuple((n.get(k) or "").casefold() for k in ("text","content-desc")): continue
             x,y,x2,y2=map(int,re.findall(r"\d+",n.get("bounds")))
             shell("input","tap",str((x+x2)//2),str((y+y2)//2));return True
+        if what=="Resume after restart":
+            # It may be below the fold on a small emulator.
+            dim=re.search(r"(\d+)x(\d+)",shell("wm","size"))
+            if dim:
+                w,h=map(int,dim.groups());shell("input","swipe",str(w//2),str(h*4//5),str(w//2),str(h//3),"350")
         return False
     wait(tap)
 def fixes():

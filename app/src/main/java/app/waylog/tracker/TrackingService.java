@@ -279,9 +279,14 @@ public final class TrackingService extends Service implements LocationListener {
             if (observed==null || !location.hasAccuracy() || location.getAccuracy()>30) {
                 gate.reset();observed=location.hasAccuracy() && location.getAccuracy()<=30 ? new Location(location):null;
             } else {
-                gate.accept(observed.distanceTo(location),(elapsed-observed.getElapsedRealtimeNanos())/1e9,
-                        observed.getAccuracy()+location.getAccuracy(),location.hasSpeed()?location.getSpeed():Double.NaN,now);
-                observed=new Location(location);
+                double dt=(elapsed-observed.getElapsedRealtimeNanos())/1e9;
+                // Compare a window, not adjacent one-second fixes: otherwise a
+                // slow, continuous walk can look stationary at every callback.
+                if (!was || dt>=20) {
+                    gate.accept(observed.distanceTo(location),dt,observed.getAccuracy()+location.getAccuracy(),
+                            location.hasSpeed()?location.getSpeed():Double.NaN,now);
+                    observed=new Location(location);
+                }
             }
             if (was!=gate.moving) {
                 previous=null;gap=true;stepSensor.reset();alerts.reset();app.current=null;
