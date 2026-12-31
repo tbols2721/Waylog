@@ -136,7 +136,7 @@ struct DayExplorerView: View {
         let t=term.trimmingCharacters(in:.whitespacesAndNewlines)
         guard !t.isEmpty else {return}
         do {search=DayQuery(term:t,places:try log.exportPlaces())}
-        catch {summary=nil;error=true;log.problem="Home privacy settings are unavailable. Reopen Waylog."}
+        catch {summary=nil;self.error=true;log.problem="Home privacy settings are unavailable. Reopen Waylog."}
     }
 }
 private struct DayQuery:Identifiable {let id=UUID();let term:String;let places:[Place]}
