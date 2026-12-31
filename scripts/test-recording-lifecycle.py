@@ -13,6 +13,11 @@ def wait(f,sec=35):
         time.sleep(1)
     print("UI before failure:",ui(),flush=True)
     print("Services:",shell("dumpsys","activity","services",P),flush=True)
+    raw=adb("shell","run-as",P,"cat","shared_prefs/waylog.xml",check=False)
+    try:
+        safe={n.get("name"):n.get("value") for n in ET.fromstring(raw) if n.get("name") in {"active","resumeFromBoot","resume"}}
+        print("Boot:",shell("settings","get","global","boot_count"),"safe state:",safe,flush=True)
+    except ET.ParseError:pass
     print("Waylog crash log:",shell("logcat","-b","crash","-d","-t","60"),flush=True)
     raise AssertionError("timed out waiting for "+str(f))
 def ui():
@@ -60,14 +65,14 @@ def reboot():
         return r==b"1" and shell("cat","/proc/sys/kernel/random/boot_id")!=old
     wait(ready,210)
     shell("input","keyevent","KEYCODE_WAKEUP");shell("wm","dismiss-keyguard")
-    wait(lambda:shell("cmd","user","is-user-unlocked","0")=="true",50)
+    wait(lambda:b"RUNNING_UNLOCKED" in adb("shell","am","get-started-user-state","0",check=False),70)
 def noWrites(label):
     before=fixes();assert before>0,label+" needs pre-existing history"
     for lon in (-97.11,-97.112,-97.114):
         geo(lon);time.sleep(6);assert not running(),label+" started a service"
     assert fixes()==before,label+" wrote points"
     print("PASS:",label,"history",before,flush=True)
-assert os.environ.get("CI")=="true" and shell("getprop","ro.kernel.qemu")=="1"
+assert os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("CI")=="true" and shell("getprop","ro.kernel.qemu")=="1"
 assert shell("getprop","ro.build.version.sdk")=="35"
 # Dedicated CI emulator only; set synthetic fixture state before any app process exists.
 adb("install","-r","app/build/outputs/apk/debug/app-debug.apk")
