@@ -190,6 +190,7 @@ actor RouteLog {
     private let testURL: URL?
     init(url: URL?=nil) {testURL=url}
     private var handle: OpaquePointer?
+    private var revision: UInt64=0
     private func db() throws -> OpaquePointer {
         if let handle {return handle}
         let folder=try FileManager.default.url(for:.applicationSupportDirectory,in:.userDomainMask,appropriateFor:nil,create:true)
@@ -222,6 +223,7 @@ actor RouteLog {
                 guard result==SQLITE_DONE else {throw LogError.storage}
             }
             if rows.count>1 && sqlite3_exec(db,"COMMIT",nil,nil,nil) != SQLITE_OK {throw LogError.storage}
+            if !rows.isEmpty {revision &+= 1}
         } catch {
             if rows.count>1 {sqlite3_exec(db,"ROLLBACK",nil,nil,nil)}
             throw error
@@ -245,8 +247,86 @@ actor RouteLog {
     func export(_ range: Period,places: [Place]) throws -> Data {
         try JSONEncoder().encode(RouteFile(load(range),places:places))
     }
+    struct DeletionPreview: Equatable {
+        let period: Period
+        let session: Int64?
+        let count: Int64
+        fileprivate let revision: UInt64
+    }
+    private func deletionCount(_ db: OpaquePointer,_ period: Period,_ session: Int64?) throws -> Int64 {
+        var q: OpaquePointer?
+        let filter=session==nil ? "" : " AND s=?"
+        guard sqlite3_prepare_v2(db,"SELECT count(*) FROM fixes WHERE t>=? AND t<?"+filter,-1,&q,nil)==SQLITE_OK else {throw LogError.storage}
+        defer {sqlite3_finalize(q)}
+        sqlite3_bind_int64(q,1,period.start.ms);sqlite3_bind_int64(q,2,period.end.ms)
+        if let session {sqlite3_bind_int64(q,3,session)}
+        guard sqlite3_step(q)==SQLITE_ROW else {throw LogError.storage}
+        return sqlite3_column_int64(q,0)
+    }
+    func previewDeletion(_ period: Period,session: Int64?=nil) throws -> DeletionPreview {
+        guard period.start.ms<period.end.ms else {throw LogError.invalid}
+        return DeletionPreview(period:period,session:session,count:try deletionCount(db(),period,session),revision:revision)
+    }
+    func delete(_ preview: DeletionPreview) throws -> Int64 {
+        let db=try db(),p=preview.period
+        guard p.start.ms<p.end.ms,revision==preview.revision,
+              try deletionCount(db,p,preview.session)==preview.count else {throw LogError.invalid}
+        // The actor serializes all writes. A transaction also makes the
+        // deletion and the new route breaks all-or-nothing.
+        guard sqlite3_exec(db,"BEGIN IMMEDIATE",nil,nil,nil)==SQLITE_OK else {throw LogError.storage}
+        do {
+            var select: OpaquePointer?
+            let filter=preview.session==nil ? "" : " AND s=?"
+            guard sqlite3_prepare_v2(db,"SELECT DISTINCT s FROM fixes WHERE t>=? AND t<?"+filter,-1,&select,nil)==SQLITE_OK else {throw LogError.storage}
+            defer {sqlite3_finalize(select)}
+            sqlite3_bind_int64(select,1,p.start.ms);sqlite3_bind_int64(select,2,p.end.ms)
+            if let session=preview.session {sqlite3_bind_int64(select,3,session)}
+            var sessions=[Int64]()
+            while true {
+                let step=sqlite3_step(select)
+                if step==SQLITE_DONE {break}
+                guard step==SQLITE_ROW else {throw LogError.storage}
+                sessions.append(sqlite3_column_int64(select,0))
+            }
+            var remove: OpaquePointer?
+            guard sqlite3_prepare_v2(db,"DELETE FROM fixes WHERE t>=? AND t<?"+filter,-1,&remove,nil)==SQLITE_OK else {throw LogError.storage}
+            defer {sqlite3_finalize(remove)}
+            sqlite3_bind_int64(remove,1,p.start.ms);sqlite3_bind_int64(remove,2,p.end.ms)
+            if let session=preview.session {sqlite3_bind_int64(remove,3,session)}
+            guard sqlite3_step(remove)==SQLITE_DONE,Int64(sqlite3_changes(db))==preview.count else {throw LogError.invalid}
+            for session in sessions {try markNextBreak(db,session:session,from:p.end.ms)}
+            guard sqlite3_exec(db,"COMMIT",nil,nil,nil)==SQLITE_OK else {throw LogError.storage}
+            if preview.count>0 {revision &+= 1}
+            return preview.count
+        } catch {
+            sqlite3_exec(db,"ROLLBACK",nil,nil,nil)
+            throw error
+        }
+    }
+    private func markNextBreak(_ db: OpaquePointer,session: Int64,from: Int64) throws {
+        var read: OpaquePointer?
+        guard sqlite3_prepare_v2(db,"SELECT payload FROM fixes WHERE s=? AND t>=? ORDER BY t LIMIT 1",-1,&read,nil)==SQLITE_OK else {throw LogError.storage}
+        defer {sqlite3_finalize(read)}
+        sqlite3_bind_int64(read,1,session);sqlite3_bind_int64(read,2,from)
+        let step=sqlite3_step(read)
+        if step==SQLITE_DONE {return}
+        guard step==SQLITE_ROW,let base=sqlite3_column_blob(read,0) else {throw LogError.storage}
+        var point=try JSONDecoder().decode(Point.self,from:Data(bytes:base,count:Int(sqlite3_column_bytes(read,0))))
+        point.segmentStart=true;point.breakBefore=true
+        let data=try JSONEncoder().encode(point)
+        var update: OpaquePointer?
+        guard sqlite3_prepare_v2(db,"UPDATE fixes SET payload=? WHERE s=? AND t=?",-1,&update,nil)==SQLITE_OK else {throw LogError.storage}
+        defer {sqlite3_finalize(update)}
+        sqlite3_bind_int64(update,2,session);sqlite3_bind_int64(update,3,point.timestampMs)
+        let result=data.withUnsafeBytes {bytes -> Int32 in
+            guard sqlite3_bind_blob(update,1,bytes.baseAddress,Int32(bytes.count),nil)==SQLITE_OK else {return SQLITE_ERROR}
+            return sqlite3_step(update)
+        }
+        guard result==SQLITE_DONE,sqlite3_changes(db)==1 else {throw LogError.storage}
+    }
     func erase() throws {
         guard sqlite3_exec(try db(),"DELETE FROM fixes",nil,nil,nil)==SQLITE_OK else {throw LogError.storage}
+        revision &+= 1
     }
     deinit {sqlite3_close(handle)}
 }

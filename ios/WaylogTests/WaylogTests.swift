@@ -182,6 +182,35 @@ final class WaylogTests:XCTestCase {
         XCTAssertNil([Point]().nearest(to:target))
         XCTAssertEqual([p(0,179.98),p(5,-179.9999)].nearest(to:target),1)
     }
+    func testSelectiveDeletionRejectsStaleAndPreservesOtherSession() async throws {
+        let folder=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+        defer {try? FileManager.default.removeItem(at:folder)}
+        let db=RouteLog(url:folder.appendingPathComponent("test.sqlite"))
+        let a=p(0,0),b=p(5,0.0001),c=p(10,0.0002)
+        var other=b;other.sessionId=2;other.longitude=0.1
+        try await db.append([a,b,c,other])
+        let period=Period(start:b.date,end:c.date,title:"Slice")
+        let stale=try await db.previewDeletion(period,session:1)
+        try await db.append([p(15,0.0003)])
+        do { _ = try await db.delete(stale);XCTFail("Stale preview accepted") }
+        catch {}
+        let preview=try await db.previewDeletion(period,session:1)
+        XCTAssertEqual(preview.count,1)
+        let count=try await db.delete(preview)
+        XCTAssertEqual(count,1)
+        let rows=try await db.load(.all)
+        XCTAssertTrue(rows.contains(where:{$0.id==other.id}))
+        XCTAssertFalse(rows.contains(where:{$0.id==b.id}))
+        XCTAssertEqual(rows.first(where:{$0.id==c.id})?.breakBefore,true)
+        let all=try await db.previewDeletion(.init(start:a.date,end:c.date,title:"Half-open"))
+        XCTAssertEqual(all.count,2)
+        _=try await db.delete(all)
+        let after=try await db.load(.all)
+        XCTAssertEqual(after.count,2)
+        XCTAssertEqual(after.first?.id,c.id)
+    }
+
     func testStoredExportPreservesLocalTimeAndPrivacyGap() async throws {
         let folder=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)

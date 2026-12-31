@@ -31,4 +31,6 @@ Settings → Display → Appearance offers System (default), Light and Dark. The
 
 ## Measurement units
 
+Settings → Delete selected dates and Explore → continuous trips → Delete trip GPS points require preview and confirmation. Existing exported files remain. [History import and deletion](../docs/history-import.md) documents Android-only route file imports and undo.
+
 Settings → Display → Measurement units switches between Metric (km, km/h, m) and Standard (mi, mph, ft). Metric is the default. GPS and zone data remain meters and meters per second; weather keeps its own units.

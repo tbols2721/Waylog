@@ -103,7 +103,8 @@ struct ExploreView:View {
                     NavigationLink("Checkpoints & places"){rules}
                 }
             }.navigationTitle("Explore").toolbar{Button("Done"){done()}}
-                .task {
+                .task(id:log.generationShown) {
+                    loading=true
                     let rows=log.points,places=log.allPlaces,p=reference
                     let report=await Task.detached {Analysis(rows,places:places)}.value
                     info=report;events=await Task.detached {Atlas.events(near:p)}.value;loading=false
@@ -159,8 +160,11 @@ struct ExploreView:View {
     }
     var trips:some View {
         List(info.trips.reversed()){trip in
-            Button {show(trip)} label:{
-                VStack(alignment:.leading){Text(trip.first.date.formatted());Text(distanceText(trip.distance,units:log.units)+" · "+elapsedText(trip.duration)).font(.subheadline)}
+            VStack(alignment:.leading) {
+                Button {show(trip)} label:{
+                    VStack(alignment:.leading){Text(trip.first.date.formatted());Text(distanceText(trip.distance,units:log.units)+" · "+elapsedText(trip.duration)).font(.subheadline)}
+                }.buttonStyle(.plain)
+                NavigationLink("Delete trip GPS points…"){HistoryDeletionView(trip:trip)}.disabled(log.recording)
             }
         }.navigationTitle("Continuous trips")
     }
