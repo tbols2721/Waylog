@@ -75,6 +75,7 @@ final class Recorder: NSObject,ObservableObject,@preconcurrency CLLocationManage
     @Published var selected: Point?
     @Published var latest: Point?
     @Published var guide: Direction?
+    @Published var reference: PlannedReference?
     @Published var places=[Place]() {didSet {store("places",places);inside.removeAll()}}
     @Published private(set) var home:HomePlace?
     @Published private(set) var homeUnavailable=false
@@ -172,7 +173,7 @@ final class Recorder: NSObject,ObservableObject,@preconcurrency CLLocationManage
         }
     }
     func stop() {
-        pending=false;recording=false;fixPolicy.stop();status="Stopped";guide=nil;previous=nil;latest=nil;inside.removeAll()
+        pending=false;recording=false;fixPolicy.stop();status="Stopped";guide=nil;reference=nil;previous=nil;latest=nil;inside.removeAll()
         manager.stopUpdatingLocation();manager.allowsBackgroundLocationUpdates=false
         pedometer();batteryEnd();UIDevice.current.isBatteryMonitoringEnabled=false
     }
@@ -187,7 +188,7 @@ final class Recorder: NSObject,ObservableObject,@preconcurrency CLLocationManage
     func locationManager(_ manager: CLLocationManager,didFailWithError error:Error) {
         if (error as? CLError)?.code == .denied {
             if recording {stopForAuthorization()} else {stop()}
-        } else if recording {status="Finding GPS"}
+        } else if recording {status="Finding GPS";reference?.reset()}
     }
     func locationManager(_ manager: CLLocationManager,didUpdateLocations locations:[CLLocation]) {
         guard recording else {return}
@@ -200,7 +201,7 @@ final class Recorder: NSObject,ObservableObject,@preconcurrency CLLocationManage
             case .notAuthorized: stopForAuthorization();return
             case .privateZone:
                 status="Private zone";previous=nil;latest=nil;inside.removeAll()
-                if !pausedForZone {pausedForZone=true;pedometer();guide=nil}
+                if !pausedForZone {pausedForZone=true;pedometer();guide=nil;reference?.reset()}
                 continue
             case let .accepted(sample,duration):
                 point=sample;elapsed=duration
@@ -230,6 +231,10 @@ final class Recorder: NSObject,ObservableObject,@preconcurrency CLLocationManage
                     notify((now ? "Arrived at ":"Left ")+place.name)
                 }
                 inside[place.id]=now
+            }
+            let continuous=previous.map{point.joins($0)} ?? false
+            if reference?.sample(point,continuous:continuous)==true {
+                notify("You appear to be away from your reference route. Check when safe.")
             }
             previous=point;latest=point;status="Recording";guide?.update(point,units:units)
             if range.title=="Today" && point.date>=range.end {load(.recent())}

@@ -4,6 +4,31 @@ import CryptoKit
 @testable import Waylog
 
 final class WaylogTests:XCTestCase {
+    func testDayExplorerSeeksGapsAndMeasuresConnectedVisitsOnly() async throws {
+        let folder=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+        defer {try? FileManager.default.removeItem(at:folder)}
+        let db=RouteLog(url:folder.appendingPathComponent("synthetic.sqlite"))
+        let base:Int64=1_100_000_000_000
+        func p(_ t:Int64,_ lat:Double=12,_ s:Int64=1)->Point{
+            Point(sessionId:s,timestampMs:base+t,latitude:lat,longitude:0)
+        }
+        let lab=Place(name:"Quartz",point:p(0),radius:20,privacy:0,reminder:0)
+        let hidden=HomePlace(address:"Synthetic street",latitude:13,longitude:0).place
+        try await db.append([p(-120_000_000_000),p(0),p(5000),p(10000,13),p(15000),p(85000),p(90000,12,2),p(95000,12,2)])
+        let prior=try await db.recordedDate(before:Date(ms:base))
+        XCTAssertEqual(prior?.ms,base-120_000_000_000)
+        let r=try await db.readDay(.init(start:Date(ms:base),end:Date(ms:base+100000),title:"Synthetic"),places:[lab,hidden])
+        XCTAssertEqual(r.samples,6);XCTAssertEqual(r.breaks,3);XCTAssertEqual(r.seconds,10)
+        XCTAssertEqual(r.visits.count,1);XCTAssertEqual(r.visits.first?.episodes,4)
+        XCTAssertEqual(r.visits.first?.seconds,10);XCTAssertEqual(r.activities["Stationary"],2)
+        XCTAssertTrue(r.matches("quARtz"));XCTAssertTrue(r.matches("Stationary"));XCTAssertFalse(r.matches("home"));XCTAssertFalse(r.matches("Synthetic street"))
+        var c=Calendar(identifier:.gregorian);c.timeZone=TimeZone(identifier:"America/Chicago")!
+        for (month,day,hours) in [(3,10,23),(11,3,25)] {
+            let d=c.date(from:.init(year:2024,month:month,day:day))!,w=ObservedDay.range(d,calendar:c)
+            XCTAssertEqual(w.end.timeIntervalSince(w.start),Double(hours*3600))
+        }
+    }
     func testHomeIsDeviceLocalAndPrivacyUsesExistingRouteRules() throws {
         // Only the disposable CI simulator's keychain and fictional coordinates.
         try HomePlace.save(nil)
@@ -182,6 +207,35 @@ final class WaylogTests:XCTestCase {
         XCTAssertNil([Point]().nearest(to:target))
         XCTAssertEqual([p(0,179.98),p(5,-179.9999)].nearest(to:target),1)
     }
+    func testSelectiveDeletionRejectsStaleAndPreservesOtherSession() async throws {
+        let folder=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+        defer {try? FileManager.default.removeItem(at:folder)}
+        let db=RouteLog(url:folder.appendingPathComponent("test.sqlite"))
+        let a=p(0,0),b=p(5,0.0001),c=p(10,0.0002)
+        var other=b;other.sessionId=2;other.longitude=0.1
+        try await db.append([a,b,c,other])
+        let period=Period(start:b.date,end:c.date,title:"Slice")
+        let stale=try await db.previewDeletion(period,session:1)
+        try await db.append([p(15,0.0003)])
+        do { _ = try await db.delete(stale);XCTFail("Stale preview accepted") }
+        catch {}
+        let preview=try await db.previewDeletion(period,session:1)
+        XCTAssertEqual(preview.count,1)
+        let count=try await db.delete(preview)
+        XCTAssertEqual(count,1)
+        let rows=try await db.load(.all)
+        XCTAssertTrue(rows.contains(where:{$0.id==other.id}))
+        XCTAssertFalse(rows.contains(where:{$0.id==b.id}))
+        XCTAssertEqual(rows.first(where:{$0.id==c.id})?.breakBefore,true)
+        let all=try await db.previewDeletion(.init(start:a.date,end:c.date,title:"Half-open"))
+        XCTAssertEqual(all.count,2)
+        _=try await db.delete(all)
+        let after=try await db.load(.all)
+        XCTAssertEqual(after.count,2)
+        XCTAssertEqual(after.first?.id,c.id)
+    }
+
     func testStoredExportPreservesLocalTimeAndPrivacyGap() async throws {
         let folder=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
@@ -249,5 +303,23 @@ final class WaylogTests:XCTestCase {
         XCTAssertNil(box.range(of:payload))
         XCTAssertFalse(Atlas.borders(1900).lines.isEmpty)
         XCTAssertTrue(Atlas.events(near:nil).contains{$0.year==1893})
+    }
+}
+
+extension WaylogTests {
+    func testOfflineReferenceUntimedGPXAndAccuracyRules() throws {
+        let xml="<gpx><rte><rtept lat='0' lon='179'/><rtept lat='0' lon='-179'/></rte></gpx>"
+        let coords=try ReferenceGPX.read(Data(xml.utf8))
+        XCTAssertEqual(coords.count,2)
+        XCTAssertThrowsError(try ReferenceGPX.read(Data(("<!DOCTYPE gpx>"+xml).utf8)))
+        XCTAssertThrowsError(try ReferenceGPX.read(Data(xml.replacingOccurrences(of:"</gpx>",with:"<rte/></gpx>").utf8)))
+        var r=try PlannedReference(coords,alerts:true)
+        XCTAssertEqual(r.meters(.init(lat:0,lon:180)),0,accuracy:1)
+        XCTAssertEqual(r.meters(.init(lat:0,lon:178)),111195,accuracy:5)
+        var f=Point(sessionId:1,timestampMs:1000,latitude:0.003,longitude:179.5,accuracyMeters:5)
+        XCTAssertFalse(r.sample(f,continuous:false))
+        f.timestampMs+=6000;f.accuracyMeters=75;XCTAssertFalse(r.sample(f,continuous:true));XCTAssertNil(r.distance)
+        f.timestampMs+=1000;f.accuracyMeters=5;XCTAssertFalse(r.sample(f,continuous:true))
+        f.timestampMs+=6000;XCTAssertTrue(r.sample(f,continuous:true));XCTAssertFalse(r.sample(f,continuous:true))
     }
 }

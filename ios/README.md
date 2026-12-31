@@ -29,6 +29,14 @@ Historical map and event data sources and terms are in [SOURCES.txt](../viewer/d
 
 Settings → Display → Appearance offers System (default), Light and Dark. The choice stays local. The standard map uses the native color scheme; satellite imagery keeps its colors. ’80s neon mode is still available in Explore and uses its own dark style. Choosing a standard appearance turns it off.
 
+## Selective history deletion
+
+Settings → Delete selected dates and Explore → continuous trips → Delete trip GPS points require preview and confirmation. Existing exported files remain. [History import and deletion](../docs/history-import.md) documents Android-only route file imports and undo.
+
 ## Measurement units
 
 Settings → Display → Measurement units switches between Metric (km, km/h, m) and Standard (mi, mph, ft). Metric is the default. GPS and zone data remain meters and meters per second; weather keeps its own units.
+
+**Offline reference routes:** Open **Explore → Offline reference route** to preview one local UTF-8 GPX route or track segment, a recorded segment, or a previously saved reference. A tile-free sketch works without connectivity. Save/replace one protected reference if wanted; its directory is excluded from device backup. Off-route alerts are opt-in, wait for repeated readings beyond a 100 m corridor, and ignore missing or poor accuracy. A reference never starts recording. This is not obstacle-aware navigation. Reference coordinates are not added to recording history.
+
+**Recording profiles:** In **Settings → Precise GPS → Recording profiles**, choose Walking (10 s), Driving (3 s), or Travel (15 s), or save the current interval into a profile. Apply a profile while recording is stopped; it never starts GPS. iPhone uses fixed target intervals, not Android's adaptive setting. The operating system controls actual delivery.

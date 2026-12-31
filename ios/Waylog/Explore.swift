@@ -81,6 +81,7 @@ struct ExploreView:View {
                 }
                 if loading {ProgressView("Studying the selected period…")}
                 Section("Movement intelligence") {
+                    NavigationLink("Day explorer"){DayExplorerView(closeMapOverlay:{done()})}
                     NavigationLink("Travel patterns"){movement}
                     NavigationLink("Exploration atlas"){atlas}
                     NavigationLink("Trips · \(info.trips.count)"){trips}
@@ -92,6 +93,7 @@ struct ExploreView:View {
                     Text("Pick a point on the reference segment. Start tracking near its beginning for ghost mode, or at its end to retrace. Bearings are straight lines and do not account for obstacles.").font(.footnote)
                 }
                 Section("GPS & environment") {
+                    NavigationLink("Offline reference route"){ReferenceScreen(segment:segment)}
                     Button("3D terrain replay"){tilt=true;focus=reference;done()}.disabled(reference==nil)
                     Text("Use the play button on the tilted map. Apple Maps terrain varies by area.").font(.footnote)
                     NavigationLink("Elevation profile"){profile}
@@ -103,7 +105,8 @@ struct ExploreView:View {
                     NavigationLink("Checkpoints & places"){rules}
                 }
             }.navigationTitle("Explore").toolbar{Button("Done"){done()}}
-                .task {
+                .task(id:log.generationShown) {
+                    loading=true
                     let rows=log.points,places=log.allPlaces,p=reference
                     let report=await Task.detached {Analysis(rows,places:places)}.value
                     info=report;events=await Task.detached {Atlas.events(near:p)}.value;loading=false
@@ -159,8 +162,11 @@ struct ExploreView:View {
     }
     var trips:some View {
         List(info.trips.reversed()){trip in
-            Button {show(trip)} label:{
-                VStack(alignment:.leading){Text(trip.first.date.formatted());Text(distanceText(trip.distance,units:log.units)+" · "+elapsedText(trip.duration)).font(.subheadline)}
+            VStack(alignment:.leading) {
+                Button {show(trip)} label:{
+                    VStack(alignment:.leading){Text(trip.first.date.formatted());Text(distanceText(trip.distance,units:log.units)+" · "+elapsedText(trip.duration)).font(.subheadline)}
+                }.buttonStyle(.plain)
+                NavigationLink("Delete trip GPS points…"){HistoryDeletionView(trip:trip)}.disabled(log.recording)
             }
         }.navigationTitle("Continuous trips")
     }

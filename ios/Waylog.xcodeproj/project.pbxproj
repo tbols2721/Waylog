@@ -10,12 +10,14 @@
 		0F2B72C0339DEA962F9B709A /* WaylogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 680EC16A600079A68EA70698 /* WaylogTests.swift */; };
 		A00100000000000000000001 /* AppearanceUITest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00100000000000000000002 /* AppearanceUITest.swift */; };
 		2C497906A50681D90D850465 /* Explore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A321AC614931BD3C37FD017 /* Explore.swift */; };
+		BB7100000000000000000011 /* ReferenceRoutes.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB7100000000000000000012 /* ReferenceRoutes.swift */; };
 		54C470636161E1AA93E1995A /* Recorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = C17DA56DE035B0381FA04078 /* Recorder.swift */; };
 		561975458B1644824EF3EC3C /* data in Resources */ = {isa = PBXBuildFile; fileRef = 2B4E2BC14196094941F640C1 /* data */; };
 		6376E584C3F5B200CF913631 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96A0C8A6A53699DCBEE2BD0F /* Models.swift */; };
 		7A5FE0C50731B5B63C05A6C1 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 56FAA775FF2DE360DD7B1FF2 /* Foundation.framework */; };
 		A0010000000000000000000E /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 56FAA775FF2DE360DD7B1FF2 /* Foundation.framework */; };
 		7B7FC052789EEFC550B95045 /* Analysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = B04BE3A2B8CD0DA60CB42811 /* Analysis.swift */; };
+		0AA121F3F5714BBAA0000001 /* DayExplorer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AA121F3F5714BBAA0000002 /* DayExplorer.swift */; };
 		893EA70979B250ECCA880AB0 /* PrivateArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D7166C1AC0B7B9A47BAFD87 /* PrivateArchive.swift */; };
 		9E6DA534D5C57906D68F33BE /* WaylogApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3AFCA855CD4B482ED1FFC54 /* WaylogApp.swift */; };
 		A8F2AADAE929B2D8D4672E00 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 9D99BB5EEB5B2DFEAC00082A /* Assets.xcassets */; };
@@ -44,6 +46,7 @@
 /* Begin PBXFileReference section */
 		21E2E13A77D1D5A923E93477 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		2A321AC614931BD3C37FD017 /* Explore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Explore.swift; sourceTree = "<group>"; };
+		BB7100000000000000000012 /* ReferenceRoutes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ReferenceRoutes.swift; sourceTree = "<group>"; };
 		2B4E2BC14196094941F640C1 /* data */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; name = data; path = ../viewer/data; sourceTree = "<group>"; };
 		4D7166C1AC0B7B9A47BAFD87 /* PrivateArchive.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PrivateArchive.swift; sourceTree = "<group>"; };
 		56FAA775FF2DE360DD7B1FF2 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
@@ -54,6 +57,7 @@
 		96A0C8A6A53699DCBEE2BD0F /* Models.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		9D99BB5EEB5B2DFEAC00082A /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B04BE3A2B8CD0DA60CB42811 /* Analysis.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Analysis.swift; sourceTree = "<group>"; };
+		0AA121F3F5714BBAA0000002 /* DayExplorer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DayExplorer.swift; sourceTree = "<group>"; };
 		C17DA56DE035B0381FA04078 /* Recorder.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Recorder.swift; sourceTree = "<group>"; };
 		D0F288117A72505F5267FFD8 /* Settings.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
 		D4ABDA422DC2ED2993AD2789 /* Waylog.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Waylog.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -117,7 +121,9 @@
 			isa = PBXGroup;
 			children = (
 				B04BE3A2B8CD0DA60CB42811 /* Analysis.swift */,
+				0AA121F3F5714BBAA0000002 /* DayExplorer.swift */,
 				2A321AC614931BD3C37FD017 /* Explore.swift */,
+				BB7100000000000000000012 /* ReferenceRoutes.swift */,
 				96A0C8A6A53699DCBEE2BD0F /* Models.swift */,
 				4D7166C1AC0B7B9A47BAFD87 /* PrivateArchive.swift */,
 				C17DA56DE035B0381FA04078 /* Recorder.swift */,
@@ -285,7 +291,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				7B7FC052789EEFC550B95045 /* Analysis.swift in Sources */,
+				0AA121F3F5714BBAA0000001 /* DayExplorer.swift in Sources */,
 				2C497906A50681D90D850465 /* Explore.swift in Sources */,
+				BB7100000000000000000011 /* ReferenceRoutes.swift in Sources */,
 				6376E584C3F5B200CF913631 /* Models.swift in Sources */,
 				893EA70979B250ECCA880AB0 /* PrivateArchive.swift in Sources */,
 				54C470636161E1AA93E1995A /* Recorder.swift in Sources */,

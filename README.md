@@ -17,6 +17,12 @@ The screenshots and [sample JSON file](examples/simulated-route.json) use simula
 
 Extract the entire folder on a Mac. Open **ios/Waylog.xcodeproj** and select the Waylog scheme. The project supports the iPhone simulator. A phone install needs Apple signing in Xcode. The instructions below describe the Android version.
 
+### iPhone: browse and search recorded days
+
+Open **Explore → Day explorer**. Select a local date, use the week ribbon, or search recorded days by **saved place name** or **estimated segment activity** (for example, Walking). Each search page checks up to 14 recorded days, skipping empty years with the local database index. Android journal notes are not on the iPhone and are not searched.
+
+The daily view shows samples, distance, connected time, unknown time, estimated segments and observed visits. Private zones, missing intervals and separate sessions do not add dwell. A single sample at a place adds one visit but zero time. Two overlapping places may both count an interval; visits spanning midnight are split. Reading history neither starts recording nor sends it anywhere.
+
 ## Install on Android
 
 1. In GitHub, open **[Releases](https://github.com/tbols2721/Waylog/releases/latest)** and select **Waylog.apk** under **Assets**. The download link at the top goes straight to the APK. If the GitHub app cannot open the download, open the same link in your browser.
