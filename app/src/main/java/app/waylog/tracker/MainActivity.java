@@ -469,6 +469,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
                 Uri uri=data.getData();
                 guard.afterUnlock(()->{
                     if (request==OfflineMap.PICK) offline.install(uri);
+                    else if (request==ReferencePanel.PICK) field.routes.open(uri);
                     else if (request==Journal.PHOTO) journal.photo(uri);
                     else this.data.result(request,uri);
                 });

@@ -17,10 +17,14 @@ final class FieldPanel extends FieldLayers {
     private Fix gateStart;
     private SatellitePanel sky;
     TerrainPanel terrain;
+    final ReferencePanel routes;
+    private org.osmdroid.views.overlay.Polyline referenceLine;
 
     FieldPanel(MainActivity activity) {
         super(activity);
+        routes=new ReferencePanel(a,this);
         guide=a.app.guidance;
+        drawReference();
         a.screen.overlay.field=this;
     }
 
@@ -41,6 +45,7 @@ final class FieldPanel extends FieldLayers {
         s.option("Ghost mode","Race a recorded segment from its start",R.drawable.ic_playback,
                 guide!=null && guide.mode==Guide.Mode.GHOST,()->reference(Guide.Mode.GHOST));
         s.line("Advanced GPS",true);
+        s.option("Reference route","Compare your GPS position to an offline planned route",R.drawable.ic_route,false,routes::show);
         s.option("Breadcrumbs","Retrace a continuous segment offline",R.drawable.ic_route,false,()->reference(Guide.Mode.BACK));
         s.option("Elevation & 3D replay","Altitude, grade, climbs and terrain",R.drawable.ic_peak,false,
                 ()->new TerrainPanel(a).show());
@@ -68,8 +73,22 @@ final class FieldPanel extends FieldLayers {
                 a.app.status==WaylogApp.Status.OFF?"Start tracking to guide · Tap for options":guide.message);
         redraw();
     }
-    private void guide(Guide next) {
+    private void drawReference() {
+        var overlays=a.screen.map.getOverlays();
+        if(referenceLine!=null){overlays.remove(referenceLine);referenceLine=null;}
+        if(guide==null || guide.reference==null)return;
+        referenceLine=new org.osmdroid.views.overlay.Polyline(a.screen.map);
+        var shape=new ArrayList<GeoPoint>(guide.path.size());
+        for(var f:guide.path)shape.add(new GeoPoint(f.lat,f.lon));
+        referenceLine.setPoints(shape);
+        referenceLine.getOutlinePaint().setColor(0xffbd6199);
+        referenceLine.getOutlinePaint().setStrokeWidth(4*dp);
+        referenceLine.setOnClickListener((polyline,map,event)->false);
+        overlays.add(0,referenceLine);
+    }
+    void guide(Guide next) {
         guide=a.app.guidance=next;
+        drawReference();
         if (next!=null && a.app.status==WaylogApp.Status.RECORDING && a.app.current!=null)
             next.update(a.app.current);
         updateGuide();
