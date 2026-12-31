@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import MapKit
 import UniformTypeIdentifiers
 import CoreMotion
@@ -13,6 +14,32 @@ enum Appearance: String, CaseIterable, Hashable {
     }
 }
 
+// Apply appearance at the native window so all sheets and system controls
+// inherit it. Setting .unspecified really removes the app override instead
+// of leaving a prior explicit SwiftUI color-scheme preference in the window.
+private struct WindowAppearance: UIViewRepresentable {
+    let scheme: ColorScheme?
+
+    final class Anchor: UIView {
+        var style: UIUserInterfaceStyle = .unspecified
+        func apply() {
+            if let window, window.overrideUserInterfaceStyle != style {
+                window.overrideUserInterfaceStyle = style
+            }
+        }
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            apply()
+        }
+    }
+
+    func makeUIView(context: Context) -> Anchor { Anchor() }
+    func updateUIView(_ view: Anchor, context: Context) {
+        view.style = scheme == .dark ? .dark : scheme == .light ? .light : .unspecified
+        view.apply()
+    }
+}
+
 @main
 struct WaylogApp: App {
     @StateObject private var log=Recorder()
@@ -21,7 +48,9 @@ struct WaylogApp: App {
     @Environment(\.scenePhase) private var phase
     var body: some Scene {
         WindowGroup {
-            RouteView().environmentObject(log).preferredColorScheme(appearance.scheme(neon:neon))
+            RouteView().environmentObject(log)
+                .background(WindowAppearance(scheme:appearance.scheme(neon:neon))
+                    .frame(width:0,height:0).allowsHitTesting(false).accessibilityHidden(true))
                 .onChange(of:phase) { _,next in
                     if next == .active {
                         if log.range.title=="Today" && log.range != Period.recent() { log.load(.recent()) }

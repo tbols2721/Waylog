@@ -77,9 +77,15 @@ jobs:
           done
           # System mode was restored by the UI test. Exercise the running app's
           # system appearance change with only the synthetic route.
+          swiftc scripts/check-appearance-ios.swift -o "$RUNNER_TEMP/check-appearance"
+          "$RUNNER_TEMP/check-appearance" "$RUNNER_TEMP/iPhone.png" light
           xcrun simctl ui "$SIMULATOR" appearance dark
-          sleep 5
-          xcrun simctl io "$SIMULATOR" screenshot "$RUNNER_TEMP/iPhone-dark.png"
+          for delay in 3 5 10 10; do
+            sleep "$delay"
+            xcrun simctl io "$SIMULATOR" screenshot "$RUNNER_TEMP/iPhone-dark.png"
+            if "$RUNNER_TEMP/check-appearance" "$RUNNER_TEMP/iPhone-dark.png" dark; then break; fi
+          done
+          "$RUNNER_TEMP/check-appearance" "$RUNNER_TEMP/iPhone-dark.png" dark
           xcrun simctl ui "$SIMULATOR" appearance light
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
