@@ -44,7 +44,6 @@ final class Ui {
         RED=retro?0xffff5995:dark?0xffff8794:0xffca3035;
         GREEN=retro?0xff69ffb7:dark?0xff76d7a1:0xff269657;
         WHITE=retro?0xff201939:dark?0xff1c2430:Color.WHITE;
-        Appearance.bars(activity,dark,WHITE);
     }
 
     int dp(float value) { return Math.round(value * density); }
