@@ -11,10 +11,18 @@ def wait(f,sec=35):
     while time.monotonic()<until:
         if f():return
         time.sleep(1)
+    print("UI before failure:",ui(),flush=True)
+    print("Services:",shell("dumpsys","activity","services",P),flush=True)
+    print("Waylog crash log:",shell("logcat","-b","crash","-d","-t","60"),flush=True)
     raise AssertionError("timed out waiting for "+str(f))
+def ui():
+    shell("uiautomator","dump","/data/local/tmp/waylog-ci-ui.xml")
+    return adb("exec-out","cat","/data/local/tmp/waylog-ci-ui.xml").decode()
+def shows(text):
+    return ('text="'+text+'"') in ui()
 def choose(what):
     def tap():
-        r=shell("uiautomator","dump","/dev/tty")
+        r=ui()
         try: tree=ET.fromstring(r[r.index("<?xml"):r.rindex("</hierarchy>")+12])
         except (ValueError,ET.ParseError):return False
         for n in tree.iter("node"):
@@ -67,7 +75,7 @@ shell("pm","clear",P)
 for perm in ("ACCESS_COARSE_LOCATION","ACCESS_FINE_LOCATION","POST_NOTIFICATIONS","ACCESS_BACKGROUND_LOCATION"):
     shell("pm","grant",P,"android.permission."+perm)
 shell("run-as",P,"mkdir","-p","shared_prefs")
-adb("shell","-T","run-as",P,"sh","-c","'cat > shared_prefs/waylog.xml'",data=b'<map><boolean name="offline" value="true"/><boolean name="resume" value="true"/></map>')
+adb("shell","-T","run-as",P,"sh","-c","'cat > shared_prefs/waylog.xml'",data=b'<map><boolean name="offline" value="true"/><boolean name="resume" value="true"/><string name="local.home">{"lat":35,"lon":-97.103,"radius":45,"private":true,"block":true,"address":"Synthetic CI only"}</string></map>')
 launch();geo(-97.01);choose("Start tracking");wait(running);geo(-97.0109);wait(lambda:fixes()>0)
 shell("input","keyevent","KEYCODE_HOME");shell("input","keyevent","KEYCODE_SLEEP")
 wait(lambda:"mWakefulness=Asleep" in shell("dumpsys","power"))
@@ -84,4 +92,14 @@ geo(-97.1);choose("More options");choose("Smart recording");choose("ARM");wait(r
 before=fixes();time.sleep(34);assert fixes()==before,"armed stationary history grew"
 geo(-97.1011);wait(lambda:fixes()>before,75)
 print("PASS: explicit smart arm, idle no writes then movement saves",flush=True)
+geo(-97.103);wait(lambda:shows("Private"),55)
+hiddenCount=fixes();time.sleep(6);assert fixes()==hiddenCount,"Home waiting history grew"
+geo(-97.1046);wait(lambda:shows("Armed"),70)
+before=fixes();geo(-97.1056);wait(lambda:fixes()>before,75)
 launch();choose("Stop tracking");wait(lambda:not running());noWrites("manual smart stop")
+testApk=next(pathlib.Path("app/build/outputs/apk/androidTest/debug").glob("*.apk"))
+adb("install","-r",str(testApk))
+out=shell("am","instrument","-w","-e","smartHome","emulator-fixture","-e","class",
+          "app.waylog.tracker.SmartHomeExportProbe",P+".test/androidx.test.runner.AndroidJUnitRunner")
+assert "OK (1 test)" in out,out
+print("PASS: Home excluded from raw store and no GPX segment bridges it",flush=True)
