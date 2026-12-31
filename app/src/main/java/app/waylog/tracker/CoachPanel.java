@@ -19,7 +19,7 @@ import java.util.List;
 /** Explicit foreground discovery; nearby Bluetooth permission is requested only on user action. */
 @SuppressLint("MissingPermission")
 final class CoachPanel {
-    static final int PERMISSION=79;
+    static final int PERMISSION=182;
     private final MainActivity a;
     private final SharedPreferences prefs;
     CoachPanel(MainActivity a){this.a=a;prefs=Prefs.prefs(a);}
