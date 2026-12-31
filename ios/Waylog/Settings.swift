@@ -94,8 +94,8 @@ struct HistoryDeletionView: View {
                     Text(trip.first.date.formatted()+" through "+trip.last.date.formatted())
                     Text("Only GPS points in this recording session.").font(.footnote)
                 } else {
-                    DatePicker("From",selection:$start,displayedComponents:.date).onChange(of:start){_,_ in preview=nil}
-                    DatePicker("Through",selection:$end,displayedComponents:.date).onChange(of:end){_,_ in preview=nil}
+                    DatePicker("From",selection:$start,displayedComponents:.date).disabled(busy).onChange(of:start){_,_ in preview=nil}
+                    DatePicker("Through",selection:$end,displayedComponents:.date).disabled(busy).onChange(of:end){_,_ in preview=nil}
                     Text("Includes both calendar dates in the device's current time zone.").font(.footnote)
                 }
             }
@@ -133,6 +133,10 @@ struct HistoryDeletionView: View {
                     }
                 }
                 Button("Cancel",role:.cancel){}
+            } message: {
+                if let p=preview {
+                    Text("\(p.count) GPS points from "+p.period.start.formatted()+" to before "+p.period.end.formatted()+". Existing exported files remain.")
+                }
             }
     }
 }

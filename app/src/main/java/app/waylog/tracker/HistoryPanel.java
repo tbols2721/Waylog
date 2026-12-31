@@ -11,7 +11,7 @@ import java.util.Locale;
 /** Standalone local history workflow. Confirmation applies to a precise preview;
  * the database rejects stale previews instead of widening their scope. */
 final class HistoryPanel {
-    private static final int GPX=56,KML=57,CSV=58;
+    static final int GPX=56,KML=57,CSV=58;
     private final MainActivity a;
     private final WaylogApp app;
     HistoryPanel(MainActivity a){this.a=a;app=a.app;}
