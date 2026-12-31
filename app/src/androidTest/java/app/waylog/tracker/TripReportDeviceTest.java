@@ -6,6 +6,8 @@ import android.content.*;
 import android.graphics.Bitmap;
 import android.graphics.pdf.PdfRenderer;
 import android.location.Location;
+import android.net.Uri;
+import android.provider.MediaStore;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -65,7 +67,8 @@ public class TripReportDeviceTest {
         }finally{poster.recycle();}
     }
 
-    @Test public void exportMenuRequiresPreviewApprovalBeforeOpeningLocalFilePicker() throws Exception {
+    @Test @androidx.test.filters.SdkSuppress(minSdkVersion=29)
+    public void exportMenuRequiresPreviewApprovalAndSavesApprovedPdf() throws Exception {
         WaylogApp app=(WaylogApp)context.getApplicationContext();
         var prefs=Prefs.prefs(context);
         String originalPlaces=prefs.getString("places",null),originalHome=prefs.getString(Prefs.HOME,null);
@@ -73,6 +76,14 @@ public class TripReportDeviceTest {
         boolean offline=prefs.getBoolean("offline",false);
         long start=System.currentTimeMillis()-200000;
         TimeRange range=TimeRange.custom(start,start+100001);
+        // A disposable emulator's app-owned Downloads row simulates the URI
+        // returned by Android's local file picker; no real user file is used.
+        ContentValues values=new ContentValues();
+        values.put(MediaStore.Downloads.DISPLAY_NAME,"waylog-synthetic-"+start+".pdf");
+        values.put(MediaStore.Downloads.MIME_TYPE,"application/pdf");
+        values.put(MediaStore.Downloads.IS_PENDING,1);
+        Uri destination=context.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values);
+        assertNotNull(destination);
         try{
             prefs.edit().putString("places","[]").remove(Prefs.HOME).putInt("trim",0).putBoolean("offline",true).commit();
             for(Track.Fix p:points(start)){
@@ -90,14 +101,31 @@ public class TripReportDeviceTest {
                 IntentFilter filter=new IntentFilter(Intent.ACTION_CREATE_DOCUMENT);
                 filter.addCategory(Intent.CATEGORY_OPENABLE);filter.addDataType("application/pdf");
                 Instrumentation.ActivityMonitor monitor=instrumentation.addMonitor(filter,
-                        new Instrumentation.ActivityResult(Activity.RESULT_CANCELED,null),true);
+                        new Instrumentation.ActivityResult(Activity.RESULT_OK,new Intent().setData(destination)),true);
                 try{
                     tap("Save PDF report");
                     for(int i=0;i<40&&monitor.getHits()==0;i++)SystemClock.sleep(250);
                     assertEquals("Only approved preview may launch picker",1,monitor.getHits());
+                    // Returned content URI flows through MainActivity.onActivityResult
+                    // into the real asynchronous writer using the approved bitmap.
+                    for(int i=0;i<60;i++){
+                        instrumentation.waitForIdleSync();
+                        try(ParcelFileDescriptor in=context.getContentResolver().openFileDescriptor(destination,"r")){
+                            if(in!=null&&in.getStatSize()>1000&&!app.exporting)break;
+                        }
+                        SystemClock.sleep(250);
+                    }
+                    try(PdfRenderer renderer=new PdfRenderer(context.getContentResolver().openFileDescriptor(destination,"r"))){
+                        assertEquals(1,renderer.getPageCount());
+                        try(PdfRenderer.Page page=renderer.openPage(0)){
+                            assertEquals(612,page.getWidth());assertEquals(792,page.getHeight());
+                        }
+                    }
+                    assertFalse(app.exporting);
                 }finally{instrumentation.removeMonitor(monitor);}
             }
         }finally{
+            context.getContentResolver().delete(destination,null,null);
             app.store.delete(range);
             prefs.edit().putString("places",originalPlaces).putString(Prefs.HOME,originalHome)
                     .putInt("trim",originalTrim).putBoolean("offline",offline).commit();
