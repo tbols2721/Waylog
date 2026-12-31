@@ -143,6 +143,7 @@ final class PowerPanel {
         s.option("Custom interval", "Choose 1 to 300 seconds", 0, false, this::customInterval);
         TextView gps = s.line("", false);
         s.line("Recording options", true);
+        s.option("Progress & fitness sensors","Optional offline voice, vibration and Bluetooth sensors",0,false,()->new CoachPanel(a).show());
         LinearLayout modes = ui.group();
         s.content.addView(modes, ui.row(WRAP_CONTENT));
         CompoundButton adaptive = toggle(modes, "Adaptive GPS", "Adjusts from 3 to 60 seconds with motion.", () -> {

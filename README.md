@@ -240,3 +240,9 @@ Short trips or weak GPS may not trigger. This is lower-frequency GPS while idle,
 not a promise about battery life or hardware motion detection.
 Only manual recording can resume after an orderly reboot when explicitly enabled
 and background location is granted. Power loss without a shutdown signal fails closed.
+
+### Progress announcements and Bluetooth fitness (Android)
+
+Open **GPS & battery → Progress & fitness sensors** when recording is stopped. Voice and vibration are off by default. Set an optional time interval and distance interval (meters). Voice uses only a compatible installed offline system voice; it does not use a microphone, a network-required voice or location names. Progress advances over connected, accepted fixes, pauses during privacy zones, loss of GPS or smart idle, and starts fresh after a new explicit recording. Turning off extras while recording stops announcements and disconnects the sensor. Automatic reboot recovery does not enable extras.
+
+Choose a nearby compatible Bluetooth LE sensor explicitly. The scan is limited to eight seconds, targets advertised standardized Heart Rate and Cycling Speed & Cadence services, and requires the Android Nearby devices permission (location permission on older Android). At most one selected device is connected while actively recording; heart rate and cadence appear only when the sensor provides valid fresh values. Wheel speed requires your measured wheel circumference. First samples without a previous counter and stale, unsupported, or disconnected sensor values show Unavailable. The sensor name/address/configuration stay on this device, live readings are held only in memory, and no sensor telemetry changes or is exported with GPS records. Physical peripheral compatibility and battery overhead require a real device test; the synthetic unit and emulator tests validate parsing, settings and lifecycle without claiming radio or voice hardware results.

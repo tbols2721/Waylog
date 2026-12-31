@@ -404,6 +404,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if(code==CoachPanel.PERMISSION){guard.afterUnlock(()->new CoachPanel(this).result());return;}
         if (code==Fitness.MOTION || code==Fitness.HEALTH) {
             guard.afterUnlock(()->fitness.result(code));return;
         }

@@ -45,6 +45,18 @@ public final class TrackingService extends Service implements LocationListener {
     private LocationManager gps;
     private NotificationManager notifications;
     private FieldAlerts alerts;
+    private ProgressCoach coach;
+    private BleFitness ble;
+    private boolean extrasAllowed,connectedForeground;
+    private long extrasEpoch;
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener extrasSettings=(p,key)->{
+        if(coach!=null&&!coach.enabled())coach.stop();
+        if(ble!=null&&!ble.selected())ble.stop("Off");
+    };
+    private void pauseExtras(String reason){
+        extrasEpoch++;
+        coach.pause();ble.stop(reason);
+    }
     private long session;
     private long startElapsedNs;
     private long lastElapsedNs;
@@ -68,6 +80,8 @@ public final class TrackingService extends Service implements LocationListener {
         settings=Prefs.prefs(this);
         registerReceiver(shutdownSignal,new android.content.IntentFilter(Intent.ACTION_SHUTDOWN));
         alerts=new FieldAlerts(this);
+        coach=new ProgressCoach(this);ble=new BleFitness(app);
+        settings.registerOnSharedPreferenceChangeListener(extrasSettings);
         stepSensor=new Pedometer(this);
         gps = getSystemService(LocationManager.class);
         notifications = getSystemService(NotificationManager.class);
@@ -108,6 +122,8 @@ public final class TrackingService extends Service implements LocationListener {
                 shutdown();return START_NOT_STICKY;
             }
             smart=ARM.equals(intent.getAction());
+            extrasAllowed=!intent.getBooleanExtra("bootResume",false);
+            coach.start();ble.stop(!extrasAllowed?"Off for automatic resume":ble.selected()?"Waiting for an accepted GPS fix":"Off");
             if (smart && !canShow(this)) {shutdown();return START_NOT_STICKY;}
             settings.edit().remove("resumeFromBoot").apply();
         }
@@ -163,14 +179,28 @@ public final class TrackingService extends Service implements LocationListener {
         if (Build.VERSION.SDK_INT>=29) {
             int types=ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION;
             if (Build.VERSION.SDK_INT>=34 && count) types|=ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH;
+            if(connectedForeground&&ble.wanted())types|=ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE;
             try {startForeground(NOTIFICATION,note,types);}
             catch (SecurityException denied) {
-                count=false;
+                count=false;connectedForeground=false;
                 startForeground(NOTIFICATION,note,ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
             }
         } else startForeground(NOTIFICATION,note);
         app.counting=count && stepSensor.start();
         if (count && !app.counting) app.message("Step sensor unavailable. GPS recording continues.");
+    }
+
+    private boolean activateBleForeground(){
+        if(connectedForeground)return true;
+        if(!ble.wanted())return false;
+        try{
+            if(Build.VERSION.SDK_INT>=29){
+                int types=ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION|ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE;
+                if(Build.VERSION.SDK_INT>=34&&app.counting)types|=ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH;
+                startForeground(NOTIFICATION,notification(app.status),types);
+            }
+            connectedForeground=true;return true;
+        }catch(RuntimeException denied){ble.stop("Bluetooth foreground access unavailable");return false;}
     }
 
     @androidx.annotation.RequiresApi(31)
@@ -235,6 +265,7 @@ public final class TrackingService extends Service implements LocationListener {
     private final Runnable signalTimeout = () -> {
         if (active && app.status == Status.RECORDING) {
             count("outages");
+            pauseExtras("Waiting for GPS");
             update(Status.WAITING);
         }
     };
@@ -265,6 +296,7 @@ public final class TrackingService extends Service implements LocationListener {
         app.main.removeCallbacks(signalTimeout);
         if (hidden) {
             app.current=null;
+            pauseExtras("Private zone · sensors paused");
             stepSensor.reset();
             if (app.guidance!=null) app.guidance.reset();
             alerts.reset();
@@ -289,6 +321,8 @@ public final class TrackingService extends Service implements LocationListener {
                 }
             }
             if (was!=gate.moving) {
+                pauseExtras("Smart recording paused");
+                if(gate.moving)coach.start();
                 previous=null;gap=true;stepSensor.reset();alerts.reset();app.current=null;
                 if (app.guidance!=null) app.guidance.reset();
                 if (gate.moving) session=System.currentTimeMillis();
@@ -338,6 +372,8 @@ public final class TrackingService extends Service implements LocationListener {
         gap = false;
         if (adaptive) adapt(speed, now);
         scheduleTimeout();
+        final long extraGeneration=extrasEpoch;
+        final boolean extraOutput=extrasAllowed&&(coach.enabled()||ble.selected());
         app.writes.execute(() -> {
             try {
                 if (sample.getTime()>nextPrune) {
@@ -347,13 +383,27 @@ public final class TrackingService extends Service implements LocationListener {
                 Track.Fix fix = app.store.save(recording, sample, interval,split,steps);
                 // A stopped activity reloads from the database. Only wake the UI
                 // for a visible map or the first saved fix after signal acquisition.
-                if (app.observer == null && app.status == Status.RECORDING) return;
+                if (app.observer == null && app.status == Status.RECORDING && !extraOutput) return;
                 app.main.post(() -> {
+                    if(extraOutput&&active&&recording==session&&extraGeneration==extrasEpoch&&!app.inPrivateZone&&app.status!=Status.NO_GPS){
+                        coach.accept(reading,now);
+                        if(ble.selected()){
+                            if(!ble.wanted())ble.stop("Bluetooth permission unavailable");
+                            else if(activateBleForeground())ble.tick();
+                        }
+                    }
                     if (active && recording == session && !app.inPrivateZone && !app.smartWaiting && app.status != Status.NO_GPS) update(Status.RECORDING);
                     if (app.observer != null) app.observer.onNewFix(fix);
                 });
             } catch (RuntimeException e) {
                 app.main.post(() -> {
+                    if(extraOutput&&active&&recording==session&&extraGeneration==extrasEpoch&&!app.inPrivateZone&&app.status!=Status.NO_GPS){
+                        coach.accept(reading,now);
+                        if(ble.selected()){
+                            if(!ble.wanted())ble.stop("Bluetooth permission unavailable");
+                            else if(activateBleForeground())ble.tick();
+                        }
+                    }
                     if (active && recording == session) {
                         app.message("Couldn’t save GPS points. Check storage. Tracking stopped.");
                         shutdown();
@@ -374,12 +424,13 @@ public final class TrackingService extends Service implements LocationListener {
         if (notifications.areNotificationsEnabled()) notifications.notify(NOTIFICATION, notification(state));
     }
 
-    @Override public void onProviderDisabled(String provider) { update(Status.NO_GPS); }
+    @Override public void onProviderDisabled(String provider) { pauseExtras("GPS unavailable"); update(Status.NO_GPS); }
     @Override public void onProviderEnabled(String provider) { update(Status.WAITING); }
     @Override public void onStatusChanged(String provider, int status, Bundle extras) { }
 
     private void shutdown() {
         if (active) gps.removeUpdates(this);
+        extrasAllowed=false;connectedForeground=false;extrasEpoch++;coach.stop();ble.stop("Off");
         active = false;app.smartWaiting=false;observed=null;gate.reset();
         app.activeSeconds=0;
         stepSensor.stop();
@@ -400,6 +451,8 @@ public final class TrackingService extends Service implements LocationListener {
     @Override public void onDestroy() {
         if (active) shutdown();
         unregisterReceiver(shutdownSignal);
+        settings.unregisterOnSharedPreferenceChangeListener(extrasSettings);
+        coach.stop();ble.stop("Off");
         alerts.close();
         super.onDestroy();
     }
