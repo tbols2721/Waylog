@@ -95,6 +95,12 @@ One second requests up to 3,600 fixes per hour and usually uses the most power. 
 - Under **Saved places & visits**, choose **Discover frequent places** to review suggestions for unnamed stops within 120 m on two or more visits.
 - **Layers → Offline streets** opens the [Mapsforge download directory](https://download.mapsforge.org/maps/v5/). Download a regional .map file in the browser, then install it from that menu. One region is stored at a time. The app renders its streets locally using [Mapsforge](https://github.com/mapsforge/mapsforge) and OpenStreetMap data. It does not bulk-download tiles from the public street map service.
 
+### Android: find a day, trip or visit
+
+Open **More → Day explorer**. Tap a day in the seven-day ribbon or use **Jump to date** to select a year. You can open that day's map or original trip timeline. **Search history** matches your trip names, notes, categories, corrected activities and saved place names across years. Select a place to check visits in batches of 14 recorded days; the search skips empty years. No account, geocoder or new location permission is needed.
+
+Day totals use your current units and local time zone (including daylight saving changes). An observed visit starts with one sample inside a saved radius. Dwell time counts only between connected samples inside that radius. A lone sample has zero measured dwell. Missing time, privacy breaks and separate recording sessions are not joined. Overnight visits are split by local date; overlapping places can each count the same time. Private zones are omitted from this browser. It does not guess where you live or work and does not change your GPS history.
+
 ## Explore on Android
 
 Tap **Explore** on the map, or use **More options → Explore** on a short screen. Select a period and tap a point first to choose a reference segment.

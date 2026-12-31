@@ -514,6 +514,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
         sheet.option("Steps & health","Walking and Health Connect",R.drawable.ic_walk,false,fitness::show);
         sheet.option("Weather","At the selected or latest point",R.drawable.ic_weather,false,weather::show);
         sheet.option("GPS health & storage","GPS gaps, backup status and retention",R.drawable.ic_pulse,false,()->new Health(this).show());
+        sheet.option("Day explorer","Browse dates, search trip notes and review observed visits",R.drawable.ic_timeline,false,()->new DayExplorer(this).open());
         sheet.option("Saved places & visits","Search an area and manage private zones",R.drawable.ic_pin,false,explore::places);
         sheet.option("Data & privacy","GitHub, backups, import and app lock",R.drawable.ic_shield,false,data::options);
         sheet.option("Resume after restart",Prefs.prefs(this).getBoolean("resume",false) ? "On" : "Off",R.drawable.ic_history,false,power::reboot);
