@@ -34,6 +34,20 @@
                ReferencedContainer = "container:Waylog.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "A00100000000000000000005"
+               BuildableName = "WaylogUITests.xctest"
+               BlueprintName = "WaylogUITests"
+               ReferencedContainer = "container:Waylog.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction
@@ -58,6 +72,16 @@
                BlueprintIdentifier = "C31D80789EAEEB9247B6D3BA"
                BuildableName = "WaylogTests.xctest"
                BlueprintName = "WaylogTests"
+               ReferencedContainer = "container:Waylog.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "A00100000000000000000005"
+               BuildableName = "WaylogUITests.xctest"
+               BlueprintName = "WaylogUITests"
                ReferencedContainer = "container:Waylog.xcodeproj">
             </BuildableReference>
          </TestableReference>

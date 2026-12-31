@@ -1,16 +1,56 @@
 import SwiftUI
+import UIKit
 import MapKit
 import UniformTypeIdentifiers
 import CoreMotion
 import Charts
 
+enum Appearance: String, CaseIterable, Hashable {
+    case system, light, dark
+    var title: String { rawValue.capitalized }
+    func scheme(neon: Bool) -> ColorScheme? {
+        if neon { return .dark }
+        switch self { case .system: return nil; case .light: return .light; case .dark: return .dark }
+    }
+}
+
+// Apply appearance at the native window so all sheets and system controls
+// inherit it. Setting .unspecified really removes the app override instead
+// of leaving a prior explicit SwiftUI color-scheme preference in the window.
+private struct WindowAppearance: UIViewRepresentable {
+    let scheme: ColorScheme?
+
+    final class Anchor: UIView {
+        var style: UIUserInterfaceStyle = .unspecified
+        func apply() {
+            if let window, window.overrideUserInterfaceStyle != style {
+                window.overrideUserInterfaceStyle = style
+            }
+        }
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            apply()
+        }
+    }
+
+    func makeUIView(context: Context) -> Anchor { Anchor() }
+    func updateUIView(_ view: Anchor, context: Context) {
+        view.style = scheme == .dark ? .dark : scheme == .light ? .light : .unspecified
+        view.apply()
+    }
+}
+
 @main
 struct WaylogApp: App {
     @StateObject private var log=Recorder()
+    @AppStorage("appearance") private var appearance=Appearance.system
+    @AppStorage("neon") private var neon=false
     @Environment(\.scenePhase) private var phase
     var body: some Scene {
         WindowGroup {
             RouteView().environmentObject(log)
+                .background(WindowAppearance(scheme:appearance.scheme(neon:neon))
+                    .frame(width:0,height:0).allowsHitTesting(false).accessibilityHidden(true))
                 .onChange(of:phase) { _,next in
                     if next == .active {
                         if log.range.title=="Today" && log.range != Period.recent() { log.load(.recent()) }
@@ -41,6 +81,7 @@ struct Line:Identifiable {
 }
 struct RouteView:View {
     @EnvironmentObject var log:Recorder
+    @Environment(\.colorScheme) private var colorScheme
     @AppStorage("fog") var fog=false
     @AppStorage("neon") var neon=false
     @AppStorage("imagery") var imagery=false
@@ -59,13 +100,15 @@ struct RouteView:View {
     @State var gateStart:Point?
     @State var focus:Point?
     @State var tilt=false
-    var ink:Color {neon ? .cyan : .blue}
+    var ink:Color {neon ? .cyan : colorScheme == .dark ? Color(red:0.46,green:0.72,blue:1) : .blue}
     var body:some View {
         NavigationStack {
             VStack(spacing:0) {
                 HStack {
                     Label(neon ? "WAYLOG ’85" : "Waylog",systemImage:"point.topleft.down.to.point.bottomright.curvepath")
                         .font(.title.bold()).foregroundStyle(neon ? Color.pink:Color.primary)
+                        .accessibilityIdentifier("waylogTitle")
+                        .accessibilityValue(colorScheme == .dark ? "Dark":"Light")
                     Spacer()
                     Text(log.status).font(.caption.bold()).foregroundStyle(log.recording ? Color.green:Color.secondary)
                     Button {panel = .settings} label:{Image(systemName:"gearshape").padding(8)}.accessibilityLabel("Settings")
@@ -121,7 +164,7 @@ struct RouteView:View {
                 Button("OK"){log.problem=nil}
             } message: {Text(log.problem ?? "")}
         }
-        .tint(ink).preferredColorScheme(neon ? .dark:nil)
+        .tint(ink)
         .onChange(of:log.points.last?.id){_,_ in refresh()}
         .onChange(of:log.range){_,_ in playback=false;index=0;log.follow=true}
         .onChange(of:log.generationShown,initial:true){_,_ in refresh()}
@@ -149,7 +192,7 @@ struct RouteView:View {
             Map(position:$camera) {
                 ForEach(history.lines){line in MapPolyline(coordinates:line.coords).stroke(.orange,lineWidth:1.5)}
                 ForEach(lines) {line in
-                    MapPolyline(coordinates:line.coords).stroke(neon ? Color.pink : Color.white,lineWidth:8)
+                    MapPolyline(coordinates:line.coords).stroke(neon ? Color.pink : colorScheme == .dark ? Color.black : Color.white,lineWidth:8)
                     MapPolyline(coordinates:line.coords).stroke(ink,lineWidth:4)
                 }
                 ForEach(log.gates){g in MapPolyline(coordinates:[g.a.coordinate,g.b.coordinate]).stroke(.orange,lineWidth:4)}
@@ -247,6 +290,7 @@ struct RouteView:View {
             HStack {
                 Button {playback=false;if log.recording {log.stop()} else {log.start()}} label:{
                     Label(log.recording ? "Stop tracking":"Start tracking",systemImage:log.recording ? "stop.circle":"record.circle").frame(maxWidth:.infinity)
+                        .foregroundStyle(colorScheme == .dark ? Color.black : Color.white)
                 }.buttonStyle(.borderedProminent).tint(log.recording ? .red:ink)
                 Button {exportOptions=true} label:{Label("Data",systemImage:"square.and.arrow.up")}.buttonStyle(.bordered).disabled(working)
             }.controlSize(.large).fontWeight(.semibold)
