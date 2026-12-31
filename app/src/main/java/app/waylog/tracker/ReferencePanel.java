@@ -74,7 +74,7 @@ final class ReferencePanel {
     }
     private void preview(Guide guide,boolean offerSave){
         Ui.Sheet s=a.ui.new Sheet("Use reference route?",this::show);
-        s.line(guide.path.size()+" points · 100 m corridor",true);
+        s.line(guide.path.size()+" points · "+Journey.distance(ReferenceRoute.WIDTH)+" corridor",true);
         s.line("Using the route switches on cached maps only. Installed regions still work. No tracking starts. Start tracking separately for live updates; end guidance in Explore. Turn cached maps off in Layers if needed later.",false);
         CheckBox alerts=new CheckBox(a);
         alerts.setText("Notify me if I leave the route");

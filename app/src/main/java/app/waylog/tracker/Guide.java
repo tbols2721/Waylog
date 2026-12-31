@@ -48,13 +48,17 @@ final class Guide {
         if(reference!=null){
             deviationPending=reference.sample(p) && notifyDeviation;
             target=path.get(reference.nearest);
+            describeReference(p);
+        } else if (mode==Mode.GHOST) race(p); else returnPath(p);
+    }
+    private void describeReference(Fix p) {
             if(!Double.isFinite(reference.distance)) message="GPS accuracy too low to compare";
             else if(reference.distance+p.accuracy<=ReferenceRoute.WIDTH)message="Within reference corridor";
             else if(reference.distance-p.accuracy>ReferenceRoute.WIDTH)message=Journey.distance(reference.distance)+" from reference";
             else message="Near corridor edge · GPS uncertainty";
-        } else if (mode==Mode.GHOST) race(p); else returnPath(p);
     }
     void refreshUnits() {
+        if(reference!=null && live!=null){describeReference(live);return;}
         if (live!=null) {
             int savedAt=at; long savedStarted=started; Fix savedTarget=target,savedGhost=ghost;
             if (mode==Mode.GHOST) race(live); else returnPath(live);

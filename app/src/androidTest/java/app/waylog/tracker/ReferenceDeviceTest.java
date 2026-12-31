@@ -13,6 +13,40 @@ import static org.junit.Assert.*;
 @RunWith(AndroidJUnit4.class)
 public class ReferenceDeviceTest {
     private InputStream stream(String xml){return new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8));}
+    @Test public void pickedDocumentPreviewThenUseDoesNotStartTracking() throws Exception {
+        var instrumentation=InstrumentationRegistry.getInstrumentation();
+        var c=instrumentation.getTargetContext();
+        var p=Prefs.prefs(c);var oldOffline=p.getBoolean("offline",false);
+        p.edit().putBoolean("offline",true).commit();
+        File fixture=File.createTempFile("synthetic-route",".gpx",c.getCacheDir());
+        try{
+            Files.write(fixture.toPath(),"<gpx><rte><rtept lat='0' lon='1'/><rtept lat='0' lon='1.01'/></rte></gpx>".getBytes(StandardCharsets.UTF_8));
+            try(var scene=androidx.test.core.app.ActivityScenario.<MainActivity>launch(
+                    new android.content.Intent(c,MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))){
+                scene.onActivity(a->a.onActivityResult(ReferencePanel.PICK,android.app.Activity.RESULT_OK,
+                        new android.content.Intent().setData(android.net.Uri.fromFile(fixture))));
+                // Use the real visible sheet after the synthetic document-picker return.
+                boolean tapped=false;
+                for(int i=0;i<60 && !tapped;i++){
+                    var root=instrumentation.getUiAutomation().getRootInActiveWindow();
+                    if(root!=null) for(var n:root.findAccessibilityNodeInfosByText("Use reference")){
+                        if(!"Use reference".contentEquals(n.getText()==null?"":n.getText())) continue;
+                        while(n!=null && !n.isClickable()) n=n.getParent();
+                        if(n!=null)tapped=n.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK);
+                        if(tapped)break;
+                    }
+                    if(!tapped)android.os.SystemClock.sleep(150);
+                }
+                assertTrue("Use reference confirmation control",tapped);
+                instrumentation.waitForIdleSync();
+                scene.onActivity(a->{
+                    assertNotNull(a.app.guidance);assertEquals(Guide.Mode.REFERENCE,a.app.guidance.mode);
+                    assertFalse(a.app.guidance.notifyDeviation);assertEquals(WaylogApp.Status.OFF,a.app.status);
+                    assertFalse(a.screen.map.useDataConnection());a.field.clear();
+                });
+            }
+        }finally{Files.deleteIfExists(fixture.toPath());p.edit().putBoolean("offline",oldOffline).commit();}
+    }
     @Test public void readsUntimedRouteOutsideHistoryAndSurvivesReopen() throws Exception {
         Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
         var tmp=Files.createTempDirectory(c.getCacheDir().toPath(),"ref-test").toFile();
