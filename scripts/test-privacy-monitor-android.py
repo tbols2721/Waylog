@@ -134,13 +134,14 @@ try:
         ("Indoor motion", "Spatial · Indoor motion beta"),
         ("Radio survey", "Radio Survey · beta"),
         ("Sensor Lab", "Sensor Lab"),
+        ("Cellular Lab", "Cellular Lab · beta"),
     ]:
         launch();tap("More options");tap("Spatial & safety");tap(label)
         wait(lambda: find(title) is not None)
         assert not running(), "Opening an indoor survey started the monitor"
         assert "TrackingService" not in shell("dumpsys","activity","services",PACKAGE)
         shell("am","force-stop",PACKAGE)
-    print("PASS: camera, motion, radio and Sensor Lab modes reachable from Spatial & safety")
+    print("PASS: camera, motion, radio, Sensor Lab and Cellular Lab modes reachable from Spatial & safety")
     launch();open_monitor()
     assert not running()
     # The location and Bluetooth permission groups can appear in separate dialogs.
