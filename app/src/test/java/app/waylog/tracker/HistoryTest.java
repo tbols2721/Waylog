@@ -34,7 +34,7 @@ public class HistoryTest {
         j.accept(point(300, .001));
         j.finish();
         assertEquals(3, j.legs.size());
-        assertEquals("Driving", j.legs.get(0).mode());
+        assertEquals("Unknown", j.legs.get(0).mode());
         assertTrue(j.legs.get(1).stop);
         assertEquals(180000, j.legs.get(1).duration());
         assertEquals("Stationary", j.legs.get(1).mode());
@@ -53,7 +53,7 @@ public class HistoryTest {
         assertEquals(60000, j.visits.get(0).duration());
         assertEquals(2, j.legs.size());
         assertFalse(j.legs.get(0).stop);
-        assertEquals("Cycling", j.legs.get(0).mode());
+        assertEquals("Unknown", j.legs.get(0).mode());
     }
 
     @Test public void customIntervalsKeepExactSecondsAndRespectFileFormatLimits() {

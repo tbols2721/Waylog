@@ -72,7 +72,11 @@ final class Explore {
                             ()->a.journal.edit(leg,i+1<legs.size()?legs.get(i+1):null,selected));
                 }
                 if (!leg.stop) {
+                    s.line("Activity estimate",true);
+                    s.line(leg.estimate().label()+". "+leg.estimate().reason,false);
                     s.line("Mileage purpose",true);
+                    s.option("Review mileage","Business or personal, vehicle and detailed purpose",0,false,
+                            ()->new MileageInbox(a).review(leg,"Confirm the details of this trip."));
                     for (String tag : new String[]{"Business","Personal","Unclassified"}) {
                         s.option(tag,null,0,tag.equals(prefs.getString(leg.key(),"Unclassified")),
                                 ()->prefs.edit().putString(leg.key(),tag).apply());
@@ -94,6 +98,7 @@ final class Explore {
         s.line("Latest  "+(latest==null?"—":Journey.speed(latest.speed))+
                 "\nAverage  "+Journey.speed(track.duration==0?Double.NaN:track.distance*1000/track.duration)+
                 "\nMaximum  "+Journey.speed(track.count==0?Double.NaN:track.maxSpeed),false);
+        s.option("Mileage inbox","Review suggested purposes and assign vehicles",0,false,()->new MileageInbox(a).open());
         s.option("Mileage report","Tag trips in Timeline, then export business and personal miles as CSV.",0,false,
                 ()->a.createFile(a.range,Exchange.Format.MILEAGE));
         s.line("Calendar totals",true);
@@ -113,7 +118,7 @@ final class Explore {
                 a.changeRange(TimeRange.custom(starts[j],today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()));
             });
         }
-        s.line("Tap a total to see the route. Speed uses GPS or an estimate from consecutive positions when readings are missing or zero despite movement. Trip types are estimates based on travel speed. Stops last at least 3 minutes within 60 m.",false);
+        s.line("Tap a total to see the route. Speed uses GPS or an estimate from consecutive positions when readings are missing or zero despite movement. Trip activity estimates use GPS speed, accuracy, altitude and available step cadence. Review uncertain results; GPS alone cannot distinguish driving from transit. Stops last at least 3 minutes within 60 m.",false);
         CancellationSignal request = new CancellationSignal();
         s.dialog.setOnDismissListener(dialog -> request.cancel());
         s.show();
@@ -143,10 +148,13 @@ final class Explore {
         double lat=index>=0?a.track.fixes.get(index).lat:center.getLatitude();
         double lon=index>=0?a.track.fixes.get(index).lon:center.getLongitude();
         s.line("Search all history around a location. Long-press the map to pick any spot, or select a point on your route.",false);
+        Journey.Place home=Prefs.home(prefs);
+        s.option("Home",home==null?"Set home address and location":"Edit saved home",0,false,
+                ()->editPlace(home,home==null?lat:home.lat,home==null?lon:home.lon,"Home",true,lat,lon));
         s.option(index>=0?"Use selected point":"Use map center",String.format(Locale.US,"%.5f, %.5f",lat,lon),0,false,()->editPlace(null,lat,lon));
         s.option("Discover frequent places","Suggest locations from repeated stops",0,false,()->
                 scan(TimeRange.preset(TimeRange.Kind.ALL),null,j->a.journal.discover(j,Prefs.places(a))));
-        for (Journey.Place p:Prefs.places(a)) {
+        for (Journey.Place p:Prefs.places(a)) if (!p.home()) {
             s.option(p.name,Units.current().height(p.radius)+(p.block?"  ·  No recording":p.hidden?"  ·  Private zone":""),0,false,()->editPlace(p,p.lat,p.lon));
         }
         s.show();
@@ -155,17 +163,35 @@ final class Explore {
         editPlace(old,lat,lon,"");
     }
     void editPlace(Journey.Place old,double lat,double lon,String suggested) {
-        Ui.Sheet s=ui.new Sheet(old==null?"Find or save a place":"Edit place");
-        EditText name=s.input("Name, e.g. Home",old==null?suggested:old.name,false);
+        editPlace(old,lat,lon,suggested,false,lat,lon);
+    }
+    private void editPlace(Journey.Place old,double lat,double lon,String suggested,boolean home,double mapLat,double mapLon) {
+        Ui.Sheet s=ui.new Sheet(home?"Home":old==null?"Find or save a place":"Edit place");
+        EditText name=s.input(home?"Street address (optional)":"Name",old==null?(home?"":suggested):home?old.address:old.name,false);
+        if (home) {
+            name.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
+            name.setSaveEnabled(false);
+            name.setImeOptions(name.getImeOptions()|android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+            s.line("Street address is local only. No online lookup. Set the location below; Home details are excluded from backups.",false);
+            s.dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        }
         s.line("Latitude, longitude",false);
-        EditText point=s.input("Coordinates",lat+", "+lon,false);
+        EditText point=s.input("Coordinates",home&&old==null?"":lat+", "+lon,false);
+        if (home) {
+            s.action("Use map point",()->point.setText(mapLat+", "+mapLon));
+            s.action("Use current GPS fix",()->{
+                Track.Fix fix=app.current;
+                if (fix==null) app.message("No current fix. Select a map point or enter coordinates.");
+                else point.setText(fix.lat+", "+fix.lon);
+            });
+        }
         Units units=Units.current();
         s.line("Radius ("+units.smallLabel+")",false);
         EditText radius=s.input("Radius",units.radiusInput(old==null?100:old.radius),false);
         radius.setInputType(InputType.TYPE_CLASS_NUMBER);
         CheckBox hidden=new CheckBox(a);
         hidden.setText("Private zone · exclude from exports");
-        hidden.setChecked(old!=null && old.hidden);
+        hidden.setChecked(old!=null?old.hidden:home);
         s.content.addView(hidden,ui.row(54));
         CheckBox block=new CheckBox(a);
         block.setText("Do not record inside this zone");
@@ -182,15 +208,24 @@ final class Explore {
                 String[] pair=point.getText().toString().split(",");
                 double x=Double.parseDouble(pair[0].trim()),y=Double.parseDouble(pair[1].trim());
                 int r=units.radiusMeters(radius.getText().toString());
-                String label=name.getText().toString().trim();
+                String label=home?"Home":name.getText().toString().trim();
                 if (pair.length!=2 || !(Math.abs(x)<=90) || !(Math.abs(y)<=180) || r<10 || r>100000)
                     throw new IllegalArgumentException();
                 if (save && label.isEmpty()) { app.message("Enter a name first.");return; }
-                Journey.Place p=new Journey.Place(label.isEmpty()?"Search area":label,x,y,r,hidden.isChecked(),block.isChecked());
+                Journey.Place p=new Journey.Place(label.isEmpty()?"Search area":label,x,y,r,hidden.isChecked(),block.isChecked(),
+                        home?name.getText().toString().trim():null);
                 if (save) {
+                    if (home) {
+                        if (!Prefs.saveHome(prefs,p)) {app.message("Could not save Home.");return;}
+                        if (old!=null && (p.block || !Crossings.key(p).equals(Crossings.key(old))))
+                            prefs.edit().remove(Crossings.key(old)).apply();
+                        app.message("Home saved");
+                        s.dialog.dismiss();
+                        return;
+                    }
                     ArrayList<Journey.Place> list=Prefs.places(a);
-                    if (old!=null) list.removeIf(item->item.name.equalsIgnoreCase(old.name));
-                    for (Journey.Place item:list) if (item.name.equalsIgnoreCase(label)) {
+                    if (old!=null) list.removeIf(item->!item.home() && item.name.equalsIgnoreCase(old.name));
+                    for (Journey.Place item:list) if (!item.home() && item.name.equalsIgnoreCase(label)) {
                         app.message("Choose a different place name.");return;
                     }
                     list.add(p);
@@ -203,12 +238,17 @@ final class Explore {
             } catch (RuntimeException e) { app.message("Check coordinates and use a radius from "+units.radiusRange()+"."); }
         };
         s.action("Search all visits",()->use.accept(false));
-        s.action("Save place",()->use.accept(true));
-        if (old!=null) s.option("Remove place",null,0,false,()->{
+        s.action(home?"Save Home":"Save place",()->use.accept(true));
+        if (old!=null) s.option(home?"Remove Home":"Remove place",null,0,false,()->{
             AlertDialog confirm=new AlertDialog.Builder(a).setMessage("Remove this place and its export restrictions?")
                     .setPositiveButton("Remove",(d,w)->{
+                        if (home) {
+                            if (!Prefs.saveHome(prefs,null)) {app.message("Could not remove Home.");return;}
+                            prefs.edit().remove(Crossings.key(old)).apply();
+                            return;
+                        }
                         ArrayList<Journey.Place> list=Prefs.places(a);
-                        list.removeIf(p->p.name.equals(old.name));
+                        list.removeIf(p->!p.home() && p.name.equals(old.name));
                         Prefs.prefs(a).edit().remove(Crossings.key(old)).apply();
                         Prefs.save(a,list);
                     }).setNegativeButton("Cancel",null).create();
