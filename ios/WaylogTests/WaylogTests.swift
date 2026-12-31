@@ -220,3 +220,21 @@ final class WaylogTests:XCTestCase {
         XCTAssertTrue(Atlas.events(near:nil).contains{$0.year==1893})
     }
 }
+
+extension WaylogTests {
+    func testOfflineReferenceUntimedGPXAndAccuracyRules() throws {
+        let xml="<gpx><rte><rtept lat='0' lon='179'/><rtept lat='0' lon='-179'/></rte></gpx>"
+        let coords=try ReferenceGPX.read(Data(xml.utf8))
+        XCTAssertEqual(coords.count,2)
+        XCTAssertThrowsError(try ReferenceGPX.read(Data(("<!DOCTYPE gpx>"+xml).utf8)))
+        XCTAssertThrowsError(try ReferenceGPX.read(Data(xml.replacingOccurrences(of:"</gpx>",with:"<rte/></gpx>").utf8)))
+        var r=try PlannedReference(coords,alerts:true)
+        XCTAssertEqual(r.meters(.init(lat:0,lon:180)),0,accuracy:1)
+        XCTAssertEqual(r.meters(.init(lat:0,lon:178)),111195,accuracy:5)
+        var f=Point(sessionId:1,timestampMs:1000,latitude:0.003,longitude:179.5,accuracyMeters:5)
+        XCTAssertFalse(r.sample(f,continuous:false))
+        f.timestampMs+=6000;f.accuracyMeters=75;XCTAssertFalse(r.sample(f,continuous:true));XCTAssertNil(r.distance)
+        f.timestampMs+=1000;f.accuracyMeters=5;XCTAssertFalse(r.sample(f,continuous:true))
+        f.timestampMs+=6000;XCTAssertTrue(r.sample(f,continuous:true));XCTAssertFalse(r.sample(f,continuous:true))
+    }
+}

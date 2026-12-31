@@ -31,3 +31,5 @@ Settings → Display → Appearance offers System (default), Light and Dark. The
 ## Measurement units
 
 Settings → Display → Measurement units switches between Metric (km, km/h, m) and Standard (mi, mph, ft). Metric is the default. GPS and zone data remain meters and meters per second; weather keeps its own units.
+
+**Offline reference routes:** Open **Explore → Offline reference route** to preview one local UTF-8 GPX route or track segment, a recorded segment, or a previously saved reference. A tile-free sketch works without connectivity. Save/replace one protected reference if wanted; its directory is excluded from device backup. Off-route alerts are opt-in, wait for repeated readings beyond a 100 m corridor, and ignore missing or poor accuracy. A reference never starts recording. This is not obstacle-aware navigation. Reference coordinates are not added to recording history.
