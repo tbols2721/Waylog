@@ -74,11 +74,21 @@ public class HistoryUiTest {
         var automation=InstrumentationRegistry.getInstrumentation().getUiAutomation();
         for(int n=0;n<60;n++){
             AccessibilityNodeInfo root=automation.getRootInActiveWindow();
-            if(root!=null)for(AccessibilityNodeInfo item:root.findAccessibilityNodeInfosByText(label)){
-                if(item.getText()==null||!label.contentEquals(item.getText()))continue;
-                if(!click)return;
-                for(AccessibilityNodeInfo candidate=item;candidate!=null;candidate=candidate.getParent()){
-                    if(candidate.isClickable()&&candidate.performAction(AccessibilityNodeInfo.ACTION_CLICK))return;
+            if(root!=null){
+                java.util.ArrayDeque<AccessibilityNodeInfo> nodes=new java.util.ArrayDeque<>();
+                nodes.add(root);
+                while(!nodes.isEmpty()){
+                    AccessibilityNodeInfo item=nodes.removeFirst();
+                    // Native alert buttons can expose all-caps text.
+                    if(item.getText()!=null&&label.equalsIgnoreCase(item.getText().toString())){
+                        if(!click)return;
+                        for(AccessibilityNodeInfo candidate=item;candidate!=null;candidate=candidate.getParent()){
+                            if(candidate.isClickable()&&candidate.performAction(AccessibilityNodeInfo.ACTION_CLICK))return;
+                        }
+                    }
+                    for(int i=0;i<item.getChildCount();i++){
+                        AccessibilityNodeInfo child=item.getChild(i);if(child!=null)nodes.addLast(child);
+                    }
                 }
             }
             SystemClock.sleep(200);
