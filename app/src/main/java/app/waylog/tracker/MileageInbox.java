@@ -53,6 +53,13 @@ final class MileageInbox {
     static String vehicleKey(Journey.Leg leg) {return Journal.key(leg,"vehicle");}
     static String detailKey(Journey.Leg leg) {return Journal.key(leg,"mileage-purpose");}
 
+    static void saveReview(SharedPreferences prefs,Journey.Leg leg,String tag,String detail,String vehicle) {
+        if(!java.util.Arrays.asList(PURPOSES).contains(tag)||detail.length()>240||vehicle.length()>80)
+            throw new IllegalArgumentException("Review values outside supported limits");
+        prefs.edit().putString(leg.key(),tag).putString(detailKey(leg),detail)
+                .putString(vehicleKey(leg),vehicle).apply();
+    }
+
     void open() {
         List<Journey.Place> zones=Prefs.places(a);
         a.app.analytics.execute(()->{
@@ -95,7 +102,14 @@ final class MileageInbox {
     }
     void review(Journey.Leg leg,String hint) {
         Ui.Sheet s=a.ui.new Sheet("Review mileage",this::open);
+        s.line(a.screen.format(leg.start.time,"MMM d, yyyy")+" · "+a.screen.time(leg.start.time,false)+
+                " – "+a.screen.time(leg.end.time,false)+" · "+Journey.distance(leg.meters),true);
+        List<Journey.Place> places=Prefs.places(a);
+        if(!TrackStore.privatePoint(leg.start,places)&&!TrackStore.privatePoint(leg.end,places))
+            s.line(Journey.near(leg.start,places)+" → "+Journey.near(leg.end,places),false);
         s.line(hint,false);
+        s.option("View trip on map","Review the recorded route before assigning a purpose",0,false,
+                ()->a.changeRange(TimeRange.custom(leg.start.time,leg.end.time+1)));
         s.line("Purpose",true);
         android.widget.Spinner purpose=new android.widget.Spinner(a);
         purpose.setContentDescription("Mileage classification");
@@ -120,8 +134,7 @@ final class MileageInbox {
             String tag=PURPOSES[purpose.getSelectedItemPosition()];
             String text=detail.getText().toString().trim();
             if(text.length()>240){a.app.message("Use a purpose of 240 characters or fewer.");return;}
-            prefs.edit().putString(leg.key(),tag).putString(detailKey(leg),text)
-                    .putString(vehicleKey(leg),vehicle.getSelectedItemPosition()==0?"":names.get(vehicle.getSelectedItemPosition())).apply();
+            saveReview(prefs,leg,tag,text,vehicle.getSelectedItemPosition()==0?"":names.get(vehicle.getSelectedItemPosition()));
             s.dialog.dismiss(); a.app.message("Trip review saved"); open();
         });
         s.show();
