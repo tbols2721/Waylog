@@ -19,15 +19,20 @@ iphone=$(gh run list --repo "$repo" --workflow ios.yml --branch main --commit "$
 
 tools="${ANDROID_HOME:?Set ANDROID_HOME to the Android SDK}/build-tools/35.0.0"
 [[ -f .waylog-signing/waylog.p12 && -f .waylog-signing/password ]] || fail 'Missing local release signing files.'
+previous=$(gh api "repos/$repo/releases/latest" --jq .tag_name)
+info=$(python3 scripts/release-metadata.py "$previous")
+grep -qx 'newer=true' <<< "$info" || fail 'Release version must increase.'
+metadata=$(sed -n 's/^version=//p' <<< "$info")
+code=$(sed -n 's/^code=//p' <<< "$info")
+tag="v$metadata"
+[[ -z "$(git ls-remote --tags origin "refs/tags/$tag")" ]] || fail "Tag $tag already exists."
+prior=$(mktemp -d)
+trap 'rm -rf "$prior"' EXIT
+gh release download "$previous" --repo "$repo" -p Waylog.apk -D "$prior"
 ./gradlew :app:assembleRelease
 output=app/build/outputs/apk/release
 apk="$output/app-release.apk"
-"$tools/apksigner" verify --verbose --print-certs "$apk"
-"$tools/zipalign" -c 4 "$apk"
-metadata=$(jq -er 'select(.applicationId=="app.waylog.tracker") | .elements[0].versionName' "$output/output-metadata.json")
-[[ "$metadata" =~ ^[0-9]+(\.[0-9]+)+$ ]] || fail 'Expected a numeric release version.'
-tag="v$metadata"
-[[ -z "$(git ls-remote --tags origin "refs/tags/$tag")" ]] || fail "Tag $tag already exists."
+scripts/verify-release-apk.sh "$prior/Waylog.apk" "$apk" "$metadata" "$code" signed
 
 mkdir -p build/distribution
 cp "$apk" build/distribution/Waylog.apk
@@ -43,12 +48,7 @@ cat > build/distribution/notes.md <<NOTES
 3. Lock the screen and walk a short route. Reopen Waylog or use the notification to stop.
 4. Use the calendar to select a period, tap the route for timestamps, and try **Export** for that period or all history.
 
-**New in this release**
-
-- Open **Explore** for travel patterns, routines, bottlenecks, parking, ghost races and breadcrumb guidance. Use the period button or Timeline to pick a trip.
-- Try 3D replay, elevation, the live satellite dashboard, checkpoint lines and place reminders. Choose **Trip planner** for an optional low-reserve alert. The default remains five seconds.
-- Enable **Steps & health** for walking steps or optional Health Connect summaries. These stay on your phone. **Weather** requests rounded coordinates and a date from Open-Meteo only on demand.
-- Turn on **Fog of War** and **’80s mode** or choose historical borders and events. The local viewer adds year replay, monthly and annual reports, an interactive time heatmap and photo matching.
+See the [commit history](https://github.com/$repo/compare/$previous...$tag) for changes.
 
 [**Download the iPhone Xcode project**](https://github.com/$repo/releases/download/$tag/Waylog-iPhone.zip) for iOS 17 or newer. Extract the full folder and open ios/Waylog.xcodeproj on a Mac. Installing on an iPhone requires Apple signing. See the [iPhone guide](https://github.com/$repo/blob/$tag/ios/README.md) for features and setup.
 
@@ -61,8 +61,14 @@ Install over the previous signed release to keep your history. Protect exported 
 [User guide and screenshots](https://github.com/$repo/blob/$tag/README.md) · [Sample export with simulated points](https://github.com/$repo/blob/$tag/examples/simulated-route.json)
 NOTES
 
-gh release create "$tag" --repo "$repo" --target "$commit" --latest \
+[[ "$(gh api "repos/$repo/commits/main" --jq .sha)" == "$commit" ]] || fail 'Main changed during packaging.'
+[[ "$(gh api "repos/$repo/releases/latest" --jq .tag_name)" == "$previous" ]] || fail 'Previous release changed.'
+gh release create "$tag" --repo "$repo" --target "$commit" --draft \
   --title "Waylog $metadata for Android, iPhone and desktop" --notes-file build/distribution/notes.md \
   build/distribution/Waylog-iPhone.zip build/distribution/Waylog-iPhone.zip.sha256 \
   build/distribution/Waylog.apk build/distribution/Waylog.apk.sha256 \
   build/distribution/Waylog-viewer.zip build/distribution/Waylog-viewer.zip.sha256
+
+[[ "$(gh release view "$tag" --repo "$repo" --json isDraft,assets --jq '.isDraft and (.assets | length == 6)')" == true ]] || fail 'Draft is incomplete.'
+[[ "$(gh api "repos/$repo/commits/main" --jq .sha)" == "$commit" ]] || fail 'Main changed; draft remains unpublished.'
+gh release edit "$tag" --repo "$repo" --draft=false --latest

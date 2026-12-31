@@ -240,9 +240,33 @@ Open **More options → Measurement units** on Android or **Settings → Display
 
 [iPhone CI](.github/workflows/ios.yml) compiles an unsigned device build with HealthKit and runs the standard build and tests on an iPhone simulator. The simulator screenshot uses the sample trip with its date shifted to the day of the run. GitHub retains the screenshot and test results for seven days.
 
-The release maintainer signs Android locally. The Git-ignored `.waylog-signing/` directory contains the PKCS12 keystore `waylog.p12` with alias `waylog` and a `password` file. Back these up privately. They are never required by GitHub Actions. Builds without this directory produce an unsigned release.
+The [release workflow](.github/workflows/release.yml) runs after Android or iPhone CI
+finishes successfully on main. It requires both successful **push** runs for the same
+current main commit. The Android build stores an unsigned candidate separately from the
+debug APK. The release workflow only publishes when the synchronized version is newer
+than the latest stable release. Existing tags and assets are never overwritten.
 
-For a new release, update the version in `app/build.gradle` and both targets in the Xcode project. Push to `main` and wait for both CI workflows. From a clean checkout of that commit, run `./scripts/publish-release.sh` with the Android SDK, GitHub CLI, jq and sha256sum installed. The script checks both workflows, builds and verifies the signed Android package, and publishes the APK, iPhone Xcode project, desktop ZIP and SHA-256 checksums to GitHub Releases. The viewer stays local.
+The release job uses the restricted GitHub Actions environment `waylog-release`.
+Only the existing Android production signing identity can be used. Configure its
+`WAYLOG_RELEASE_KEYSTORE_B64` and `WAYLOG_RELEASE_PASSWORD` environment secrets with
+the existing PKCS12 key (alias `waylog`) and password, using a trusted computer.
+Restrict this environment to the main branch. Never commit the key or password, and
+never grant secrets to pull-request builds. Do not generate a replacement key.
+Without these secrets, signing fails closed and the previous release stays available.
+
+The release job signs the exact tested unsigned APK, verifies package ID, APK version,
+alignment, increasing versionCode, and the previous release's signing certificate.
+It packages the iPhone Xcode project and desktop viewer from the same commit, creates
+checksums, and publishes only after all six assets are uploaded to a draft. The iPhone
+download is source, not a signed IPA. If a draft remains after an interrupted upload,
+inspect it before retrying; do not overwrite a published version.
+
+For a new release, update the Android versionCode/versionName and all iPhone marketing
+versions; merge to main. Both CI workflows must pass. Re-run **Waylog release** on main
+if the signing environment becomes available after CI passes. The local fallback
+`./scripts/publish-release.sh` requires the Git-ignored `.waylog-signing/` directory,
+Android SDK, GitHub CLI, jq and sha256sum. Keep the original key backed up privately.
+Install a newer signed APK over the existing app; uninstalling deletes your history.
 
 ### Offline regions and recording profiles
 
