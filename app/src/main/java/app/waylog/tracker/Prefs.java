@@ -39,7 +39,35 @@ final class Prefs {
     }
 
     static ArrayList<Journey.Place> places(Context context) {
-        return parsePlaces(prefs(context).getString("places","[]"));
+        return places(prefs(context));
+    }
+    static ArrayList<Journey.Place> places(SharedPreferences prefs) {
+        ArrayList<Journey.Place> result=parsePlaces(prefs.getString("places","[]"));
+        Journey.Place home=home(prefs);
+        if (home!=null) result.add(0,home);
+        return result;
+    }
+    static final String HOME="local.home";
+    static Journey.Place home(SharedPreferences prefs) {
+        String raw=prefs.getString(HOME,null);
+        if (raw==null) return null;
+        try {
+            JSONObject p=new JSONObject(raw);
+            double lat=p.getDouble("lat"),lon=p.getDouble("lon");
+            int radius=p.getInt("radius");
+            if (!(Math.abs(lat)<=90) || !(Math.abs(lon)<=180) || radius<10 || radius>100000)
+                throw new JSONException("Invalid Home location");
+            return new Journey.Place("Home",lat,lon,radius,p.getBoolean("private"),p.getBoolean("block"),p.getString("address"));
+        } catch (JSONException e) { throw new IllegalStateException("Check Home before exporting",e); }
+    }
+    static boolean saveHome(SharedPreferences prefs,Journey.Place home) {
+        if (home==null) return prefs.edit().remove(HOME).commit();
+        if (!home.home()) throw new IllegalArgumentException("Not Home");
+        try {
+            JSONObject p=new JSONObject().put("lat",home.lat).put("lon",home.lon).put("radius",home.radius)
+                    .put("private",home.hidden).put("block",home.block).put("address",home.address);
+            return prefs.edit().putString(HOME,p.toString()).commit();
+        } catch (JSONException e) { throw new IllegalArgumentException(e); }
     }
     static ArrayList<Journey.Place> parsePlaces(String value) {
         ArrayList<Journey.Place> result = new ArrayList<>();
@@ -61,7 +89,7 @@ final class Prefs {
     static String placeJson(List<Journey.Place> places) {
         JSONArray list = new JSONArray();
         try {
-            for (Journey.Place p : places) list.put(new JSONObject().put("name",p.name)
+            for (Journey.Place p : places) if (!p.home()) list.put(new JSONObject().put("name",p.name)
                     .put("lat",p.lat).put("lon",p.lon).put("radius",p.radius).put("private",p.hidden).put("block",p.block));
         } catch (JSONException e) { throw new IllegalArgumentException(e); }
         return list.toString();

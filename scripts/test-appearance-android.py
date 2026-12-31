@@ -2,6 +2,7 @@
 """Exercise the appearance menu in the disposable CI Android emulator only."""
 import pathlib
 import os
+import json
 import re
 import struct
 import subprocess
@@ -25,21 +26,30 @@ def launch():
     adb("shell", "am", "start", "-W", "-n", ACTIVITY)
 
 
-def select(label):
+def select(label, scroll=False):
     for _ in range(10):
         try:
             raw = adb("exec-out", "uiautomator", "dump", "/dev/tty")
             xml = raw[raw.index(b"<?xml"):raw.rfind(b"</hierarchy>")+len(b"</hierarchy>")]
             for node in ET.fromstring(xml).iter("node"):
-                if label in (node.get("text"), node.get("content-desc")):
+                if label.casefold() in ((node.get("text") or "").casefold(), (node.get("content-desc") or "").casefold()):
                     x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
                     adb("shell", "input", "tap", str((x1+x2)//2), str((y1+y2)//2))
                     time.sleep(0.6)
                     return
         except (ValueError, ET.ParseError, subprocess.CalledProcessError):
             pass
+        if scroll:
+            width,height,_=struct.unpack_from("<III",adb("exec-out","screencap"))
+            adb("shell","input","swipe",str(width//2),str(int(height*.82)),str(width//2),str(int(height*.42)),"400")
         time.sleep(0.5)
-    raise AssertionError("Missing appearance control: " + label)
+    # Only fictional CI data is used. Capture the visible hierarchy on failure.
+    try:
+        (OUTPUT/"ui-missing.xml").write_bytes(adb("exec-out","uiautomator","dump","/dev/tty"))
+        (OUTPUT/"ui-missing.png").write_bytes(adb("exec-out","screencap","-p"))
+    except subprocess.CalledProcessError:
+        pass
+    raise AssertionError("Missing control: " + label)
 
 
 def choose(mode):
@@ -135,6 +145,45 @@ try:
     assert_surface(True, "android-system-dark.png")
     system("no")
     assert_surface(False, "android-system-light.png")
+    # Set, relaunch, edit and remove a fictional Home using the actual menu.
+    def open_home():
+        select("More options")
+        select("Saved places & visits",scroll=True)
+        select("Home")
+    def home_pref():
+        raw=ET.fromstring(adb("shell","-T","run-as",PACKAGE,"cat",PREFS))
+        node=raw.find("./string[@name='local.home']")
+        return None if node is None else json.loads(node.text)
+    # Exercise a Home created under US units, with the stored radius still SI.
+    select("More options")
+    select("Measurement units",scroll=True)
+    select("Standard (mi, mph, ft)")
+    open_home()
+    select("Street address (optional)")
+    adb("shell","input","text","123%sSynthetic%sTest%sStreet")
+    adb("shell","input","keyevent","4")
+    select("Use map point",scroll=True)
+    select("Save Home",scroll=True)
+    assert home_pref()["address"]=="123 Synthetic Test Street"
+    assert home_pref()["private"] and not home_pref()["block"]
+    assert home_pref()["radius"]==100
+    restart()
+    open_home()
+    select("Street address (optional)")
+    adb("shell","input","keyevent","123")  # MOVE_END
+    adb("shell","input","text","%sB")
+    adb("shell","input","keyevent","4")
+    select("Save Home",scroll=True)
+    assert home_pref()["address"]=="123 Synthetic Test Street B"
+    restart()
+    open_home()
+    select("Remove Home",scroll=True)
+    select("Remove")
+    assert home_pref() is None
+    select("More options")
+    select("Measurement units",scroll=True)
+    select("Metric (km, km/h, m)")
+    print("Home UI: created under US units (100 m stored), persisted after restart, edited, removed; recording unchanged")
 finally:
     system("no")
     adb("shell", "am", "force-stop", PACKAGE)

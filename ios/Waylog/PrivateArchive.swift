@@ -98,7 +98,7 @@ extension Recorder {
                 guard cursor<today,d.bool(forKey:"daily"),let end=cal.date(byAdding:.day,value:1,to:cursor),end<=today else {break}
                 let key=stamp.string(from:cursor)
                 let range=Period(start:cursor,end:end,title:key)
-                let data=try await database.export(range,places:places)
+                let data=try await database.export(range,places:try exportPlaces())
                 if !((try JSONDecoder().decode(RouteFile.self,from:data)).points.isEmpty) {
                     guard d.bool(forKey:"daily"),!Task.isCancelled else {return}
                     try await config.send(data,day:key)
