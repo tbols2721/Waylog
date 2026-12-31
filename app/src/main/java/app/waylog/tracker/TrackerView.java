@@ -63,10 +63,37 @@ final class TrackerView {
         root = ui.stack(true);
         root.setBackgroundColor(WHITE);
         if (Build.VERSION.SDK_INT >= 30) {
+            // In edge-to-edge mode some platform navigation buttons keep the
+            // phone's own appearance even when the app has an override. Only
+            // color their inset with the system surface when app and OS differ.
+            boolean systemDark=Appearance.systemDark(a);
+            int navColor=systemDark?0xff1c2430:Color.WHITE;
+            android.graphics.drawable.ColorDrawable bottom=new android.graphics.drawable.ColorDrawable(navColor);
+            android.graphics.drawable.ColorDrawable left=new android.graphics.drawable.ColorDrawable(navColor);
+            android.graphics.drawable.ColorDrawable right=new android.graphics.drawable.ColorDrawable(navColor);
+            int[] nav=new int[3];
+            Runnable updateNav=()->{
+                int w=root.getWidth(), h=root.getHeight();
+                bottom.setBounds(0,h-nav[2],w,h);
+                left.setBounds(0,0,nav[0],h);
+                right.setBounds(w-nav[1],0,w,h);
+                root.invalidate();
+            };
+            if (systemDark!=ui.dark) {
+                root.getOverlay().add(bottom);
+                root.getOverlay().add(left);
+                root.getOverlay().add(right);
+                root.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->updateNav.run());
+            }
             root.setOnApplyWindowInsetsListener((v, insets) -> {
                 android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
                         | WindowInsets.Type.displayCutout());
                 v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                if (systemDark!=ui.dark) {
+                    android.graphics.Insets navigation=insets.getInsets(WindowInsets.Type.navigationBars());
+                    nav[0]=navigation.left; nav[1]=navigation.right; nav[2]=navigation.bottom;
+                    updateNav.run();
+                }
                 return WindowInsets.CONSUMED;
             });
         }

@@ -57,11 +57,12 @@ def verify_pref(mode):
     assert actual is not None and actual.text == mode.upper(), raw
 
 
-def assert_surface(dark, filename):
+def assert_surface(dark, filename, system_dark=None):
     # screencap raw RGBA: header contains width, height, format and optional
     # color space, followed by pixels. Sample app header near its left edge
     # rather than the provider-dependent map. The overlay occupies the center.
     expected = bytes((28, 36, 48) if dark else (255, 255, 255))
+    expected_nav = bytes((28, 36, 48) if (dark if system_dark is None else system_dark) else (255, 255, 255))
     for _ in range(15):
         raw = adb("exec-out", "screencap")
         width, height, fmt = struct.unpack_from("<III", raw)
@@ -71,12 +72,17 @@ def assert_surface(dark, filename):
                   for y in range(int(height*.045), int(height*.13), 5)
                   for x in range(2, max(3, int(width*.05)), 5)]
         match = sum(pixel == expected for pixel in region) / len(region)
-        if match > .5:
+        # In mismatch mode, the platform-owned nav icons still follow the OS.
+        # Verify the backdrop at the left edge of the navigation inset.
+        nav_region = [raw[offset+4*(y*width+x):offset+4*(y*width+x)+3]
+                      for y in range(height-10,height-2,2) for x in range(2,max(3,int(width*.04)),2)]
+        nav_match = sum(pixel == expected_nav for pixel in nav_region)/len(nav_region)
+        if match > .5 and nav_match > .5:
             (OUTPUT / filename).write_bytes(adb("exec-out", "screencap", "-p"))
-            print(f"{filename}: expected surface {expected.hex()} ({match:.0%} matching pixels)")
+            print(f"{filename}: expected surface {expected.hex()} ({match:.0%} matching header, {nav_match:.0%} nav pixels)")
             return
         time.sleep(1)
-    raise AssertionError(f"Expected {'dark' if dark else 'light'} surface: {match:.0%}")
+    raise AssertionError(f"Expected {'dark' if dark else 'light'} surface: {match:.0%}, navigation: {nav_match:.0%}")
 
 
 def system(mode):
@@ -117,13 +123,13 @@ try:
     assert_surface(False, "android-light.png")
     choose("Dark")
     verify_pref("Dark")
-    assert_surface(True, "android-dark.png")
+    assert_surface(True, "android-dark.png", system_dark=False)
     restart()
-    assert_surface(True, "android-dark-relaunch.png")
+    assert_surface(True, "android-dark-relaunch.png", system_dark=False)
     choose("Light")
     verify_pref("Light")
     system("yes")
-    assert_surface(False, "android-explicit-light-system-dark.png")
+    assert_surface(False, "android-explicit-light-system-dark.png", system_dark=True)
     choose("System")
     verify_pref("System")
     assert_surface(True, "android-system-dark.png")

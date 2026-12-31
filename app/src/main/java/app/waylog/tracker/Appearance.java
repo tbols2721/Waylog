@@ -20,9 +20,12 @@ enum Appearance {
     }
 
     static boolean dark(Context context) {
-        return resolve(selected(context), Prefs.prefs(context).getBoolean("retro", false),
-                (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
-                        == Configuration.UI_MODE_NIGHT_YES);
+        return resolve(selected(context), Prefs.prefs(context).getBoolean("retro", false), systemDark(context));
+    }
+
+    static boolean systemDark(Context context) {
+        return (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
     }
 
     static boolean resolve(Appearance appearance, boolean retro, boolean systemDark) {
