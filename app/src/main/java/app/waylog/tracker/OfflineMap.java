@@ -9,7 +9,6 @@ import java.util.List;
 import org.osmdroid.mapsforge.MapsForgeTileProvider;
 import org.osmdroid.mapsforge.MapsForgeTileSource;
 import org.osmdroid.tileprovider.MapTileProviderBasic;
-import org.osmdroid.tileprovider.util.SimpleRegisterReceiver;
 import org.osmdroid.views.MapView;
 import java.io.*;
 
@@ -52,12 +51,16 @@ final class OfflineMap {
             AlertDialog confirm=new AlertDialog.Builder(a).setTitle("Remove this region?")
                     .setMessage("The original document and other saved regions will not change.")
                     .setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->{
-                        if (!regions.remove(f.getName())) { a.app.message("Unable to remove region.");return; }
-                        var e=Prefs.prefs(a).edit().remove("regionLabel."+f.getName());
-                        if(f.getName().equals(id())) e.putString("activeOfflineRegion","");
-                        e.apply();
-                        a.explore.applyLayers();
-                        options();
+                        a.app.exports.execute(()->{
+                            boolean removed=regions.remove(f.getName());
+                            a.app.main.post(()->{
+                                if(!removed){a.app.message("Unable to remove region.");return;}
+                                var e=Prefs.prefs(a).edit().remove("regionLabel."+f.getName());
+                                if(f.getName().equals(id()))e.putString("activeOfflineRegion","");
+                                e.apply();
+                                if(a.guard.visible()){a.explore.applyLayers();options();}
+                            });
+                        });
                     }).create();
             if(a.guard.show(confirm)) confirm.show();
         });
@@ -103,9 +106,9 @@ final class OfflineMap {
             try {
                 if (!active || !map.getName().equals(rendered)) {
                     MapsForgeTileSource.createInstance(a.app);
-                    MapsForgeTileSource src=MapsForgeTileSource.createFromFiles(new File[]{map});
+                    MapsForgeTileSource src=MapsForgeTileSource.createFromFiles(new File[]{map},null,"waylog-region-"+map.getName());
                     if (src==null) throw new IllegalStateException();
-                    view.setTileProvider(new MapsForgeTileProvider(new SimpleRegisterReceiver(a),src,null));
+                    view.setTileProvider(new RegionTileProvider(a,src));
                     rendered=map.getName();
                 }
                 view.setUseDataConnection(false);

@@ -147,7 +147,7 @@ final class Explore {
         s.option("Discover frequent places","Suggest locations from repeated stops",0,false,()->
                 scan(TimeRange.preset(TimeRange.Kind.ALL),null,j->a.journal.discover(j,Prefs.places(a))));
         for (Journey.Place p:Prefs.places(a)) {
-            s.option(p.name,p.radius+" m"+(p.block?"  ·  No recording":p.hidden?"  ·  Private zone":""),0,false,()->editPlace(p,p.lat,p.lon));
+            s.option(p.name,Units.current().height(p.radius)+(p.block?"  ·  No recording":p.hidden?"  ·  Private zone":""),0,false,()->editPlace(p,p.lat,p.lon));
         }
         s.show();
     }
@@ -159,8 +159,9 @@ final class Explore {
         EditText name=s.input("Name, e.g. Home",old==null?suggested:old.name,false);
         s.line("Latitude, longitude",false);
         EditText point=s.input("Coordinates",lat+", "+lon,false);
-        s.line("Radius in meters",false);
-        EditText radius=s.input("Radius",old==null?"100":""+old.radius,false);
+        Units units=Units.current();
+        s.line("Radius ("+units.smallLabel+")",false);
+        EditText radius=s.input("Radius",units.radiusInput(old==null?100:old.radius),false);
         radius.setInputType(InputType.TYPE_CLASS_NUMBER);
         CheckBox hidden=new CheckBox(a);
         hidden.setText("Private zone · exclude from exports");
@@ -180,7 +181,7 @@ final class Explore {
             try {
                 String[] pair=point.getText().toString().split(",");
                 double x=Double.parseDouble(pair[0].trim()),y=Double.parseDouble(pair[1].trim());
-                int r=Integer.parseInt(radius.getText().toString());
+                int r=units.radiusMeters(radius.getText().toString());
                 String label=name.getText().toString().trim();
                 if (pair.length!=2 || !(Math.abs(x)<=90) || !(Math.abs(y)<=180) || r<10 || r>100000)
                     throw new IllegalArgumentException();
@@ -199,7 +200,7 @@ final class Explore {
                     app.message("Place saved");
                 } else timeline(p);
                 s.dialog.dismiss();
-            } catch (RuntimeException e) { app.message("Check coordinates and use a radius from 10 to 100,000 m."); }
+            } catch (RuntimeException e) { app.message("Check coordinates and use a radius from "+units.radiusRange()+"."); }
         };
         s.action("Search all visits",()->use.accept(false));
         s.action("Save place",()->use.accept(true));
@@ -235,7 +236,7 @@ final class Explore {
                     applyLayers();
                 });
         s.line("Track overlay",true);
-        for (String line:LINES) s.option(line,line.equals("Speed")?"Green under 9 · blue 9–27 · orange over 27 km/h":
+        for (String line:LINES) s.option(line,line.equals("Speed")?"Green under "+Journey.speed(2.5)+" · blue to "+Journey.speed(7.5)+" · orange faster":
                 line.equals("Time heatmap")?"Warmer colors show more time in an area":null,0,
                 line.equals(prefs.getString("line","Route")),()->{
                     prefs.edit().putString("line",line).apply(); applyLayers();

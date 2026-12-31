@@ -213,7 +213,7 @@ struct RouteView:View {
                 if let p=history.highlight {Marker(p.name,coordinate:p.point.coordinate).tint(.brown)}
             }
             .mapStyle(imagery ? .hybrid(elevation:.realistic) : .standard(elevation:.realistic,emphasis:.muted))
-            .mapControls {MapCompass();MapScaleView()}
+            .mapControls {MapCompass();MapScaleView().environment(\.locale,Locale(identifier:log.units == .metric ? "en_GB" : "en_US"))}
             .onMapCameraChange(frequency:.continuous){event in
                 if fog {frame=event.region}
                 if log.follow && camera.positionedByUser {log.follow=false}
@@ -260,7 +260,7 @@ struct RouteView:View {
                     Spacer()
                     VStack {
                         Text(p.date.formatted(date:.abbreviated,time:.standard)).bold()
-                        Text(p.label+"  ·  "+(p.altitudeMeters.map{String(format:"%.0f m",$0)} ?? "—")).font(.caption)
+                        Text(p.label+"  ·  "+(log.units.height(p.altitudeMeters))).font(.caption)
                     }
                     Spacer()
                     Button {select(min(log.points.count-1,Int(index)+1))} label:{Image(systemName:"chevron.right")}
@@ -271,7 +271,7 @@ struct RouteView:View {
                 Text("Precise location · \(log.interval) s target").font(.footnote).foregroundStyle(.secondary)
             } else {
                 HStack {
-                    metric(distanceText(log.stats.distance),"Distance")
+                    metric(distanceText(log.stats.distance,units:log.units),"Distance")
                     Divider();metric(elapsedText(log.stats.seconds),"Tracked time")
                     Divider();metric(log.stats.stepSamples>0 ? "\(log.stats.steps)" : "\(log.points.count)",log.stats.stepSamples>0 ? "Steps":"GPS points")
                 }.frame(height:43)

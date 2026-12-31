@@ -54,6 +54,13 @@ final class Guide {
             else message="Near corridor edge · GPS uncertainty";
         } else if (mode==Mode.GHOST) race(p); else returnPath(p);
     }
+    void refreshUnits() {
+        if (live!=null) {
+            int savedAt=at; long savedStarted=started; Fix savedTarget=target,savedGhost=ghost;
+            if (mode==Mode.GHOST) race(live); else returnPath(live);
+            at=savedAt;started=savedStarted;target=savedTarget;ghost=savedGhost;
+        }
+    }
     private void race(Fix p) {
         Fix start=path.get(0);
         double dist=Track.meters(start,p);

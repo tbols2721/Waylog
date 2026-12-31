@@ -68,7 +68,7 @@ final class TripPower {
         for (int v:log.settings()) if (log.meters(v)>0 || v==current) {
             float meters=log.meters(v);
             String per=meters>=1000 && log.tripDrop(v)>=2 ?
-                    String.format(Locale.getDefault(),"%.2f%% per km",log.tripDrop(v)*1000.0/meters):"Learning";
+                    String.format(Locale.getDefault(),"%.2f%% per %s",log.tripDrop(v)*Units.current().largeMeters/meters,Units.current().largeLabel):"Learning";
             s.line(PowerLog.label(v)+" · "+Journey.distance(meters)+" · "+per,true);
             s.line("Within 15 m  "+BatteryCard.rate(log.accuracyRate(v,true))+
                     "\nOver 15 m  "+BatteryCard.rate(log.accuracyRate(v,false)),false);
