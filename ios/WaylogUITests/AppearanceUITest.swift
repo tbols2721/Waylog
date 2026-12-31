@@ -13,7 +13,7 @@ final class AppearanceUITest: XCTestCase {
         let input=app.textFields["Saved place or estimated activity"];input.tap()
         input.typeText("Quartz\n")
         XCTAssertTrue(app.navigationBars["Matching days"].waitForExistence(timeout:8))
-        let status=app.staticTexts.containing(NSPredicate(format:"label CONTAINS %@", "recorded days checked.")).firstMatch
+        let status=app.staticTexts.matching(NSPredicate(format:"label CONTAINS %@", "recorded days checked.")).firstMatch
         XCTAssertTrue(status.waitForExistence(timeout:12))
         app.buttons["Done"].tap()
         XCTAssertTrue(app.staticTexts["selectedHistoryDay"].waitForExistence(timeout:8))
