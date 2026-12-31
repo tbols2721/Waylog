@@ -27,3 +27,7 @@ Historical map and event data sources and terms are in [SOURCES.txt](../viewer/d
 ## Appearance
 
 Settings → Display → Appearance offers System (default), Light and Dark. The choice stays local. The standard map uses the native color scheme; satellite imagery keeps its colors. ’80s neon mode is still available in Explore and uses its own dark style. Choosing a standard appearance turns it off.
+
+## Measurement units
+
+Settings → Display → Measurement units switches between Metric (km, km/h, m) and Standard (mi, mph, ft). Metric is the default. GPS and zone data remain meters and meters per second; weather keeps its own units.
