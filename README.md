@@ -310,7 +310,7 @@ Open **More options → Spatial & safety**. The five modes operate independently
 
 - **Camera scan:** [local ARCore point cloud and PLY export](docs/spatial-beta.md).
 - **Indoor motion:** [relative walking path and height estimates](docs/spatial-motion-beta.md).
-- **Radio survey:** [map selected fixed Wi-Fi and Bluetooth devices from calibrated local stations](docs/radio-survey.md).
+- **Radio survey:** [view measured 2D/3D local radio observation stations for selected fixed Wi-Fi and Bluetooth devices](docs/radio-survey.md), export JSON or a station-only PLY cloud, and optionally estimate a fixed RTT anchor from noncoplanar stations. No wall geometry or GPS recording.
 - **Sensor Lab:** [capture and retain raw motion/orientation/environment data](docs/sensor-lab.md) in encrypted local archives, with explicit JSONL export.
 - **Privacy monitor:** short or continuous optional observation; see below.
 
