@@ -22,13 +22,13 @@ async function test() {
     const loc = id => page.locator('#'+id);
     page.setDefaultTimeout(8000);
     page.on('pageerror', e => errors.push(e.message));
-    let privateRepo = false,atlasLoads=0;
+    let privateRepo = false,atlasLoads=0,tileLoads=0;
     await page.route('**/*', route => {
       const req = route.request();
       const endpoint = new URL(req.url());
       if (req.url()===url+'atlas.js') atlasLoads++;
       if (req.url().startsWith(url)) return route.continue();
-      if (endpoint.host === 'tile.openstreetmap.org') return route.fulfill({status:204});
+      if (endpoint.host === 'tile.openstreetmap.org') {tileLoads++;return route.fulfill({status:204})}
       if (endpoint.host !== 'api.github.com' || req.method() !== 'GET') {
         errors.push('Unexpected network request');
         return route.abort();
@@ -78,6 +78,67 @@ async function test() {
     assert.equal(await loc('seek').inputValue(),'3');
     await page.getByText('Clear photos').click();
     assert.equal(await page.locator('.photo').count(),0);
+    // Report model cuts private circles and never bridges a removed point.
+    const masked=await page.evaluate(()=>{
+      const rows=Array.from({length:21},(_,i)=>({lat:0,lon:i*.001,t:i*5000,session:1,interval:5,
+        x:.5+i*.001/360,y:.5,split:false}));
+      const zone={lat:0,lon:.010,radius:150};
+      const model=posterModel(rows,100,[zone]);
+      return {count:model.count,paths:model.paths.map(p=>p.map(q=>q.lon)),distance:model.distance};
+    });
+    assert(masked.count<21 && masked.count>0);
+    assert(masked.paths.every(path=>path.every(lon=>lon>0&&lon<.020&&Math.abs(lon-.010)>.0013)));
+    assert(masked.paths.every(path=>!(Math.min(...path)<.010&&Math.max(...path)>.010)));
+    assert(masked.distance>0);
+    const prePosterRequests=requests.length,prePosterTiles=tileLoads;
+    await feature.selectOption('poster');
+    await page.getByText('Preview trip report').click();
+    const editor=loc('editor');
+    assert(await loc('posterPreview').isVisible());
+    assert(await editor.getByText('Download PDF report',{exact:true}).isDisabled());
+    await editor.getByLabel('Endpoint masking').selectOption('100');
+    await editor.getByText('Additional private zones').click();
+    await editor.getByLabel('Latitude',{exact:true}).fill('41.884');
+    await editor.getByLabel('Longitude',{exact:true}).fill('-87.6215');
+    await editor.getByLabel('Radius (m)').fill('50');
+    await editor.getByText('Add private circle').click();
+    assert(await editor.getByText('Private circle 1').isVisible());
+    await editor.getByLabel('Poster journal note').fill('Synthetic Lakefront note');
+    const syntheticPhoto=await page.evaluate(()=>{
+      const c=document.createElement('canvas');c.width=240;c.height=160;
+      const g=c.getContext('2d');g.fillStyle='#c4d9ea';g.fillRect(0,0,240,160);
+      g.fillStyle='#e5bd81';g.beginPath();g.arc(160,55,30,0,2*Math.PI);g.fill();
+      g.fillStyle='#608f71';g.fillRect(0,120,240,40);return c.toDataURL('image/png').split(',')[1];
+    });
+    await editor.getByLabel('Add photos').setInputFiles({name:'not-in-report-location.png',mimeType:'image/png',
+      buffer:Buffer.from(syntheticPhoto,'base64')});
+    await editor.getByAltText('Photo selected for the poster').waitFor();
+    await editor.getByLabel('I reviewed the masked preview').check();
+    assert(await editor.getByText('Download PDF report',{exact:true}).isEnabled());
+    if(process.env.WAYLOG_POSTER_EVIDENCE) {
+      fs.mkdirSync(process.env.WAYLOG_POSTER_EVIDENCE,{recursive:true});
+      await loc('posterPreview').screenshot({path:process.env.WAYLOG_POSTER_EVIDENCE+'/preview.png'});
+    }
+    const [pngPoster]=await Promise.all([page.waitForEvent('download'),editor.getByText('Download PNG poster').click()]);
+    const png=fs.readFileSync(await pngPoster.path());
+    assert.equal(png.subarray(1,4).toString(),'PNG');
+    assert.equal(png.readUInt32BE(16),1530);assert.equal(png.readUInt32BE(20),1980);
+    const [pdfReport]=await Promise.all([page.waitForEvent('download'),editor.getByText('Download PDF report').click()]);
+    const pdf=fs.readFileSync(await pdfReport.path()),ascii=pdf.toString('latin1');
+    assert(ascii.startsWith('%PDF-1.4'));
+    assert(ascii.includes('/MediaBox [0 0 612 792]'));
+    assert(!ascii.includes('not-in-report-location.png')&&!ascii.includes('41.884')&&!ascii.includes('Synthetic Lakefront note'));
+    const xref=Number(ascii.match(/startxref\s+(\d+)/)[1]);
+    assert.equal(pdf.subarray(xref,xref+4).toString(),'xref');
+    if(process.env.WAYLOG_POSTER_EVIDENCE) {
+      fs.writeFileSync(process.env.WAYLOG_POSTER_EVIDENCE+'/report.pdf',pdf);
+      fs.writeFileSync(process.env.WAYLOG_POSTER_EVIDENCE+'/poster.png',png);
+    }
+    // Every edit invalidates preview approval.
+    await editor.getByLabel('Poster journal note').fill('Edited synthetic note');
+    assert(await editor.getByText('Download PDF report',{exact:true}).isDisabled());
+    assert.equal(requests.length,prePosterRequests);assert.equal(tileLoads,prePosterTiles);
+    await editor.getByRole('button',{name:'Close'}).click();
     await feature.selectOption('history');
     await page.getByLabel('Historical layer').selectOption('1900');
     await page.getByText(/1893 · World’s Columbian Exposition/).first().click();
@@ -134,6 +195,9 @@ async function test() {
     await page.getByText('Edit',{exact:true}).click();
     await loc('editor').getByLabel('Name').fill('Lakefront');
     await loc('editor').getByLabel('Notes').fill('Synthetic note');
+    await loc('editor').getByLabel('Photo',{exact:true}).setInputFiles({name:'journal-photo.png',mimeType:'image/png',
+      buffer:Buffer.from(syntheticPhoto,'base64')});
+    await loc('editor').getByAltText('Saved trip photo').waitFor();
     await loc('editor').locator('button').filter({hasText:'Split at'}).click();
     assert.equal(await page.locator('#report .detail').count(),2);
     await page.getByText('Compare',{exact:true}).first().click();
@@ -153,6 +217,14 @@ async function test() {
     await page.getByText('restored.json').waitFor();
     await loc('trips').click();
     assert.match(await loc('report').innerText(),/Lakefront/);
+    await loc('report').getByText('Report',{exact:true}).first().click();
+    assert.equal(await loc('editor').getByLabel('Poster journal note').inputValue(),'');
+    assert.equal(await loc('editor').getByAltText('Photo selected for the poster').count(),0);
+    await loc('editor').getByText('Copy saved trip note').click();
+    assert.equal(await loc('editor').getByLabel('Poster journal note').inputValue(),'Synthetic note');
+    await loc('editor').getByText('Add saved trip photo').click();
+    await loc('editor').getByAltText('Photo selected for the poster').waitFor();
+    await loc('editor').getByRole('button',{name:'Close'}).click();
     const google={semanticSegments:[{startTime:'2026-12-29T12:00:00Z',timelinePath:[
       {point:'41.88°, -87.63°',time:'2026-12-29T12:00:10Z'},
       {point:'geo:41.88,-87.62',durationMinutesOffsetFromStartTime:'1'}

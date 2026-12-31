@@ -9,6 +9,7 @@ struct SettingsView:View {
     @AppStorage("neon") private var neon=false
     @State var erase=false
     @State var eta=60
+    @State private var profileRevision=0
     var body:some View {
         NavigationStack {
             Form {
@@ -27,6 +28,23 @@ struct SettingsView:View {
                 Section("Precise GPS") {
                     Stepper("Target · \(log.interval) seconds",value:$log.interval,in:1...300)
                     Button("Use five seconds"){log.interval=5}
+                    NavigationLink("Recording profiles") {
+                        List {
+                            Text("Choose a fixed GPS interval before starting a trip. This does not start recording or change privacy settings.")
+                            ForEach([("Walking",10),("Driving",3),("Travel",15)],id:\.0) { entry in
+                                Section(entry.0) {
+                                    let key="recordingProfile."+entry.0
+                                    let stored=UserDefaults.standard.integer(forKey:key)
+                                    let seconds=(1...300).contains(stored) ? stored : entry.1
+                                    Button("Use profile · \(seconds) seconds") { log.interval=seconds }.disabled(log.recording)
+                                    Button("Save current interval (\(log.interval) s)") {
+                                        UserDefaults.standard.set(log.interval,forKey:key)
+                                        profileRevision += 1
+                                    }
+                                }
+                            }
+                        }.id(profileRevision).navigationTitle("Recording profiles")
+                    }
                     Text("Start in the foreground. iOS decides when fixes arrive and shows a location indicator in the background. Closing the app ends recording.").font(.footnote)
                     NavigationLink("Steps & Health"){HealthView()}
                     NavigationLink("Encrypted daily GitHub export"){BackupView()}
@@ -177,7 +195,7 @@ struct WeatherView:View {
     var body:some View {
         Form {
             Text(point.date.formatted())
-            if log.places.contains(where:{$0.privacy != 0 && $0.contains(point)}) {
+            if log.homeUnavailable || log.allPlaces.contains(where:{$0.privacy != 0 && $0.contains(point)}) {
                 Text("Weather is off inside private zones.")
             } else {
                 Toggle("Fahrenheit, mph, inches",isOn:$imperial)

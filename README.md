@@ -91,8 +91,15 @@ One second requests up to 3,600 fixes per hour and usually uses the most power. 
 - Long-press the map or choose **More options → Saved places & visits**. Enter coordinates and a radius, search all visits, or save a named place for later.
 
 - Select a timeline entry and choose **Edit trip & notes** to rename, categorize, attach a reduced photo, update activity or split and merge segments. Select a fix before opening Timeline for a split at that point. Otherwise Waylog uses the nearest interior fix to the midpoint. Only segments with a common boundary can merge. Automatic boundaries can be restored. Edits leave GPS fixes intact.
+- **More options → Saved places & visits → Home** sets or edits one home location. Enter a street address (optional), then enter coordinates, use the selected map point, or use a current GPS fix. Address lookup is deliberately offline/manual. Home details remain on this device and are excluded from portable backups and shared exports. The radius hides recorded GPS points from manual/GitHub exports by default; recording stays on unless you select **Do not record**. Encrypted recovery archives can still include raw previously recorded GPS history, including near Home, but do not contain the Home definition. Existing named places remain unchanged.
 - Under **Saved places & visits**, choose **Discover frequent places** to review suggestions for unnamed stops within 120 m on two or more visits.
 - **Layers → Offline streets** opens the [Mapsforge download directory](https://download.mapsforge.org/maps/v5/). Download a regional .map file in the browser, then install it from that menu. One region is stored at a time. The app renders its streets locally using [Mapsforge](https://github.com/mapsforge/mapsforge) and OpenStreetMap data. It does not bulk-download tiles from the public street map service.
+
+### Android: find a day, trip or visit
+
+Open **More → Day explorer**. Tap a day in the seven-day ribbon or use **Jump to date** to select a year. You can open that day's map or original trip timeline. **Search history** matches your trip names, notes, categories, corrected activities and saved place names across years. Select a place to check visits in batches of 14 recorded days; the search skips empty years. No account, geocoder or new location permission is needed.
+
+Day totals use your current units and local time zone (including daylight saving changes). An observed visit starts with one sample inside a saved radius. Dwell time counts only between connected samples inside that radius. A lone sample has zero measured dwell. Missing time, privacy breaks and separate recording sessions are not joined. Overnight visits are split by local date; overlapping places can each count the same time. Private zones are omitted from this browser. It does not guess where you live or work and does not change your GPS history.
 
 ## Explore on Android
 
@@ -139,7 +146,7 @@ Other controls under **Data & privacy** include the following.
 
 ### Importing history
 
-Stop recording before merging a file. Use **Import Waylog JSON**, **Import encrypted day** for a GitHub .wlg file or **Import Google Timeline**. Google imports support common Takeout location records, location-based Timeline objects, semantic segments, dated paths and on-device JSON arrays. Extract ZIP files first. Only recognizable timestamped positions are imported. Summaries without positions cannot reconstruct an exact route. Imports use a nominal 60-second interval for Google positions. Original files are unchanged. Repeated imports skip identical fixes.
+Stop recording before merging a file. Use **Import Waylog JSON**, **Import encrypted day** for a GitHub .wlg file or **Import Google Timeline**. Google imports support common Takeout location records, location-based Timeline objects, semantic segments, dated paths and on-device JSON arrays. Extract ZIP files first. Only recognizable timestamped positions are imported. Summaries without positions cannot reconstruct an exact route. Imports use a nominal 60-second interval for Google positions. Original files are unchanged. Repeated imports skip identical fixes. Android also supports timestamped GPX, KML/KMZ and point CSV with preview, scoped import undo and date/trip GPS deletion. See [route import and deletion](docs/history-import.md).
 
 ## Optional daily GitHub exports
 
@@ -153,7 +160,7 @@ Stop recording before merging a file. Use **Import Waylog JSON**, **Import encry
 
 ## Local web interface
 
-[Download the desktop viewer](https://github.com/tbols2721/Waylog/releases/latest/download/Waylog-viewer.zip) and extract the **entire folder**. Keep all scripts and the atlas beside Waylog.html. Windows users can run **Waylog.bat**. On macOS or Linux run `python3 Waylog.py` from that folder with Python 3.9 or newer. The launcher serves only the four viewer assets at a local address on 127.0.0.1. Press Ctrl+C in the terminal to stop it. For an offline view without Python, open **Waylog.html** directly in a recent browser.
+[Download the desktop viewer](https://github.com/tbols2721/Waylog/releases/latest/download/Waylog-viewer.zip) and extract the **entire folder**. Keep all scripts and the atlas beside Waylog.html. Windows users can run **Waylog.bat**. On macOS or Linux run `python3 Waylog.py` from that folder with Python 3.9 or newer. The launcher serves only bundled viewer assets at a local address on 127.0.0.1. Press Ctrl+C in the terminal to stop it. For an offline view without Python, open **Waylog.html** directly in a recent browser.
 
 Choose **Open files** to load multiple Waylog JSON, encrypted .wlg or Google Timeline JSON files. Use a single passphrase per batch of encrypted days. Imports replace the current data. Local files are processed in the browser. Switch **Map tiles** off before opening files to avoid sending route areas to OpenStreetMap. No hosted Waylog account or subscription is needed.
 
@@ -163,6 +170,7 @@ Choose **Open files** to load multiple Waylog JSON, encrypted .wlg or Google Tim
 - **Travel milestones** uses all loaded points, even when filtered. Simplified [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) public-domain boundaries estimate countries, states or provinces, and US counties. Nearby city centers within 20 km are approximate. Border, coastal and rural results may be incomplete.
 - **Find** includes a calendar and local question patterns for visits, distance, activities, periods and commutes. Try “When was I last in Chicago?” or “How long did I drive last month?” Save a destination as Work before asking about the fastest route to work. Commute questions use selected trips. Other searches look across loaded files.
 - **Explore** adds fog, first visits, ’80s colors, historical overlays, an interactive 3D time heatmap, a 30-second year replay, monthly and annual CSV reports and a local photo timeline. Calendar reports use the viewer browser’s local time zone, not the original recording offset. Distance and recorded time count only connected legs with both fixes inside the period. Monthly totals for these measures may not add up to annual totals. For photo matching, check file times and correct them to the camera time. Photos loaded in this timeline stay outside exports.
+- **Trip report & map poster** creates an offline, one-page PDF or PNG from a trip or the selected period. Preview a route shape with endpoints and every desktop named place masked by default; add private circles as needed. Only displayed connected fixes count toward distance/time. Add a note or up to four photos explicitly. The file contains no raw coordinates, location labels, absolute timestamps or original image metadata. It is unencrypted; route shapes and the visible photo contents may still identify a place. Phone-only private zones are not imported, so start with a redacted export or add matching circles.
 - **Save journal** writes all loaded points and edits to a private, unencrypted JSON file. Reopen it with **Open files**. Changes made in the browser are separate from the Android journal and are lost when closed unless saved. **Export selection** only exports the selected period and omits journal names, notes and photos. Use Waylog JSON to transfer points to Android.
 
 For a private archive, choose **GitHub** and enter a separate, fine-grained **read-only Contents** token scoped to your repository. Select dates by filename. Enter the export passphrase for .wlg files. The viewer reads the files directly from GitHub, decrypts locally and does not save the token. Legacy JSON is also supported. Import large archives a few days at a time. Full .waylog recovery files open on Android.
@@ -227,3 +235,33 @@ Open **More options → Measurement units** on Android or **Settings → Display
 The release maintainer signs Android locally. The Git-ignored `.waylog-signing/` directory contains the PKCS12 keystore `waylog.p12` with alias `waylog` and a `password` file. Back these up privately. They are never required by GitHub Actions. Builds without this directory produce an unsigned release.
 
 For a new release, update the version in `app/build.gradle` and both targets in the Xcode project. Push to `main` and wait for both CI workflows. From a clean checkout of that commit, run `./scripts/publish-release.sh` with the Android SDK, GitHub CLI, jq and sha256sum installed. The script checks both workflows, builds and verifies the signed Android package, and publishes the APK, iPhone Xcode project, desktop ZIP and SHA-256 checksums to GitHub Releases. The viewer stays local.
+
+### Offline regions and recording profiles
+
+On Android, open **Layers → Offline streets**. Import a Mapsforge `.map` file from your device, then select a saved region to show or remove it. Installing a region does not overwrite other regions. Waylog keeps one copy per file content, reads existing single-region installations, and does not download tiles in bulk. Up to 32 regions, 2 GiB per file; leave at least 64 MiB free. Removing the active map leaves the offline view without a base map; it does not turn online tiles on. The source document stays untouched. iPhone does not import Mapsforge files.
+
+Choose **GPS & battery → Recording profiles** on Android or **Settings → Precise GPS → Recording profiles** on iPhone. Walking and Driving start at 10 s and 3 s. Travel starts in adaptive mode on Android and at a fixed 15 s interval on iPhone. Save a different current sampling setting into any slot. Applying a profile requires tracking to be off, and never starts it.
+
+[Mapsforge binary format](https://github.com/mapsforge/mapsforge/blob/master/docs/Specification-Binary-Map-File.md) · [Offline map downloads](https://download.mapsforge.org/maps/v5/) · [OpenStreetMap attribution](https://www.openstreetmap.org/copyright)
+
+**Reference routes (Android):** Open **Explore → Reference route**. Open a GPX containing one route or one track segment (timestamps optional; 2–8,192 points, 16 MiB max), choose a continuous recorded segment, or reopen your saved GPX reference. Preview the point count before use. A private reusable GPX copy is optional and separate from recorded history and exports. Use **Remove saved GPX reference** to erase it. Starting guidance turns cached maps on, not recording. Recording still requires a separate start; no tile server is needed.
+
+The optional off-route reminder uses distance to the closest point along the reference, not merely the nearest vertex. Two or more accurate fixes over at least five seconds must place you beyond a 100 m corridor even after accounting for error. Accuracy over 50 m or missing accuracy cannot trigger a reminder. A confirmed return inside 60 m rearms it. Signal gaps and no-record zones reset comparisons. End guidance from Explore. The line is not road routing, turn-by-turn guidance or a safety check for obstacles.
+
+### Android smart recording
+Open **More options → Smart recording → Arm**. Arming is explicit for each session.
+While the ongoing notification is visible, Waylog requests a GPS check about every
+30 seconds. It does not save stationary waiting points. Sustained displacement
+beyond the accuracy margin starts a trip. After about two minutes at rest, Waylog
+waits for movement again. A private zone clears the movement evidence.
+Stop from the app or notification. Reopening after force-stop does not re-arm it.
+Short trips or weak GPS may not trigger. This is lower-frequency GPS while idle,
+not a promise about battery life or hardware motion detection.
+Only manual recording can resume after an orderly reboot when explicitly enabled
+and background location is granted. Power loss without a shutdown signal fails closed.
+
+### Mileage review and activity suggestions (Android)
+
+Open **Travel insights → Mileage inbox** to review the newest 100 unclassified completed trips. You can explicitly save Business, Personal, or Unclassified, a detailed purpose and a vehicle label. A matching route with at least two prior user-confirmed Business trips can suggest review; conflicting Personal examples suppress that suggestion. Optional weekday work-hour suggestions are off by default and use the phone's current time zone. These are review prompts, not tax determinations. No suggestion writes a tag automatically. If a trip edit changes its first recorded fix, its canonical journal key can change and the edited trip may need review again. Waylog does not migrate a purpose or vehicle by guessing. Existing mileage CSV columns remain unchanged, and the additional reviewed details are journal metadata included in an explicitly enabled private history archive, not the ordinary CSV.
+
+Activity estimates use bounded duration-weighted evidence from continuous, unthinned fixes, reported accuracy, altitude and locally recorded step cadence. Running requires cadence support; probable flight needs sustained high speed and altitude. GPS alone cannot reliably distinguish transit from driving. Unknown and low-confidence results are deliberate. Explicit corrections on two comparable earlier routes can suggest a mode in the journal; conflicting examples suppress the suggestion and no new correction is saved without review. Step samples are never exported, so exported activity estimates may be more conservative. No new permissions or network access are needed.

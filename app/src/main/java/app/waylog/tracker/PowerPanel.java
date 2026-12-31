@@ -137,6 +137,7 @@ final class PowerPanel {
         s.option("Compare intervals", "Time left and battery use at each interval",
                 R.drawable.ic_insights, false, this::experiment);
         s.option("Trip planner", "Arrival charge, alerts and drain per "+Units.current().largeLabel,R.drawable.ic_route,false,()->new TripPower(a).show());
+        s.option("Recording profiles","Walking, driving and travel",R.drawable.ic_route,false,()->RecordingProfiles.show(a));
         TextView title = s.line("Tracking interval", true);
         TextView mode = s.line("", false);
         TextView[] buttons = presets(s);
@@ -487,7 +488,7 @@ final class PowerPanel {
         }
         boolean granted=Build.VERSION.SDK_INT<29 || a.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION)==PackageManager.PERMISSION_GRANTED;
         AlertDialog d=new AlertDialog.Builder(a).setTitle("Resume after restart")
-                .setMessage("Only resume a recording that was running when the phone restarted. This can use battery and record your location while Waylog is closed. "+
+                .setMessage("Only resume a manual recording that was running during an orderly restart. Smart recording, force-stop and abrupt power loss require a new start. This can use battery and record your location while Waylog is closed. "+
                         (granted ? "The tracking notification will show as usual." :
                         "Select Permissions → Location → Allow all the time. Return here to enable this option."))
                 .setNegativeButton("Cancel",null).setPositiveButton(granted?"Enable":"App settings",(dlg,w)->{

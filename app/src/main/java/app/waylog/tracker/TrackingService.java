@@ -23,6 +23,21 @@ import android.os.SystemClock;
 import static app.waylog.tracker.WaylogApp.Status;
 
 public final class TrackingService extends Service implements LocationListener {
+    static final String ARM="app.waylog.tracker.ARM", START="app.waylog.tracker.START";
+    private boolean smart;
+    private Location observed;
+    private final SmartGate gate=new SmartGate();
+    private final android.content.BroadcastReceiver shutdownSignal=new android.content.BroadcastReceiver() {
+        @Override public void onReceive(android.content.Context context,Intent intent) {
+            if (Intent.ACTION_SHUTDOWN.equals(intent.getAction()) && active && !smart && settings.getBoolean("resume",false))
+                settings.edit().putInt("resumeFromBoot",BootReceiver.boot(context)).commit();
+        }
+    };
+    static boolean canShow(android.content.Context c) {
+        NotificationManager n=c.getSystemService(NotificationManager.class);
+        NotificationChannel ch=n.getNotificationChannel(CHANNEL);
+        return n.areNotificationsEnabled() && (ch==null || ch.getImportance()!=NotificationManager.IMPORTANCE_NONE);
+    }
     static final String STOP = "app.waylog.tracker.STOP";
     private static final String CHANNEL = "recording";
     private static final int NOTIFICATION = 10;
@@ -51,6 +66,7 @@ public final class TrackingService extends Service implements LocationListener {
         super.onCreate();
         app = (WaylogApp) getApplication();
         settings=Prefs.prefs(this);
+        registerReceiver(shutdownSignal,new android.content.IntentFilter(Intent.ACTION_SHUTDOWN));
         alerts=new FieldAlerts(this);
         stepSensor=new Pedometer(this);
         gps = getSystemService(LocationManager.class);
@@ -66,11 +82,11 @@ public final class TrackingService extends Service implements LocationListener {
                 .setAction(STOP), PendingIntent.FLAG_IMMUTABLE);
         String text = app.inPrivateZone ? "Private zone · no points saved" : switch (state) {
             case NO_GPS -> "Location is off. Turn it on to resume.";
-            case WAITING -> "Waiting for a GPS signal";
+            case WAITING -> smart && !gate.moving ? "Armed · waiting for movement" : "Waiting for a GPS signal";
             default -> "GPS interval · " + PowerLog.label(seconds);
         };
         Notification.Builder builder = new Notification.Builder(this, CHANNEL)
-                .setSmallIcon(R.drawable.ic_route).setContentTitle("Waylog tracking is on")
+                .setSmallIcon(R.drawable.ic_route).setContentTitle(smart ? "Waylog smart recording" : "Waylog tracking is on")
                 .setContentText(text).setContentIntent(open).setOngoing(true)
                 .setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_SERVICE)
                 .setColor(getColor(R.color.waylog_blue)).setShowWhen(false)
@@ -86,11 +102,20 @@ public final class TrackingService extends Service implements LocationListener {
             shutdown();
             return START_NOT_STICKY;
         }
-        int requested = Prefs.seconds(this);
-        boolean auto = settings.getBoolean("adaptive",false);
+        if (!active) {
+            // A config refresh, system sticky restart or stale pending intent is not user consent.
+            if (intent==null || (!ARM.equals(intent.getAction()) && !START.equals(intent.getAction()))) {
+                shutdown();return START_NOT_STICKY;
+            }
+            smart=ARM.equals(intent.getAction());
+            if (smart && !canShow(this)) {shutdown();return START_NOT_STICKY;}
+            settings.edit().remove("resumeFromBoot").apply();
+        }
+        int requested = smart && !gate.moving ? SmartGate.IDLE_SECONDS : Prefs.seconds(this);
+        boolean auto = !smart && settings.getBoolean("adaptive",false);
         if (active && seconds == requested && adaptive == auto) {
             if (app.counting!=Pedometer.enabled(this)) foreground(app.status);
-            return START_STICKY;
+            return START_NOT_STICKY;
         }
         adaptive=auto;
         previous=null;
@@ -111,6 +136,7 @@ public final class TrackingService extends Service implements LocationListener {
             session = System.currentTimeMillis();
             startElapsedNs = SystemClock.elapsedRealtimeNanos();
             lastElapsedNs = 0;
+            app.smartWaiting=smart && !gate.moving;
             foreground(Status.WAITING);
             active = true;
             app.activeSeconds=seconds;
@@ -122,7 +148,7 @@ public final class TrackingService extends Service implements LocationListener {
             app.setStatus(Status.WAITING);
             requestFixes();
             if (!gps.isProviderEnabled(LocationManager.GPS_PROVIDER)) update(Status.NO_GPS);
-            return START_STICKY;
+            return START_NOT_STICKY;
         } catch (SecurityException | IllegalArgumentException | IllegalStateException e) {
             app.message("Couldn’t start GPS. Check location settings and try again.");
             shutdown();
@@ -161,11 +187,26 @@ public final class TrackingService extends Service implements LocationListener {
     @SuppressLint("MissingPermission")
     private void requestFixes() {
         if (Build.VERSION.SDK_INT >= 31) {
-            gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, preciseRequest(seconds), getMainExecutor(), this);
+            LocationRequest request=smart && !gate.moving
+                    ? new LocationRequest.Builder(seconds*1000L).setMinUpdateIntervalMillis(seconds*1000L)
+                      .setQuality(LocationRequest.QUALITY_LOW_POWER).build() : preciseRequest(seconds);
+            gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, request, getMainExecutor(), this);
         } else {
             gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, seconds * 1000L, 0f, this,
                     Looper.getMainLooper());
         }
+    }
+
+    private void smartRate() {
+        app.smartWaiting=!gate.moving;
+        int next=gate.moving ? Prefs.seconds(this) : SmartGate.IDLE_SECONDS;
+        if (next!=seconds) {
+            try {
+                gps.removeUpdates(this);seconds=next;app.activeSeconds=next;
+                app.power.changeInterval(next);requestFixes();
+            } catch (RuntimeException e) {shutdown();return;}
+        }
+        refreshNotification();app.setStatus(app.status);
     }
 
     private void adapt(double speed,long now) {
@@ -204,13 +245,14 @@ public final class TrackingService extends Service implements LocationListener {
         if (!active || elapsed < startElapsedNs || elapsed <= lastElapsedNs ||
                 location.getTime() <= 0 || !Double.isFinite(location.getLatitude()) ||
                 !Double.isFinite(location.getLongitude())) return;
+        if (smart && !canShow(this)) {shutdown();return;}
         lastElapsedNs = elapsed;
         long now=SystemClock.elapsedRealtime();
         boolean hidden;
         try {
-            String places = settings.getString("places", "[]");
+            String places = settings.getString("places", "[]")+"\n"+settings.getString(Prefs.HOME,"");
             if (!places.equals(loadedPlaces)) {
-                zones = Prefs.parsePlaces(places);
+                zones = Prefs.places(settings);
                 loadedPlaces = places;
             }
             hidden = !zones.isEmpty() && Sampling.blocked(location.getLatitude(), location.getLongitude(), zones);
@@ -227,9 +269,32 @@ public final class TrackingService extends Service implements LocationListener {
             if (app.guidance!=null) app.guidance.reset();
             alerts.reset();
             previous=null;
+            if (smart) {observed=null;gate.reset();smartRate();}
             gap=true;
             update(Status.WAITING);
             return;
+        }
+        if (smart) {
+            boolean was=gate.moving;
+            if (observed==null || !location.hasAccuracy() || location.getAccuracy()>30) {
+                gate.reset();observed=location.hasAccuracy() && location.getAccuracy()<=30 ? new Location(location):null;
+            } else {
+                double dt=(elapsed-observed.getElapsedRealtimeNanos())/1e9;
+                // Compare a window, not adjacent one-second fixes: otherwise a
+                // slow, continuous walk can look stationary at every callback.
+                if (!was || dt>=20) {
+                    gate.accept(observed.distanceTo(location),dt,observed.getAccuracy()+location.getAccuracy(),
+                            location.hasSpeed()?location.getSpeed():Double.NaN,now);
+                    observed=new Location(location);
+                }
+            }
+            if (was!=gate.moving) {
+                previous=null;gap=true;stepSensor.reset();alerts.reset();app.current=null;
+                if (app.guidance!=null) app.guidance.reset();
+                if (gate.moving) session=System.currentTimeMillis();
+                smartRate();if (!active) return;
+            }
+            if (!gate.moving) {update(Status.WAITING);return;}
         }
         // Only use the motion model for adaptive sampling and optional filtering.
         boolean filter = settings.getBoolean("filter", false);
@@ -284,7 +349,7 @@ public final class TrackingService extends Service implements LocationListener {
                 // for a visible map or the first saved fix after signal acquisition.
                 if (app.observer == null && app.status == Status.RECORDING) return;
                 app.main.post(() -> {
-                    if (active && recording == session && !app.inPrivateZone && app.status != Status.NO_GPS) update(Status.RECORDING);
+                    if (active && recording == session && !app.inPrivateZone && !app.smartWaiting && app.status != Status.NO_GPS) update(Status.RECORDING);
                     if (app.observer != null) app.observer.onNewFix(fix);
                 });
             } catch (RuntimeException e) {
@@ -315,7 +380,7 @@ public final class TrackingService extends Service implements LocationListener {
 
     private void shutdown() {
         if (active) gps.removeUpdates(this);
-        active = false;
+        active = false;app.smartWaiting=false;observed=null;gate.reset();
         app.activeSeconds=0;
         stepSensor.stop();
         app.counting=false;
@@ -334,6 +399,7 @@ public final class TrackingService extends Service implements LocationListener {
 
     @Override public void onDestroy() {
         if (active) shutdown();
+        unregisterReceiver(shutdownSignal);
         alerts.close();
         super.onDestroy();
     }
