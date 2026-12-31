@@ -25,8 +25,8 @@ final class CoachPanel {
     CoachPanel(MainActivity a){this.a=a;prefs=Prefs.prefs(a);}
     private boolean recording(){return a.app.status!=WaylogApp.Status.OFF;}
     private boolean canScan(){
-        return Build.VERSION.SDK_INT>=31?BleFitness.allowed(a)&&a.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN)==PackageManager.PERMISSION_GRANTED:
-                a.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;
+        boolean precise=a.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;
+        return precise&&(Build.VERSION.SDK_INT<31||BleFitness.allowed(a)&&a.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN)==PackageManager.PERMISSION_GRANTED);
     }
     void show(){
         Ui.Sheet s=a.ui.new Sheet("Progress & fitness sensors",a.power::show);
@@ -78,8 +78,15 @@ final class CoachPanel {
             a.app.message("Bluetooth LE is not available on this device.");show();return;
         }
         if(!canScan()){
-            if(Build.VERSION.SDK_INT>=31)a.requestPermissions(new String[]{Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT},PERMISSION);
-            else a.requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},PERMISSION);
+            ArrayList<String> permissions=new ArrayList<>();
+            if(a.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){
+                permissions.add(Manifest.permission.ACCESS_COARSE_LOCATION);permissions.add(Manifest.permission.ACCESS_FINE_LOCATION);
+            }
+            if(Build.VERSION.SDK_INT>=31){
+                if(a.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN)!=PackageManager.PERMISSION_GRANTED)permissions.add(Manifest.permission.BLUETOOTH_SCAN);
+                if(a.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED)permissions.add(Manifest.permission.BLUETOOTH_CONNECT);
+            }
+            if(!permissions.isEmpty())a.requestPermissions(permissions.toArray(new String[0]),PERMISSION);
             return;
         }
         scan(adapter);

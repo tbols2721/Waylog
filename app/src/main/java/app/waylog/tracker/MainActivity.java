@@ -519,6 +519,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
         sheet.option("Appearance", Appearance.selected(this).title, 0, false, this::appearance);
         sheet.option("Measurement units", Units.current().title, 0, false, this::measurementUnits);
         sheet.option("Explore","Movement, advanced GPS, history and ’80s mode",R.drawable.ic_explore,false,field::show);
+        sheet.option("Spatial & safety","Indoor mapping, radio survey and personal safety",R.drawable.ic_shield,false,this::spatialSafety);
         sheet.option("Smart recording","Arm motion-based trips for this session",R.drawable.ic_record,false,this::offerSmart);
         sheet.option("GPS & battery","Tracking interval, battery use and time left",R.drawable.ic_energy,false,power::show);
         sheet.option("Steps & health","Walking and Health Connect",R.drawable.ic_walk,false,fitness::show);
@@ -532,6 +533,31 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
         sheet.option("Tracking & privacy",null,0,false,this::about);
         sheet.option("Delete history…",null,0,false,this::deleteAll);
         sheet.show();
+    }
+
+    private void spatialSafety() {
+        Ui.Sheet sheet=ui.new Sheet("Spatial & safety", this::menu);
+        sheet.line("Indoor surveys · Android beta", true);
+        sheet.line("Build and inspect a private indoor map. Survey only places and fixed devices you have permission to survey. Each mode starts only when you choose it.", false);
+        sheet.option("Camera scan","Capture depth and preview a local 3D point cloud",R.drawable.ic_explore,false,
+                ()->openSpatial(SpatialActivity.class));
+        sheet.option("Indoor motion","Estimate an indoor path without the camera",R.drawable.ic_walk,false,
+                ()->openSpatial(MotionSurveyActivity.class));
+        sheet.option("Radio survey","Map authorized fixed Wi-Fi and Bluetooth devices",R.drawable.ic_pin,false,
+                ()->openSpatial(RadioSurveyActivity.class));
+        sheet.line("Personal safety",true);
+        sheet.option("Privacy monitor","Observe nearby signals; choose a short or continuous session",R.drawable.ic_shield,false,
+                ()->startActivity(new Intent(this,PrivacyMonitorActivity.class)));
+        sheet.line("An estimated position is not a GPS fix. An unknown radio is not proof of tracking. No observation does not establish safety. Do not rely on these beta features for emergency navigation.",false);
+        sheet.show();
+    }
+
+    private void openSpatial(Class<? extends Activity> destination) {
+        if (app.status != Status.OFF) {
+            app.message("Stop GPS/smart tracking before starting an indoor survey.");
+            return;
+        }
+        startActivity(new Intent(this,destination));
     }
 
     private void measurementUnits() {

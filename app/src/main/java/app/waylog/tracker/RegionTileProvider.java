@@ -2,6 +2,8 @@ package app.waylog.tracker;
 
 import android.content.Context;
 import android.graphics.drawable.Drawable;
+import android.graphics.Rect;
+import org.osmdroid.views.Projection;
 import java.io.InputStream;
 import org.osmdroid.mapsforge.MapsForgeTileProvider;
 import org.osmdroid.mapsforge.MapsForgeTileSource;
@@ -14,6 +16,14 @@ final class RegionTileProvider extends MapsForgeTileProvider {
     private MapsForgeTileSource opened;
     RegionTileProvider(Context context,MapsForgeTileSource src){
         super(new SimpleRegisterReceiver(context),src,new MemoryOnly());opened=src;
+        CloseupTiles.retainParents(this);
+    }
+    @Override public Drawable getMapTile(long index){
+        return CloseupTiles.tile(getTileSource(),index,super::getMapTile);
+    }
+    @Override public void rescaleCache(Projection projection,double next,double old,Rect viewport){
+        if(CloseupTiles.nativeTransition(getTileSource(),next,old))
+            super.rescaleCache(projection,next,old,viewport);
     }
     @Override public void detach(){
         super.detach();

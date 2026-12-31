@@ -4,13 +4,13 @@ Status: development beta, 2026-12-31. Android first. This is an indoor mapping a
 
 ## Product direction
 
-Start with **public-service and first-responder pre-incident planning** on premises where the operator has permission to survey. A facility owner or public-service team can build a private indoor model, annotate entrances, exits, stairs and equipment, and inventory known wireless infrastructure. Use the same local spatial engine for personal safety and travel; keep sensitive personal data and agency-controlled data separate. Later evaluate authorized, opt-in responder positioning in test facilities. Never use this consumer beta as the sole source of navigation or emergency decisions.
+Start with a **personal Android app** for recording, mapping and reviewing the owner's own sensor environment. Keep geometry, motion estimates, authorized radio surveys and nearby-device awareness explicit and independent. Future public-service pre-incident planning is parked; do not build an enterprise or emergency response platform at this stage. Never use this consumer beta as the sole source of navigation or emergency decisions.
 
 For personal safety, the phone user is the person being protected. Unknown radio observations are evidence of radio activity, never proof that a person or object is following them. Do not create a remote monitoring capability, identify bystanders, bypass OS privacy protections, or require a cloud account. Do not collect radio traffic or connect to unapproved devices. Avoid automatic sharing or a false "all clear" status.
 
 ## First integrated beta
 
-The Waylog menu contains **Spatial & safety**, with four explicit entry points:
+The first Waylog **Spatial & safety** beta has four explicit entry points. A separate Sensor Lab is in development for retaining raw, timestamped readings from the owner's exposed motion and environmental sensors; no background or automatic collection in its first version.
 
 | Entry | What it does | What it does not do |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ The camera, motion and survey modules have separate local coordinate frames in m
 
 The monitor is separate from survey evidence and ordinary GPS trip history. Listen to available platform scans without initiating Wi-Fi scans or an active BLE fallback. An ongoing foreground notification with Stop is required for continuous mode. Report the source, last observation time and availability separately: Android may pause or limit screen-off scanning, and absence of results is not evidence of safety. Save only the user's chosen local aggregate report; temporary identifiers cannot link sessions.
 
-## Public-service roadmap
+## Parked public-service possibilities (not in current scope)
 
 1. **Pre-incident building survey.** Scan a room or corridor while the device is visibly in use. Preview and correct geometry, attach manually entered labels, flag uncertain surfaces. Record provenance, model revision, units and coordinate frame. Create and review a floor-plan package for an authorized facility. Do not publish locations by default.
 2. **Model alignment and inventory.** Establish reference landmarks and floor heights, align local models using at least three suitable points with validation, and allow manual corrections. Add authorized fixed infrastructure labels with measurement method, calibration and uncertainty. A building model is not a permission to survey another facility.
@@ -44,6 +44,12 @@ For personal safety, offer a clear report retention and deletion choice and warn
 - **Radio:** test calibrated range estimates with noncollinear stations, insufficient or stale data, noisy/inconsistent ranges, permissions, allowlisted radios and no unintended network connection. Evaluate with owned APs/beacons and measured distances in a non-sensitive facility.
 - **Monitor:** freshness, missing permission, rotation/expiry, memory caps, explicit save/delete, stop notification, screen-off lifecycle, force-stop and no boot rearm. Actual radio delivery, battery and false alert rates need real devices; emulator service behavior is not RF evidence.
 - **Public service:** measure coverage, horizontal/vertical position error, uncertainty calibration, latency, power, failure and recovery under varied lighting, obstructions and radio environments, alongside independent reference measurements. Follow the concepts in NIST's indoor localization measurement work. Require appropriate domain professionals to evaluate before operational use.
+
+## Business validation gate
+
+COTS phones reduce custom hardware requirements but provide no exclusive access to sensors. Existing offerings already serve these workflows: [First Due pre-incident planning](https://www.firstdue.com/products/preincidentplanning), [Mappedin for fire departments](https://www.mappedin.com/industries/fire-departments/), and [Polycam](https://learn.poly.cam/hc/en-us/articles/38681928360340-How-to-Download-the-Polycam-App-on-Android). NIST reports [poor recognition of small safety-critical features](https://www.nist.gov/publications/cross-dataset-semantic-segmentation-performance-analysis-unifying-nist-point-cloud-city) even from point cloud datasets. Phone-based mapping does not solve this automatically.
+
+Treat this as a technical prototype, not evidence of a viable company. Finish a narrow offline survey and review workflow, then seek feedback from five to ten potential users with permission. Compare time, completeness, accuracy, revision handling and integration against the incumbent workflow; establish acceptance thresholds with the practitioners. A pilot must be independently authorized and non-operational. Look for at least one credible customer willing to pursue a paid pilot before substantial expansion. If we cannot demonstrate materially better cost, time or data quality, do not invest in an enterprise platform. No outreach or procurement commitments have been made.
 
 ## References
 

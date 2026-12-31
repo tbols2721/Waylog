@@ -8,7 +8,6 @@ import android.provider.OpenableColumns;
 import java.util.List;
 import org.osmdroid.mapsforge.MapsForgeTileProvider;
 import org.osmdroid.mapsforge.MapsForgeTileSource;
-import org.osmdroid.tileprovider.MapTileProviderBasic;
 import org.osmdroid.views.MapView;
 import java.io.*;
 
@@ -112,14 +111,13 @@ final class OfflineMap {
                     rendered=map.getName();
                 }
                 view.setUseDataConnection(false);
-                view.setMaxZoomLevel(19.0);
                 a.screen.attribution.setText("© OpenStreetMap contributors · Offline");
                 return true;
             } catch (RuntimeException e) {
                 a.app.message("Region unavailable. Install another offline map.");
             }
         }
-        if (active) view.setTileProvider(new MapTileProviderBasic(a));
+        if (active) view.setTileProvider(new CloseupTileProvider(a));
         return false;
     }
 }

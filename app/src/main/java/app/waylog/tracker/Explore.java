@@ -296,18 +296,20 @@ final class Explore {
         if (a.offline.apply(local)) {
             if (ui.retro) neon(); else if (ui.dark) darkMap(false);
             else view.map.getMapOverlay().setColorFilter(null);
+            view.applyZoomLimit();
             view.map.invalidate();return;
         }
         view.map.setUseDataConnection(!local && !prefs.getBoolean("offline",false));
         ITileSource source=sat ? new XYTileSource("EOX2016",0,14,256,".jpg",new String[]{
-                "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/"}) {
+                "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/"},
+                "© EOX · Copernicus 2016 · CC BY 4.0",
+                new TileSourcePolicy(2, TileSourcePolicy.FLAG_NO_BULK | TileSourcePolicy.FLAG_NO_PREVENTIVE)) {
             @Override public String getTileURLString(long index) {
                 return getBaseUrl()+MapTileIndex.getZoom(index)+"/"+MapTileIndex.getY(index)+"/"+MapTileIndex.getX(index)+".jpg";
             }
         } : TileSourceFactory.MAPNIK;
         if (!view.map.getTileProvider().getTileSource().name().equals(source.name())) view.map.setTileSource(source);
-        view.map.setMaxZoomLevel(sat ? 14.0 : 19.0);
-        if (sat && view.map.getZoomLevelDouble()>14) view.map.getController().setZoom(14.0);
+        view.applyZoomLimit();
         ColorMatrix style=new ColorMatrix();
         style.setSaturation(sat ? 1 : "Monochrome".equals(prefs.getString("style","")) ? 0 : .72f);
         view.map.getMapOverlay().setColorFilter(new ColorMatrixColorFilter(style));

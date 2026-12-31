@@ -51,6 +51,26 @@ public class OfflineLibraryDeviceTest {
                 scenario.onActivity(a->{
                     a.explore.applyLayers();
                     assertTrue(a.screen.map.getTileProvider() instanceof MapsForgeTileProvider);
+                    var map=a.screen.map;
+                    map.getController().setCenter(new org.osmdroid.util.GeoPoint(1.0005,1.0005));
+                    map.getController().setZoom(22);
+                    assertEquals(22,map.getZoomLevelDouble(),0);
+                    assertEquals(android.view.View.VISIBLE,a.screen.zoomBadge.getVisibility());
+                    assertFalse(map.useDataConnection());
+                    assertTrue(map.getWidth()>0&&map.getHeight()>0);
+                    var canvasBitmap=android.graphics.Bitmap.createBitmap(map.getWidth(),map.getHeight(),android.graphics.Bitmap.Config.ARGB_8888);
+                    map.draw(new android.graphics.Canvas(canvasBitmap));
+                    canvasBitmap.recycle();
+                    var center=map.getMapCenter();
+                    var system=org.osmdroid.views.MapView.getTileSystem();
+                    long child=org.osmdroid.util.MapTileIndex.getTileIndex(22,
+                            system.getTileXFromLongitude(center.getLongitude(),22),
+                            system.getTileYFromLatitude(center.getLatitude(),22));
+                    // The regional renderer may be asynchronous, but display-only
+                    // children must never become a cache entry.
+                    assertNull(map.getTileProvider().getTileCache().getMapTile(child));
+                    map.getController().setZoom(19);
+                    assertEquals(android.view.View.GONE,a.screen.zoomBadge.getVisibility());
                     Object before=a.screen.map.getTileProvider();
                     p.edit().putString("activeOfflineRegion",next).apply(); a.explore.applyLayers();
                     assertTrue(a.screen.map.getTileProvider() instanceof MapsForgeTileProvider);
