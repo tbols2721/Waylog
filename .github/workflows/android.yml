@@ -80,6 +80,32 @@ jobs:
             ${{ runner.temp }}/appearance/
           retention-days: 14
 
+  lifecycle:
+    name: Android 15 recording lifecycle and Home privacy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build isolated debug app and test probe
+        run: ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
+      - name: Enable emulator acceleration
+        run: sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+      - name: Exercise real start, sleep, reboot, force-stop, smart trips and Home export
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          arch: x86_64
+          target: default
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim -camera-back none
+          script: python3 scripts/test-recording-lifecycle.py
+
   viewer:
     name: Local viewer in Chrome
     runs-on: ubuntu-24.04

@@ -236,6 +236,18 @@ The release maintainer signs Android locally. The Git-ignored `.waylog-signing/`
 
 For a new release, update the version in `app/build.gradle` and both targets in the Xcode project. Push to `main` and wait for both CI workflows. From a clean checkout of that commit, run `./scripts/publish-release.sh` with the Android SDK, GitHub CLI, jq and sha256sum installed. The script checks both workflows, builds and verifies the signed Android package, and publishes the APK, iPhone Xcode project, desktop ZIP and SHA-256 checksums to GitHub Releases. The viewer stays local.
 
+### Android smart recording
+Open **More options → Smart recording → Arm**. Arming is explicit for each session.
+While the ongoing notification is visible, Waylog requests a GPS check about every
+30 seconds. It does not save stationary waiting points. Sustained displacement
+beyond the accuracy margin starts a trip. After about two minutes at rest, Waylog
+waits for movement again. A private zone clears the movement evidence.
+Stop from the app or notification. Reopening after force-stop does not re-arm it.
+Short trips or weak GPS may not trigger. This is lower-frequency GPS while idle,
+not a promise about battery life or hardware motion detection.
+Only manual recording can resume after an orderly reboot when explicitly enabled
+and background location is granted. Power loss without a shutdown signal fails closed.
+
 ### Mileage review and activity suggestions (Android)
 
 Open **Travel insights → Mileage inbox** to review the newest 100 unclassified completed trips. You can explicitly save Business, Personal, or Unclassified, a detailed purpose and a vehicle label. A matching route with at least two prior user-confirmed Business trips can suggest review; conflicting Personal examples suppress that suggestion. Optional weekday work-hour suggestions are off by default and use the phone's current time zone. These are review prompts, not tax determinations. No suggestion writes a tag automatically. If a trip edit changes its first recorded fix, its canonical journal key can change and the edited trip may need review again. Waylog does not migrate a purpose or vehicle by guessing. Existing mileage CSV columns remain unchanged, and the additional reviewed details are journal metadata included in an explicitly enabled private history archive, not the ordinary CSV.
