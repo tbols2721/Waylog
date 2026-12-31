@@ -180,6 +180,7 @@ public final class RadioSurveyActivity extends Activity {
             b.append(String.format(Locale.US,"Station (%.2f, %.2f) · %d fresh · %.1f %s\n",s.x,s.y,s.samples.size(),s.median(),m==RadioSurvey.Method.WIFI_RTT?"m":"dBm"));
             if(m==RadioSurvey.Method.WIFI_RTT&&!s.samples.isEmpty())b.append(String.format(Locale.US,"  Last RTT standard deviation %.2f m\n",s.samples.get(s.samples.size()-1).sigma()));
             RadioSurvey.Range r=s.range(m,survey.calibration);if(r!=null)b.append(String.format(Locale.US,"  Range %.1f m · uncertainty %.1f m\n",r.distance(),r.sigma()));
+            else if(s.samples.size()>=RadioSurvey.MIN_SAMPLES&&(m==RadioSurvey.Method.WIFI_RTT||survey.calibration!=null))b.append("  Unreliable/invalid repeated range; no estimate from this station.\n");
         }
         try{RadioSurvey.Estimate e=survey.estimate(now());b.append(String.format(Locale.US,"Estimated anchor (%.1f, %.1f) m · rough uncertainty %.1f m\nResidual RMS %.1f m · normalized %.2f",e.x(),e.y(),e.uncertainty(),e.rms(),e.normalizedRms()));}
         catch(IllegalArgumentException insufficient){b.append(insufficient.getMessage());}
@@ -330,6 +331,8 @@ public final class RadioSurveyActivity extends Activity {
                         try{
                             if(r.getStatus()!=RangingResult.STATUS_SUCCESS||r.getMacAddress()==null||
                                     !targetAddress.equalsIgnoreCase(r.getMacAddress().toString())||r.getNumSuccessfulMeasurements()<2)continue;
+                            if(Build.VERSION.SDK_INT>=31&&!r.is80211mcMeasurement()&&
+                                    (Build.VERSION.SDK_INT<35||!r.is80211azNtbMeasurement()))continue;
                             if(Build.VERSION.SDK_INT>=35&&r.is80211azNtbMeasurement()){
                                 long wait=Math.min(60_000,Math.max(0,r.getMinTimeBetweenNtbMeasurementsMicros()/1000+1));
                                 nextRttAllowed=Math.max(nextRttAllowed,now()+wait);
@@ -349,9 +352,8 @@ public final class RadioSurveyActivity extends Activity {
             message("Calibration applied only to this selected fixed device.");refresh();
         }catch(IllegalArgumentException invalid){message("Use a measured 1 m reference (-100 to -10 dBm) and exponent 1.5–6.");}
     }
-    private void export(){
-        if(!safe()||survey==null||busy||survey.expired(now()))return;
-        try{
+    static JSONObject document(RadioSurvey survey,long now) throws JSONException {
+        if(survey.expired(now))throw new IllegalArgumentException("Expired survey");
             // Build an allowlisted document; no addresses, names, raw timestamps
             // or discoverable third-party devices can appear in the document.
             JSONObject doc=new JSONObject().put("schemaVersion",1).put("kind","waylogRadioSurvey")
@@ -368,9 +370,14 @@ public final class RadioSurveyActivity extends Activity {
                 points.put(row);
             }
             doc.put("stations",points);
-            try{RadioSurvey.Estimate e=survey.estimate(now());doc.put("estimate",new JSONObject().put("x",e.x()).put("y",e.y()).put("roughUncertaintyM",e.uncertainty()).put("residualRmsM",e.rms()));}
+            try{RadioSurvey.Estimate e=survey.estimate(now);doc.put("estimate",new JSONObject().put("x",e.x()).put("y",e.y()).put("roughUncertaintyM",e.uncertainty()).put("residualRmsM",e.rms()));}
             catch(IllegalArgumentException noEstimate){doc.put("estimate",JSONObject.NULL);}
-            pendingExport=doc.toString(2);
+        return doc;
+    }
+    private void export(){
+        if(!safe()||survey==null||busy||survey.expired(now()))return;
+        try{
+            pendingExport=document(survey,now()).toString(2);
             new AlertDialog.Builder(this).setTitle("Local pseudonymous survey")
                     .setMessage("Exports manual XY, aggregate observations and any rough estimate. No radio identifiers. The layout itself can reveal private information. Choose a local file you control.")
                     .setPositiveButton("Choose file",(d,w)->{

@@ -32,11 +32,14 @@ final class RadioSurvey {
         Range range(Method method,Calibration calibration){
             if(samples.size()<MIN_SAMPLES)return null;
             double med=median(),spread=scatter(),d,sigma;
+            double[] values=samples.stream().mapToDouble(Sample::value).sorted().toArray();
+            double excursion=values[values.length-1]-values[0];
             if(method==Method.WIFI_RTT){
                 d=med;double[] sd=samples.stream().mapToDouble(Sample::sigma).sorted().toArray();
+                if(excursion>Math.max(3,3*quantile(sd)+.3*d))return null;
                 sigma=Math.max(.35,Math.max(quantile(sd),spread));
             }else{
-                if(calibration==null)return null;
+                if(calibration==null||excursion>20)return null;
                 d=calibration.distance(med);
                 // Multipath and unknown path loss dominate precision, even for stable RSSI.
                 sigma=Math.max(.75,Math.max(.5*d, d*Math.log(10)*Math.max(4,spread)/(10*calibration.exponent)));

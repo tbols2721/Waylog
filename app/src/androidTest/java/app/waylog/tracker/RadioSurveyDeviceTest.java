@@ -30,6 +30,16 @@ public class RadioSurveyDeviceTest {
             });
         }
     }
+    @Test public void exportContainsOnlyPseudonymousLocalCoordinates() throws Exception {
+        RadioSurvey r=new RadioSurvey(RadioSurvey.Method.WIFI_RSSI,5000);
+        assertTrue(r.record(1,2,-55,0,5001,5000,5001));
+        org.json.JSONObject j=RadioSurveyActivity.document(r,5002);
+        assertEquals("Anchor 1",j.getString("anchor"));assertEquals("manual-local-xy",j.getString("coordinateSpace"));
+        assertTrue(j.isNull("estimate"));assertFalse(j.has("referenceDbm"));
+        org.json.JSONObject row=j.getJSONArray("stations").getJSONObject(0);
+        assertEquals(1,row.getInt("freshSamples"));assertEquals(-55,row.getDouble("medianRssiDbm"),0);
+        assertFalse(row.has("rangeM"));assertFalse(row.has("timestamp"));assertFalse(j.has("address"));assertFalse(j.has("SSID"));
+    }
     private android.view.View find(android.view.View v,String text){
         if(v instanceof TextView t&&text.contentEquals(t.getText()))return t;
         if(v instanceof android.view.ViewGroup g)for(int i=0;i<g.getChildCount();i++){android.view.View result=find(g.getChildAt(i),text);if(result!=null)return result;}

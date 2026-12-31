@@ -37,6 +37,14 @@ public class RadioSurveyTest {
         assertFalse(rs.record(0,0,-50,0,1000+RadioSurvey.MAX_SESSION_MS+1,1000,1000+RadioSurvey.MAX_SESSION_MS+1));
         assertThrows(IllegalArgumentException.class,()->new RadioSurvey.Calibration(Double.NaN,2));
     }
+    @Test public void rejectsAnUnstableStationEvenWithEnoughSamples(){
+        RadioSurvey rs=new RadioSurvey(RadioSurvey.Method.BLE_RSSI,1000);
+        rs.calibration=new RadioSurvey.Calibration(-40,2);
+        assertTrue(rs.record(0,0,-40,0,1001,1000,1001));
+        assertTrue(rs.record(0,0,-45,0,1002,1000,1002));
+        assertTrue(rs.record(0,0,-85,0,1003,1000,1003));
+        assertNull(rs.stations.get(0).range(rs.method,rs.calibration));
+    }
     @Test public void rttSessionRequiresThreeDistinctSamplesAtEachStation(){
         RadioSurvey rs=new RadioSurvey(RadioSurvey.Method.WIFI_RTT,1000);long t=1010;
         for(double[] pos:new double[][]{{0,0},{10,0},{0,10},{10,10}}){
