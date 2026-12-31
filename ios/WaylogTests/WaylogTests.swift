@@ -8,10 +8,109 @@ final class WaylogTests:XCTestCase {
         let recorder=Recorder()
         XCTAssertFalse(recorder.recording)
         XCTAssertNil(recorder.counter)
+        // Exercise the real callback while stopped without requesting permissions.
+        recorder.locationManager(recorder.manager,didUpdateLocations:[fix(0,0)])
+        XCTAssertFalse(recorder.recording)
+        XCTAssertNil(recorder.latest)
     }
     func p(_ t:Int64,_ lon:Double) -> Point {
         Point(sessionId:1,timestampMs:1700000000000+t*1000,latitude:0,longitude:lon)
     }
+    private func fix(_ time: Int64,_ longitude: Double,accuracy: Double=5) -> CLLocation {
+        CLLocation(coordinate:.init(latitude:0,longitude:longitude),altitude:0,
+                   horizontalAccuracy:accuracy,verticalAccuracy:-1,timestamp:p(time,longitude).date)
+    }
+    private func accepted(_ decision: RecordingFixPolicy.Decision,file: StaticString=#filePath,line: UInt=#line) throws -> Point {
+        guard case let .accepted(point,_) = decision else {
+            XCTFail("Expected an accepted location",file:file,line:line)
+            throw LogError.invalid
+        }
+        return point
+    }
+    func testDoNotRecordBetweenCadenceSamplesPreservesPrivacyGap() async throws {
+        var policy=RecordingFixPolicy()
+        let zone=Place(name:"Synthetic zone",point:p(1,0.0002),radius:5,privacy:2,reminder:0)
+        policy.start(session:p(0,0).timestampMs)
+        let first=try accepted(policy.decide(fix(0,0),authorization:.authorizedWhenInUse,
+                                            accuracy:.fullAccuracy,interval:5,places:[zone]))
+        // The one-second private fix used to be discarded by the cadence gate.
+        guard case .privateZone=policy.decide(fix(1,0.0002),authorization:.authorizedWhenInUse,
+                                              accuracy:.fullAccuracy,interval:5,places:[zone]) else {
+            XCTFail("Do Not Record must precede cadence");return
+        }
+        guard case .privateZone=policy.decide(fix(2,0.0002),authorization:.authorizedWhenInUse,
+                                              accuracy:.fullAccuracy,interval:5,places:[zone]) else {
+            XCTFail("Remain paused inside zone");return
+        }
+        let second=try accepted(policy.decide(fix(3,0.0004),authorization:.authorizedWhenInUse,
+                                             accuracy:.fullAccuracy,interval:5,places:[zone]))
+        XCTAssertEqual(second.segmentStart,true)
+        XCTAssertFalse(second.joins(first))
+        guard case .ignored=policy.decide(fix(4,0.0005),authorization:.authorizedWhenInUse,
+                                          accuracy:.fullAccuracy,interval:5,places:[zone]) else {
+            XCTFail("Normal cadence should resume after exit");return
+        }
+        let third=try accepted(policy.decide(fix(8,0.0006),authorization:.authorizedWhenInUse,
+                                            accuracy:.fullAccuracy,interval:5,places:[zone]))
+        XCTAssertEqual(third.segmentStart,false)
+        XCTAssertTrue(third.joins(second))
+
+        let folder=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+        defer {try? FileManager.default.removeItem(at:folder)}
+        let db=RouteLog(url:folder.appendingPathComponent("test.sqlite"))
+        try await db.append([first,second,third])
+        let stored=try await db.load(.all)
+        XCTAssertEqual(stored.map(\.timestampMs),[p(0,0).timestampMs,p(3,0).timestampMs,p(8,0).timestampMs])
+        XCTAssertEqual(Analysis(stored).segments.count,2)
+        let export=try await db.export(.all,places:[zone])
+        let exported=try RouteFile.read(export)
+        XCTAssertEqual(exported.map(\.timestampMs),stored.map(\.timestampMs))
+        XCTAssertEqual(Analysis(exported).segments.count,2)
+        XCTAssertFalse(String(decoding:export,as:UTF8.self).contains("Synthetic zone"))
+    }
+
+    func testRecordingPolicyRejectsStoppedStaleAndUnauthorizedCallbacks() throws {
+        var policy=RecordingFixPolicy()
+        func decide(_ fix: CLLocation,_ authorization: CLAuthorizationStatus = .authorizedWhenInUse,
+                    _ accuracy: CLAccuracyAuthorization = .fullAccuracy) -> RecordingFixPolicy.Decision {
+            policy.decide(fix,authorization:authorization,accuracy:accuracy,interval:5,places:[])
+        }
+        func ignored(_ decision: RecordingFixPolicy.Decision,file: StaticString=#filePath,line: UInt=#line) {
+            guard case .ignored=decision else {XCTFail("Expected ignored fix",file:file,line:line);return}
+        }
+        ignored(decide(fix(0,0)))
+        policy.start(session:p(10,0).timestampMs)
+        ignored(decide(fix(9,0)))
+        ignored(decide(fix(10,0,accuracy:-1)))
+        _=try accepted(decide(fix(10,0)))
+        ignored(decide(fix(10,0.1))) // duplicate
+        ignored(decide(fix(8,0.1))) // stale
+        ignored(decide(fix(11,0.1))) // under cadence
+        guard case .notAuthorized=decide(fix(12,0),.authorizedWhenInUse,.reducedAccuracy) else {
+            XCTFail("Loss of precise access must stop even before cadence");return
+        }
+        ignored(decide(fix(20,0))) // permission recovery is not consent to restart
+        policy.start(session:p(20,0).timestampMs)
+        XCTAssertEqual(try accepted(decide(fix(20,0),.authorizedAlways)).segmentStart,true)
+        guard case .notAuthorized=decide(fix(21,0),.denied) else {
+            XCTFail("Denied access must stop");return
+        }
+        ignored(decide(fix(30,0)))
+        policy.start(session:p(30,0).timestampMs)
+        guard case .notAuthorized=decide(fix(30,0),.restricted) else {
+            XCTFail("Restricted access must stop");return
+        }
+        policy.start(session:p(40,0).timestampMs)
+        guard case .notAuthorized=decide(fix(40,0),.notDetermined) else {
+            XCTFail("Unknown authorization must stop");return
+        }
+        policy.start(session:p(50,0).timestampMs)
+        _=try accepted(decide(fix(50,0)))
+        policy.stop()
+        ignored(decide(fix(60,0)))
+    }
+
     func testGPSGaps() {
         XCTAssertTrue(p(5,0.001).joins(p(0,0)))
         XCTAssertFalse(p(31,0.001).joins(p(0,0)))

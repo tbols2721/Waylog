@@ -3,6 +3,61 @@ import CoreLocation
 import CoreMotion
 import UserNotifications
 
+// Every delivered fix is checked for privacy before applying the recording cadence.
+// A pause breaks the route even when the private fix would otherwise be sampled out.
+struct RecordingFixPolicy {
+    enum Decision {
+        case ignored
+        case notAuthorized
+        case privateZone
+        case accepted(Point, TimeInterval)
+    }
+
+    private var session: Int64?
+    private var lastObserved: Date?
+    private var lastAccepted: Date?
+    private var beginsSegment=true
+
+    static func permits(_ status: CLAuthorizationStatus,_ accuracy: CLAccuracyAuthorization) -> Bool {
+        (status == .authorizedWhenInUse || status == .authorizedAlways) && accuracy == .fullAccuracy
+    }
+    mutating func start(session: Int64) {
+        self.session=session;lastObserved=nil;lastAccepted=nil;beginsSegment=true
+    }
+    mutating func stop() {
+        session=nil;lastObserved=nil;lastAccepted=nil;beginsSegment=true
+    }
+
+    mutating func decide(_ location: CLLocation,authorization: CLAuthorizationStatus,
+                         accuracy: CLAccuracyAuthorization,interval: Int,places: [Place]) -> Decision {
+        guard let session else {return .ignored}
+        guard Self.permits(authorization,accuracy) else {stop();return .notAuthorized}
+        guard location.horizontalAccuracy.isFinite,location.horizontalAccuracy>=0,
+              CLLocationCoordinate2DIsValid(location.coordinate),
+              location.timestamp.timeIntervalSince1970.isFinite,
+              location.timestamp.timeIntervalSince1970>=0,
+              location.timestamp.timeIntervalSince1970<=253402300799,
+              location.timestamp.ms>=session,
+              lastObserved.map({location.timestamp>$0}) ?? true else {return .ignored}
+        lastObserved=location.timestamp
+
+        var point=Point(sessionId:session,timestampMs:location.timestamp.ms,latitude:location.coordinate.latitude,
+            longitude:location.coordinate.longitude,intervalSeconds:interval,accuracyMeters:location.horizontalAccuracy,
+            altitudeMeters:location.verticalAccuracy>=0 ? location.altitude:nil,
+            speedMetersPerSecond:location.speed>=0 ? location.speed:nil,bearingDegrees:location.course>=0 ? location.course:nil)
+        if places.contains(where:{$0.privacy==2 && $0.contains(point)}) {
+            lastAccepted=nil;beginsSegment=true
+            return .privateZone
+        }
+
+        let elapsed=lastAccepted.map{location.timestamp.timeIntervalSince($0)} ?? Double.infinity
+        guard elapsed>=Double(interval)-0.2 else {return .ignored}
+        lastAccepted=location.timestamp
+        point.segmentStart=beginsSegment;beginsSegment=false
+        return .accepted(point,elapsed)
+    }
+}
+
 @MainActor
 final class Recorder: NSObject,ObservableObject,@preconcurrency CLLocationManagerDelegate {
     let database=RouteLog()
@@ -26,8 +81,9 @@ final class Recorder: NSObject,ObservableObject,@preconcurrency CLLocationManage
     @Published var countSteps=false {didSet{UserDefaults.standard.set(countSteps,forKey:"walk");pedometer()}}
     @Published var follow=true
     private var inside=[UUID:Bool](),hit=[UUID:Date]()
-    private var session:Int64=0,previous: Point?
-    private var pending=false,gap=true,loading=false
+    private var previous: Point?
+    private var pending=false,loading=false
+    private var fixPolicy=RecordingFixPolicy()
     private var stepCount=0,lastSteps: Int?,counterID=0
     private var generation=0
     private var startCharge:Float?,startDate:Date?,startSeconds=5
@@ -35,7 +91,6 @@ final class Recorder: NSObject,ObservableObject,@preconcurrency CLLocationManage
     private var pausedForZone=false
     private var readTask:Task<Void,Never>?
     private var late=[Point]()
-    private var lastAccepted:Date?
     private let defaults=UserDefaults.standard
     private let localDate:ISO8601DateFormatter = {
         let format=ISO8601DateFormatter()
@@ -89,7 +144,7 @@ final class Recorder: NSObject,ObservableObject,@preconcurrency CLLocationManage
             pending=false
             guard manager.accuracyAuthorization == .fullAccuracy else {problem="Enable Precise Location in Settings to record.";return}
             if range.title != "Today" {load(.recent())}
-            follow=true;session=Date().ms;lastAccepted=nil;previous=nil;gap=true;latest=nil
+            follow=true;fixPolicy.start(session:Date().ms);previous=nil;latest=nil
             recording=true;pausedForZone=false;status="Finding GPS"
             UIDevice.current.isBatteryMonitoringEnabled=true;batteryStart()
             manager.allowsBackgroundLocationUpdates=true
@@ -98,37 +153,43 @@ final class Recorder: NSObject,ObservableObject,@preconcurrency CLLocationManage
         }
     }
     func stop() {
-        pending=false;recording=false;status="Stopped";guide=nil;previous=nil;latest=nil;inside.removeAll()
+        pending=false;recording=false;fixPolicy.stop();status="Stopped";guide=nil;previous=nil;latest=nil;inside.removeAll()
         manager.stopUpdatingLocation();manager.allowsBackgroundLocationUpdates=false
         pedometer();batteryEnd();UIDevice.current.isBatteryMonitoringEnabled=false
     }
+    private func stopForAuthorization() {
+        stop()
+        problem="Recording stopped because precise location access was lost. Restore access and start again."
+    }
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         if pending && manager.authorizationStatus != .notDetermined {start()}
-        if recording && (manager.accuracyAuthorization != .fullAccuracy || manager.authorizationStatus == .denied || manager.authorizationStatus == .restricted) {stop()}
+        if recording && !RecordingFixPolicy.permits(manager.authorizationStatus,manager.accuracyAuthorization) {stopForAuthorization()}
     }
     func locationManager(_ manager: CLLocationManager,didFailWithError error:Error) {
-        if (error as? CLError)?.code == .denied {stop()} else if recording {status="Finding GPS"}
+        if (error as? CLError)?.code == .denied {
+            if recording {stopForAuthorization()} else {stop()}
+        } else if recording {status="Finding GPS"}
     }
     func locationManager(_ manager: CLLocationManager,didUpdateLocations locations:[CLLocation]) {
         guard recording else {return}
-        for location in locations where location.horizontalAccuracy>=0 && location.timestamp.ms>=session {
-            let elapsed=lastAccepted.map{location.timestamp.timeIntervalSince($0)} ?? Double.infinity
-            guard elapsed>=Double(interval)-0.2 else {continue}
-            lastAccepted=location.timestamp
-            var point=Point(sessionId:session,timestampMs:location.timestamp.ms,latitude:location.coordinate.latitude,
-                longitude:location.coordinate.longitude,intervalSeconds:interval,accuracyMeters:location.horizontalAccuracy,
-                altitudeMeters:location.verticalAccuracy>=0 ? location.altitude:nil,
-                speedMetersPerSecond:location.speed>=0 ? location.speed:nil,bearingDegrees:location.course>=0 ? location.course:nil)
-            if places.contains(where:{$0.privacy==2 && $0.contains(point)}) {
-                status="Private zone";gap=true;previous=nil;latest=nil;inside.removeAll()
+        for location in locations {
+            var point:Point
+            let elapsed:TimeInterval
+            switch fixPolicy.decide(location,authorization:manager.authorizationStatus,
+                                    accuracy:manager.accuracyAuthorization,interval:interval,places:places) {
+            case .ignored: continue
+            case .notAuthorized: stopForAuthorization();return
+            case .privateZone:
+                status="Private zone";previous=nil;latest=nil;inside.removeAll()
                 if !pausedForZone {pausedForZone=true;pedometer();guide=nil}
                 continue
+            case let .accepted(sample,duration):
+                point=sample;elapsed=duration
             }
             if pausedForZone {pausedForZone=false;pedometer()}
             // Preserve the time zone of each fix even after the user travels.
             localDate.timeZone = .current
             point.timestampLocal=localDate.string(from:location.timestamp)
-            point.segmentStart=gap;gap=false
             if let old=previous,point.joins(old) {
                 if countSteps,let before=lastSteps,CMPedometer.isStepCountingAvailable(),CMPedometer.authorizationStatus() == .authorized {
                     let walking=location.speed<=3.5 && point.distance(old)<=elapsed*3.5+location.horizontalAccuracy+(old.accuracyMeters ?? 10)
