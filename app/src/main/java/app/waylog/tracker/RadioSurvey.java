@@ -17,6 +17,8 @@ final class RadioSurvey {
         }
         double distance(double dbm){return Math.pow(10,(referenceDbm-dbm)/(10*exponent));}
     }
+    // RTT sigma is Android's raw reported within-burst distance deviation in metres.
+    // Its solver weight is derived separately by Station.range().
     record Sample(double value,double sigma,long measuredMs){}
     record Range(double x,double y,double distance,double sigma){}
     record Estimate(double x,double y,double uncertainty,double rms,double normalizedRms){}
@@ -64,6 +66,10 @@ final class RadioSurvey {
     }
     static boolean coordinate(double value){return Double.isFinite(value)&&Math.abs(value)<=500;}
     static boolean validRange(double d,double sigma){return Double.isFinite(d)&&d>=.1&&d<=100&&Double.isFinite(sigma)&&sigma>0&&sigma<=100;}
+    static double rttDeviationMeters(int reportedMm){return reportedMm/1000.0;}
+    private static boolean validRttObservation(double d,double reportedSigma){
+        return Double.isFinite(d)&&d>=.1&&d<=100&&Double.isFinite(reportedSigma)&&reportedSigma>=0;
+    }
     static boolean floor(int floor){return floor>=-100&&floor<=100;}
     static double distance3(double x,double y,double z){return Math.hypot(Math.hypot(x,y),z);}
     boolean canMeasure(double x,double y){return canMeasure(x,y,0,0);}
@@ -81,7 +87,7 @@ final class RadioSurvey {
     }
     boolean record(double x,double y,double z,int floor,double value,double sigma,long observed,long requested,long now){
         if(expired(now)||!canMeasure(x,y,z,floor)||observed<startedMs||!fresh(observed,requested,now)||observed<=newest)return false;
-        if(method==Method.WIFI_RTT?!validRange(value,sigma):!Double.isFinite(value)||value< -120||value> -1)return false;
+        if(method==Method.WIFI_RTT?!validRttObservation(value,sigma):!Double.isFinite(value)||value< -120||value> -1)return false;
         Station station=null;
         for(Station s:stations) {
             if(distance3(s.x-x,s.y-y,s.z-z)<.05){station=s;break;}

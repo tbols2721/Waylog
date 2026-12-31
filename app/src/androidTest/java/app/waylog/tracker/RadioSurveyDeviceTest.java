@@ -69,20 +69,26 @@ public class RadioSurveyDeviceTest {
     @Test public void threeDimensionalExportHasRelativeTimesAndQualityAndKeepsLegacyXY(){
         try{
             RadioSurvey r=new RadioSurvey(RadioSurvey.Method.WIFI_RTT,5000);
-            assertTrue(r.record(1,2,3,1,4,.35,5001,5000,5001));
-            org.json.JSONObject j=RadioSurveyActivity.document3(r,5002);
+            assertTrue(r.record(1,2,3,1,4,RadioSurvey.rttDeviationMeters(40),5001,5000,5001));
+            assertTrue(r.record(1,2,3,1,4,RadioSurvey.rttDeviationMeters(0),5002,5000,5002));
+            assertTrue(r.record(1,2,3,1,4,RadioSurvey.rttDeviationMeters(20),5003,5000,5003));
+            org.json.JSONObject j=RadioSurveyActivity.document3(r,5004);
             assertEquals(2,j.getInt("schemaVersion"));assertEquals("manual-local-xyz",j.getString("coordinateSpace"));
             assertEquals("Anchor 1",j.getString("anchor"));assertTrue(j.isNull("estimate3"));
             var row=j.getJSONArray("stations").getJSONObject(0);
             assertEquals(3,row.getDouble("z"),0);assertEquals(1,row.getInt("floor"));
             var sample=row.getJSONArray("samples").getJSONObject(0);
-            assertEquals(1,sample.getLong("elapsedMs"));assertEquals(.35,sample.getDouble("distanceStdDevM"),0);
+            assertEquals(1,sample.getLong("elapsedMs"));assertEquals(.04,sample.getDouble("distanceStdDevM"),0);
+            assertEquals(0,row.getJSONArray("samples").getJSONObject(1).getDouble("distanceStdDevM"),0);
+            assertEquals(.02,row.getJSONArray("samples").getJSONObject(2).getDouble("distanceStdDevM"),0);
+            assertEquals(4,row.getDouble("rangeM"),0);assertEquals(.35,row.getDouble("rangeUncertaintyM"),0);
+            assertFalse(sample.has("rangeUncertaintyM"));
             assertEquals(4,sample.getDouble("distanceM"),0);
             for(String key:new String[]{"address","BSSID","SSID","latitude","longitude","timestamp","measuredMs"}){
                 assertFalse(j.has(key));assertFalse(row.has(key));assertFalse(sample.has(key));
             }
-            assertThrows(IllegalArgumentException.class,()->RadioSurveyActivity.document(r,5002));
-            assertTrue(r.ply(5002).contains("property double median_distance_m"));
+            assertThrows(IllegalArgumentException.class,()->RadioSurveyActivity.document(r,5004));
+            assertTrue(r.ply(5004).contains("property double median_distance_m"));
             RadioSurvey xy=new RadioSurvey(RadioSurvey.Method.WIFI_RSSI,6000);
             assertTrue(xy.record(1,2,-50,0,6001,6000,6001));
             assertEquals(1,RadioSurveyActivity.document(xy,6002).getInt("schemaVersion"));

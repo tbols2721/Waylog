@@ -371,7 +371,7 @@ public final class RadioSurveyActivity extends Activity {
                                 long wait=Math.min(60_000,Math.max(0,r.getMinTimeBetweenNtbMeasurementsMicros()/1000+1));
                                 nextRttAllowed=Math.max(nextRttAllowed,now()+wait);
                             }
-                            recorded=survey.record(x,y,z,floor,r.getDistanceMm()/1000.0,Math.max(.1,r.getDistanceStdDevMm()/1000.0),r.getRangingTimestampMillis(),start,now());
+                            recorded=survey.record(x,y,z,floor,r.getDistanceMm()/1000.0,RadioSurvey.rttDeviationMeters(r.getDistanceStdDevMm()),r.getRangingTimestampMillis(),start,now());
                         }catch(RuntimeException invalid){}
                     }
                     stopOperation();message(recorded?"Fresh RTT distance accepted (repeat at this station).":"RTT rejected: stale/cached, unsuccessful or insufficient samples.");refresh();
@@ -432,7 +432,12 @@ public final class RadioSurveyActivity extends Activity {
                 if(rtt)sample.put("distanceStdDevM",v.sigma());
                 samples.put(sample);
             }
-            row.put("samples",samples);points.put(row);
+            row.put("samples",samples);
+            // Raw Android within-burst deviation stays in each RTT sample. The
+            // aggregate solver range and conservative weight are separate fields.
+            RadioSurvey.Range derived=s.range(survey.method,survey.calibration);
+            if(derived!=null)row.put("rangeM",derived.distance()).put("rangeUncertaintyM",derived.sigma());
+            points.put(row);
         }
         doc.put("stations",points);
         try{

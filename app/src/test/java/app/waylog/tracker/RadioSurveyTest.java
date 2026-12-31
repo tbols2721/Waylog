@@ -64,7 +64,7 @@ public class RadioSurveyTest {
             int floor=pos[2]>2?1:0;
             for(int i=0;i<3;i++){
                 double distance=RadioSurvey.distance3(pos[0]-2,pos[1]-3,pos[2]-1.5);
-                assertTrue(rs.record(pos[0],pos[1],pos[2],floor,distance,.3,t,t,t));t++;
+                assertTrue(rs.record(pos[0],pos[1],pos[2],floor,distance,RadioSurvey.rttDeviationMeters(40),t,t,t));t++;
             }
         }
         RadioSurvey.Estimate3 e=rs.estimate3(t);
@@ -112,5 +112,28 @@ public class RadioSurveyTest {
         assertEquals(RadioSurvey.project(1,2,0,false),RadioSurvey.project(1,2,3,false));
         assertTrue(RadioSurvey.color(RadioSurvey.Method.WIFI_RSSI,-45)[1]>RadioSurvey.color(RadioSurvey.Method.WIFI_RSSI,-95)[1]);
         assertTrue(RadioSurvey.color(RadioSurvey.Method.WIFI_RTT,1)[1]>RadioSurvey.color(RadioSurvey.Method.WIFI_RTT,20)[1]);
+    }
+
+    @Test public void rawRttDeviationRemainsUnclampedButWeightHasConservativeFloor(){
+        RadioSurvey rs=new RadioSurvey(RadioSurvey.Method.WIFI_RTT,1000);
+        assertEquals(.04,RadioSurvey.rttDeviationMeters(40),0);
+        assertTrue(rs.record(1,2,3,1,4,RadioSurvey.rttDeviationMeters(40),1001,1000,1001));
+        assertTrue(rs.record(1,2,3,1,4,RadioSurvey.rttDeviationMeters(0),1002,1000,1002));
+        assertTrue(rs.record(1,2,3,1,4,RadioSurvey.rttDeviationMeters(20),1003,1000,1003));
+        assertFalse(rs.record(1,2,3,1,4,RadioSurvey.rttDeviationMeters(-1),1004,1000,1004));
+        assertFalse(rs.record(1,2,3,1,4,Double.NaN,1004,1000,1004));
+        var station=rs.stations.get(0);
+        assertEquals(.04,station.samples.get(0).sigma(),0);
+        assertEquals(0,station.samples.get(1).sigma(),0);
+        assertEquals(.02,station.samples.get(2).sigma(),0);
+        RadioSurvey.Range weighted=station.range(rs.method,null);
+        assertNotNull(weighted);
+        assertEquals(.35,weighted.sigma(),0);
+        // A real but unusably noisy raw reading may be retained; it must
+        // not become a usable solver range.
+        RadioSurvey noisy=new RadioSurvey(RadioSurvey.Method.WIFI_RTT,1000);
+        for(int i=1;i<=3;i++)assertTrue(noisy.record(0,0,4,120,1000+i,1000,1000+i));
+        assertEquals(120,noisy.stations.get(0).samples.get(0).sigma(),0);
+        assertNull(noisy.stations.get(0).range(noisy.method,null));
     }
 }
