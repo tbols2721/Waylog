@@ -51,10 +51,10 @@ public final class RadioSurveyActivity extends Activity {
     private ScanResult selectedAp;
     private String pendingExport;
     private TextView status,summary;
-    private EditText stationX,stationY,reference,exponent,beaconAddress;
-    private CheckBox authorized;
+    private EditText stationX,stationY,stationZ,stationFloor,reference,exponent,beaconAddress;
+    private CheckBox authorized,angled;
     private Spinner method;
-    private Button discover,measure,calibrate,export,clear;
+    private Button discover,measure,calibrate,export,export3,exportPly,clear;
     private SurveyPlot plot;
 
     @Override public void onCreate(Bundle state){
@@ -73,7 +73,7 @@ public final class RadioSurveyActivity extends Activity {
         int pad=dp(20);body.setPadding(pad,pad,pad,pad);scroll.addView(body);
         line(body,"Radio Survey · beta",23);
         line(body,"Survey only your own or explicitly authorized fixed Wi-Fi access points and BLE beacons. Never survey people, trackers on people, or moving personal devices. No pairing or background scan.",16);
-        line(body,"Choose a local origin (0,0). +X right, +Y forward; enter measured station coordinates in meters on the same floor. This is not GPS, an automatic room map or camera-model alignment.",15);
+        line(body,"Choose a local origin (0,0,0). +X right, +Y forward, +Z upward. Enter station coordinates and relative floor manually in metres. This is not GPS, an automatic room map, or camera alignment.",15);
         authorized=new CheckBox(this);authorized.setText("I am authorized to survey this fixed device");body.addView(authorized);
         method=new Spinner(this);method.setContentDescription("Survey measurement method");
         ArrayAdapter<String> modes=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Wi-Fi signal (RSSI)","BLE beacon signal (RSSI)","Wi-Fi RTT distance"});
@@ -84,8 +84,12 @@ public final class RadioSurveyActivity extends Activity {
         beaconAddress.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);beaconAddress.setSaveEnabled(false);
         discover=button(body,"Discover authorized fixed device",()->discover());
         stationX=field(body,"Station X (m)","0",true);stationY=field(body,"Station Y (m)","0",true);
-        line(body,"Plot colors: green is stronger RSSI, orange is weaker; purple marks a rough estimate, not a confidence guarantee.",14);
-        line(body,"Stand still during each observation. Collect at least three fresh measurements at each of three separated, noncollinear stations. Wi-Fi scan limits can require a wait.",14);
+        stationZ=field(body,"Station Z • height (m)","0",true);
+        stationFloor=field(body,"Relative floor number","0",true);
+        stationFloor.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
+        line(body,"Use one consistent origin. Floor is a manual label; Z is measured height, not a floor estimate. Leave both at 0 for the original XY survey.",14);
+        line(body,"Plot colors: green is stronger RSSI (or shorter RTT range), orange is weaker (or longer range). Purple marks a rough estimate, not a confidence guarantee.",14);
+        line(body,"Stand still during each observation. Collect at least 3 fresh samples per station. For 3D RTT estimates use at least 4 separated stations spread in X, Y and Z. For same-plane XY use 3 noncollinear stations. Wi-Fi scan limits can require a wait.",14);
         measure=button(body,"Measure at this station",()->measure());
         reference=field(body,"Measured RSSI at 1 m (dBm)","",true);
         exponent=field(body,"Path-loss exponent (1.5–6)","",true);
@@ -93,8 +97,16 @@ public final class RadioSurveyActivity extends Activity {
         calibrate=button(body,"Apply device calibration",()->calibrate());
         status=line(body,"Select a method and confirm authorization. Nothing is scanning.",15);
         summary=line(body,"No selected fixed device.",16);
-        plot=new SurveyPlot();plot.setContentDescription("Local radio signal and uncertain fixed anchor plot");body.addView(plot,new LinearLayout.LayoutParams(-1,dp(320)));
-        export=button(body,"Save pseudonymous survey JSON",()->export());
+        angled=new CheckBox(this);angled.setText("Angled 3D observation view");body.addView(angled);
+        plot=new SurveyPlot();plot.setContentDescription("Top-down local radio observations");body.addView(plot,new LinearLayout.LayoutParams(-1,dp(320)));
+        angled.setOnCheckedChangeListener((v,isChecked)->{
+            plot.setContentDescription(isChecked?"Angled 3D local radio observations":"Top-down local radio observations");
+            refresh();
+        });
+        line(body,"Points mark only manually measured observation stations. No surfaces, walls, floor plans or people are reconstructed. Top-down can overlap stations at different heights; switch to angled view.",14);
+        export=button(body,"Save pseudonymous survey JSON",()->export(0));
+        export3=button(body,"Save 3D observations JSON",()->export(1));
+        exportPly=button(body,"Save observation cloud PLY",()->export(2));
         clear=button(body,"Clear session",()->clear("Session erased."));
         button(body,"Done",()->finish());
         authorized.setOnCheckedChangeListener((v,checked)->{if(!checked)clear("Authorization withdrawn; session erased.");refresh();});
@@ -178,25 +190,35 @@ public final class RadioSurveyActivity extends Activity {
         method.setEnabled(!busy&&!selected);
         discover.setEnabled(safe()&&!busy&&!selected);
         measure.setEnabled(safe()&&!busy&&selected);
-        stationX.setEnabled(!busy);stationY.setEnabled(!busy);
+        stationX.setEnabled(!busy);stationY.setEnabled(!busy);stationZ.setEnabled(!busy);stationFloor.setEnabled(!busy);
         calibrate.setEnabled(safe()&&!busy&&selected&&m!=RadioSurvey.Method.WIFI_RTT);
         reference.setEnabled(calibrate.isEnabled());exponent.setEnabled(calibrate.isEnabled());
-        export.setEnabled(safe()&&!busy&&selected&&!survey.stations.isEmpty());
+        boolean exportable=safe()&&!busy&&selected&&!survey.stations.isEmpty();
+        export.setEnabled(exportable&&survey.legacyXY());
+        export3.setEnabled(exportable);exportPly.setEnabled(exportable);
         if(!selected){summary.setText("No selected fixed device.");plot.invalidate();return;}
         StringBuilder b=new StringBuilder("Anchor 1 · "+(m==RadioSurvey.Method.WIFI_RTT?"RTT measured distance":"RSSI signal strength")+"\n");
         for(RadioSurvey.Station s:survey.stations){
-            b.append(String.format(Locale.US,"Station (%.2f, %.2f) · %d fresh · %.1f %s\n",s.x,s.y,s.samples.size(),s.median(),m==RadioSurvey.Method.WIFI_RTT?"m":"dBm"));
+            b.append(String.format(Locale.US,"Station (%.2f, %.2f, %.2f) m · floor %d · %d fresh · %.1f %s\n",s.x,s.y,s.z,s.floor,s.samples.size(),s.median(),m==RadioSurvey.Method.WIFI_RTT?"m":"dBm"));
             if(m==RadioSurvey.Method.WIFI_RTT&&!s.samples.isEmpty())b.append(String.format(Locale.US,"  Last RTT standard deviation %.2f m\n",s.samples.get(s.samples.size()-1).sigma()));
             RadioSurvey.Range r=s.range(m,survey.calibration);if(r!=null)b.append(String.format(Locale.US,"  Range %.1f m · uncertainty %.1f m\n",r.distance(),r.sigma()));
             else if(s.samples.size()>=RadioSurvey.MIN_SAMPLES&&(m==RadioSurvey.Method.WIFI_RTT||survey.calibration!=null))b.append("  Unreliable/invalid repeated range; no estimate from this station.\n");
         }
-        try{RadioSurvey.Estimate e=survey.estimate(now());b.append(String.format(Locale.US,"Estimated anchor (%.1f, %.1f) m · rough uncertainty %.1f m\nResidual RMS %.1f m · normalized %.2f",e.x(),e.y(),e.uncertainty(),e.rms(),e.normalizedRms()));}
-        catch(IllegalArgumentException insufficient){b.append(insufficient.getMessage());}
+        if(survey.singlePlane()){
+            try{RadioSurvey.Estimate e=survey.estimate(now());b.append(String.format(Locale.US,"Same-plane XY estimate (%.1f, %.1f) m · rough uncertainty %.1f m\nAssumes anchor at observation height. Residual RMS %.1f m · normalized %.2f\n",e.x(),e.y(),e.uncertainty(),e.rms(),e.normalizedRms()));}
+            catch(IllegalArgumentException insufficient){b.append(insufficient.getMessage()).append('\n');}
+        }
+        if(!survey.singlePlane()||angled.isChecked()){
+            try{RadioSurvey.Estimate3 e=survey.estimate3(now());b.append(String.format(Locale.US,"3D RTT anchor estimate (%.1f, %.1f, %.1f) m · rough uncertainty %.1f m\nResidual RMS %.1f m · normalized %.2f\n",e.x(),e.y(),e.z(),e.uncertainty(),e.rms(),e.normalizedRms()));}
+            catch(IllegalArgumentException insufficient){b.append(insufficient.getMessage()).append('\n');}
+        }
+        if(!survey.legacyXY())b.append("For XYZ or nonzero floors use the 3D JSON or PLY export.\n");
         summary.setText(b);plot.invalidate();
     }
     private void clear(String text){
         stopOperation();forgetDiscovery();if(chooser!=null){chooser.dismiss();chooser=null;}
         survey=null;targetAddress=null;selectedAp=null;pendingExport=null;beaconAddress.setText("");reference.setText("");exponent.setText("");
+        stationX.setText("0");stationY.setText("0");stationZ.setText("0");stationFloor.setText("0");
         message(text);refresh();
     }
     private void forgetDiscovery(){wifiChoices.clear();choiceLabels.clear();bleDiscovered=false;}
@@ -218,11 +240,11 @@ public final class RadioSurveyActivity extends Activity {
         if(chosenMethod()==RadioSurvey.Method.BLE_RSSI){
             String address=beaconAddress.getText().toString().trim().toUpperCase(Locale.US);
             if(!BluetoothAdapter.checkBluetoothAddress(address)){message("Enter the exact address from your fixed beacon's configuration. Other BLE devices are not scanned.");return;}
-            scanBle(address,true,0,0);return;
+            scanBle(address,true,0,0,0,0);return;
         }
-        scanWifi(true,0,0);
+        scanWifi(true,0,0,0,0);
     }
-    private void scanWifi(boolean discovery,double x,double y){
+    private void scanWifi(boolean discovery,double x,double y,double z,int floor){
         long start=now();
         if(start-lastWifiRequest<30_000){message("Wi-Fi scan cooldown: wait "+((30_000-(start-lastWifiRequest)+999)/1000)+" s.");return;}
         WifiManager wifi=(WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);
@@ -240,7 +262,7 @@ public final class RadioSurveyActivity extends Activity {
                         if(chosenMethod()==RadioSurvey.Method.WIFI_RTT&&!supportsRtt(r))continue;
                         wifiChoices.putIfAbsent(r.BSSID,r);
                     }else if(r.BSSID.equals(targetAddress)){
-                        boolean recorded=survey.record(x,y,r.level,0,r.timestamp/1000,start,now());
+                        boolean recorded=survey.record(x,y,z,floor,r.level,0,r.timestamp/1000,start,now());
                         stopOperation();message(recorded?"Fresh RSSI measurement accepted.":"Measurement rejected (duplicate, stale, invalid or station too close/full).");refresh();return;
                     }
                 }
@@ -282,9 +304,9 @@ public final class RadioSurveyActivity extends Activity {
     private void select(String address,ScanResult ap){
         if(!resumed||!authorized.isChecked()||!permitted(chosenMethod())||((WaylogApp)getApplication()).status!=WaylogApp.Status.OFF)return;
         targetAddress=address;selectedAp=ap;survey=new RadioSurvey(chosenMethod(),now());forgetDiscovery();beaconAddress.setText("");
-        message("Anchor 1 selected. Enter measured XY and take fresh measurements.");refresh();
+        message("Anchor 1 selected. Enter measured XYZ and floor, then take fresh observations.");refresh();
     }
-    private void scanBle(String address,boolean discovery,double x,double y){
+    private void scanBle(String address,boolean discovery,double x,double y,double z,int floor){
         BluetoothManager manager=getSystemService(BluetoothManager.class);BluetoothAdapter adapter=manager==null?null:manager.getAdapter();
         try{bleScanner=adapter!=null&&adapter.isEnabled()?adapter.getBluetoothLeScanner():null;}
         catch(RuntimeException e){bleScanner=null;}
@@ -298,7 +320,7 @@ public final class RadioSurveyActivity extends Activity {
                     try{
                         if(!address.equalsIgnoreCase(result.getDevice().getAddress()))return;
                         if(discovery){bleDiscovered=true;return;}
-                        if(survey.record(x,y,result.getRssi(),0,result.getTimestampNanos()/1_000_000,start,now()))accepted[0]++;
+                        if(survey.record(x,y,z,floor,result.getRssi(),0,result.getTimestampNanos()/1_000_000,start,now()))accepted[0]++;
                         if(accepted[0]>=RadioSurvey.MIN_SAMPLES){stopOperation();message(accepted[0]+" fresh BLE RSSI samples accepted.");refresh();}
                     }catch(RuntimeException ignored){}
                 });
@@ -321,14 +343,15 @@ public final class RadioSurveyActivity extends Activity {
         if(!safe()||survey==null||busy||!permitted(survey.method)){message("Survey unavailable; check permission and foreground status.");return;}
         try{
             double x=Double.parseDouble(stationX.getText().toString().trim()),y=Double.parseDouble(stationY.getText().toString().trim());
-            if(!RadioSurvey.coordinate(x)||!RadioSurvey.coordinate(y))throw new NumberFormatException();
-            if(!survey.canMeasure(x,y)){message("Station too close to another, full, or survey station limit reached.");return;}
-            if(survey.method==RadioSurvey.Method.WIFI_RSSI)scanWifi(false,x,y);
-            else if(survey.method==RadioSurvey.Method.BLE_RSSI)scanBle(targetAddress,false,x,y);
-            else measureRtt(x,y);
-        }catch(NumberFormatException invalid){message("Enter finite local station coordinates between -500 and 500 m.");}
+            double z=Double.parseDouble(stationZ.getText().toString().trim());int floor=Integer.parseInt(stationFloor.getText().toString().trim());
+            if(!RadioSurvey.coordinate(x)||!RadioSurvey.coordinate(y)||!RadioSurvey.coordinate(z)||!RadioSurvey.floor(floor))throw new NumberFormatException();
+            if(!survey.canMeasure(x,y,z,floor)){message("Station too close to another, floor label differs, or station limit reached.");return;}
+            if(survey.method==RadioSurvey.Method.WIFI_RSSI)scanWifi(false,x,y,z,floor);
+            else if(survey.method==RadioSurvey.Method.BLE_RSSI)scanBle(targetAddress,false,x,y,z,floor);
+            else measureRtt(x,y,z,floor);
+        }catch(NumberFormatException invalid){message("Enter finite XYZ between -500 and 500 m and an integer floor from -100 to 100.");}
     }
-    private void measureRtt(double x,double y){
+    private void measureRtt(double x,double y,double z,int floor){
         if(Build.VERSION.SDK_INT<28||selectedAp==null||!supportsRtt(selectedAp)){message("RTT unavailable. Choose calibrated RSSI in a new survey.");return;}
         WifiRttManager manager=getSystemService(WifiRttManager.class);long start=now();
         if(start<nextRttAllowed){message("Wait for the next fresh RTT measurement.");return;}
@@ -348,7 +371,7 @@ public final class RadioSurveyActivity extends Activity {
                                 long wait=Math.min(60_000,Math.max(0,r.getMinTimeBetweenNtbMeasurementsMicros()/1000+1));
                                 nextRttAllowed=Math.max(nextRttAllowed,now()+wait);
                             }
-                            recorded=survey.record(x,y,r.getDistanceMm()/1000.0,Math.max(.1,r.getDistanceStdDevMm()/1000.0),r.getRangingTimestampMillis(),start,now());
+                            recorded=survey.record(x,y,z,floor,r.getDistanceMm()/1000.0,RadioSurvey.rttDeviationMeters(r.getDistanceStdDevMm()),r.getRangingTimestampMillis(),start,now());
                         }catch(RuntimeException invalid){}
                     }
                     stopOperation();message(recorded?"Fresh RTT distance accepted (repeat at this station).":"RTT rejected: stale/cached, unsuccessful or insufficient samples.");refresh();
@@ -365,6 +388,7 @@ public final class RadioSurveyActivity extends Activity {
     }
     static JSONObject document(RadioSurvey survey,long now) throws JSONException {
         if(survey.expired(now))throw new IllegalArgumentException("Expired survey");
+        if(!survey.legacyXY())throw new IllegalArgumentException("Use 3D export for XYZ or nonzero floor data.");
             // Build an allowlisted document; no addresses, names, raw timestamps
             // or discoverable third-party devices can appear in the document.
             JSONObject doc=new JSONObject().put("schemaVersion",1).put("kind","waylogRadioSurvey")
@@ -385,18 +409,65 @@ public final class RadioSurveyActivity extends Activity {
             catch(IllegalArgumentException noEstimate){doc.put("estimate",JSONObject.NULL);}
         return doc;
     }
-    private void export(){
-        if(!safe()||survey==null||busy||survey.expired(now()))return;
+    static JSONObject document3(RadioSurvey survey,long now) throws JSONException {
+        if(survey.expired(now))throw new IllegalArgumentException("Expired survey");
+        JSONObject doc=new JSONObject().put("schemaVersion",2).put("kind","waylogRadioSurvey")
+                .put("sessionId",survey.sessionId).put("coordinateSpace","manual-local-xyz")
+                .put("origin","user-selected (0,0,0)").put("axes","+X right, +Y forward, +Z up")
+                .put("units","m").put("floorLabels","user-entered relative integers")
+                .put("sampleTime","milliseconds since survey start; not wall-clock time")
+                .put("meaning","Observation station positions only, not reconstructed surfaces.")
+                .put("anchor","Anchor 1").put("method",survey.method.name());
+        if(survey.calibration!=null)doc.put("referenceDbm",survey.calibration.referenceDbm()).put("pathLossExponent",survey.calibration.exponent());
+        boolean rtt=survey.method==RadioSurvey.Method.WIFI_RTT;
+        JSONArray points=new JSONArray();
+        for(RadioSurvey.Station s:survey.stations){
+            JSONObject row=new JSONObject().put("x",s.x).put("y",s.y).put("z",s.z).put("floor",s.floor)
+                    .put("freshSamples",s.samples.size()).put(rtt?"medianDistanceM":"medianRssiDbm",s.median())
+                    .put(rtt?"distanceScatterM":"rssiScatterDb",s.scatter());
+            JSONArray samples=new JSONArray();
+            for(RadioSurvey.Sample v:s.samples){
+                JSONObject sample=new JSONObject().put("elapsedMs",v.measuredMs()-survey.startedMs)
+                        .put(rtt?"distanceM":"rssiDbm",v.value());
+                if(rtt)sample.put("distanceStdDevM",v.sigma());
+                samples.put(sample);
+            }
+            row.put("samples",samples);
+            // Raw Android within-burst deviation stays in each RTT sample. The
+            // aggregate solver range and conservative weight are separate fields.
+            RadioSurvey.Range derived=s.range(survey.method,survey.calibration);
+            if(derived!=null)row.put("rangeM",derived.distance()).put("rangeUncertaintyM",derived.sigma());
+            points.put(row);
+        }
+        doc.put("stations",points);
         try{
-            pendingExport=document(survey,now()).toString(2);
+            RadioSurvey.Estimate3 e=survey.estimate3(now);
+            doc.put("estimate3",new JSONObject().put("x",e.x()).put("y",e.y()).put("z",e.z())
+                    .put("roughUncertaintyM",e.uncertainty()).put("residualRmsM",e.rms()).put("normalizedRms",e.normalizedRms()));
+        }catch(IllegalArgumentException unavailable){doc.put("estimate3",JSONObject.NULL);}
+        try{
+            RadioSurvey.Estimate e=survey.estimate(now);
+            // An XY estimate depends on the explicit common-height assumption,
+            // and never supplies an estimated Z.
+            doc.put("estimateXY",new JSONObject().put("x",e.x()).put("y",e.y())
+                    .put("assumption","anchor at observation height").put("roughUncertaintyM",e.uncertainty()).put("residualRmsM",e.rms()));
+        }catch(IllegalArgumentException unavailable){doc.put("estimateXY",JSONObject.NULL);}
+        return doc;
+    }
+    private void export(int format){
+        if(!safe()||survey==null||busy||survey.expired(now())||survey.stations.isEmpty())return;
+        try{
+            pendingExport=format==0?document(survey,now()).toString(2):format==1?document3(survey,now()).toString(2):survey.ply(now());
+            String filename=format==0?"waylog-radio-survey.json":format==1?"waylog-radio-observations-3d.json":"waylog-radio-observations.ply";
+            String detail=format==0?"Manual XY and aggregates.":format==1?"Manual XYZ, floor labels and relative sample times/values.":"Manual XYZ station vertices, colors and aggregates. No faces or raw samples.";
             new AlertDialog.Builder(this).setTitle("Local pseudonymous survey")
-                    .setMessage("Exports manual XY, aggregate observations and any rough estimate. No radio identifiers. The layout itself can reveal private information. Choose a local file you control.")
+                    .setMessage(detail+" No radio identifiers, absolute times or GPS coordinates. The layout can reveal private information. Choose a local file you control.")
                     .setPositiveButton("Choose file",(d,w)->{
                         try{startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                                .setType("application/json").putExtra(Intent.EXTRA_TITLE,"waylog-radio-survey.json"),EXPORT);}
+                                .setType(format==2?"application/octet-stream":"application/json").putExtra(Intent.EXTRA_TITLE,filename),EXPORT);}
                         catch(ActivityNotFoundException e){pendingExport=null;message("File picker unavailable.");}
                     }).setNegativeButton("Cancel",(d,w)->pendingExport=null).setOnCancelListener(d->pendingExport=null).show();
-        }catch(JSONException invalid){pendingExport=null;message("Unable to prepare survey.");}
+        }catch(JSONException|IllegalArgumentException invalid){pendingExport=null;message("Unable to prepare survey.");}
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
@@ -414,28 +485,59 @@ public final class RadioSurveyActivity extends Activity {
         @Override protected void onDraw(Canvas c){
             super.onDraw(c);c.drawColor(Appearance.dark(RadioSurveyActivity.this)?0xff26333e:0xffeef3f5);
             if(survey==null||survey.stations.isEmpty())return;
-            RadioSurvey.Estimate e=null;try{e=survey.estimate(now());}catch(IllegalArgumentException ignored){}
-            double minX=0,maxX=0,minY=0,maxY=0;
-            for(RadioSurvey.Station s:survey.stations){minX=Math.min(minX,s.x);minY=Math.min(minY,s.y);maxX=Math.max(maxX,s.x);maxY=Math.max(maxY,s.y);}
-            if(e!=null){minX=Math.min(minX,e.x()-e.uncertainty());maxX=Math.max(maxX,e.x()+e.uncertainty());minY=Math.min(minY,e.y()-e.uncertainty());maxY=Math.max(maxY,e.y()+e.uncertainty());}
-            float margin=dp(28),scale=(float)Math.min((getWidth()-2*margin)/Math.max(1,maxX-minX),(getHeight()-2*margin)/Math.max(1,maxY-minY));
-            if(scale<=0)return;
-            double centerX=(minX+maxX)/2,centerY=(minY+maxY)/2;
-            java.util.function.DoubleFunction<Float> px=x->getWidth()/2f+(float)(x-centerX)*scale,py=y->getHeight()/2f-(float)(y-centerY)*scale;
-            p.setColor(0xff8096a0);p.setStrokeWidth(dp(1));c.drawLine(px.apply(0),0,px.apply(0),getHeight(),p);c.drawLine(0,py.apply(0),getWidth(),py.apply(0),p);
-            p.setTextSize(dp(12));c.drawText("+X",getWidth()-dp(25),py.apply(0)-dp(5),p);c.drawText("+Y",px.apply(0)+dp(5),dp(16),p);
-            int index=1;
+            boolean angle=angled.isChecked();
+            RadioSurvey.Estimate e=null;RadioSurvey.Estimate3 e3=null;
+            try{e3=survey.estimate3(now());}catch(IllegalArgumentException ignored){}
+            if(!angle&&e3==null)try{e=survey.estimate(now());}catch(IllegalArgumentException ignored){}
+            ArrayList<RadioSurvey.Point2> points=new ArrayList<>();
+            double extent=1;
             for(RadioSurvey.Station s:survey.stations){
-                double raw=s.median();float strength=survey.method==RadioSurvey.Method.WIFI_RTT?.5f:(float)Math.max(0,Math.min(1,(raw+100)/60));
-                p.setColor(Color.rgb((int)(220*(1-strength)),(int)(100+120*strength),100));
-                c.drawCircle(px.apply(s.x),py.apply(s.y),dp(8),p);p.setColor(Appearance.dark(RadioSurveyActivity.this)?Color.WHITE:Color.BLACK);
-                c.drawText("S"+(index++),px.apply(s.x)+dp(10),py.apply(s.y),p);
+                points.add(RadioSurvey.project(s.x,s.y,s.z,angle));
+                extent=Math.max(extent,Math.max(Math.abs(s.x),Math.max(Math.abs(s.y),Math.abs(s.z))));
             }
-            if(e!=null){
-                p.setColor(0x40764dff);c.drawCircle(px.apply(e.x()),py.apply(e.y()),(float)e.uncertainty()*scale,p);
-                p.setColor(0xff7650ce);c.drawCircle(px.apply(e.x()),py.apply(e.y()),dp(7),p);
-                c.drawText("Anchor 1 (estimate)",px.apply(e.x())+dp(10),py.apply(e.y()),p);
+            double axisLength=Math.max(1,extent*.25);
+            RadioSurvey.Point2 origin=RadioSurvey.project(0,0,0,angle);
+            RadioSurvey.Point2 axisX=RadioSurvey.project(axisLength,0,0,angle);
+            RadioSurvey.Point2 axisY=RadioSurvey.project(0,axisLength,0,angle);
+            RadioSurvey.Point2 axisZ=RadioSurvey.project(0,0,axisLength,angle);
+            ArrayList<RadioSurvey.Point2> bounds=new ArrayList<>(points);
+            bounds.add(origin);bounds.add(axisX);bounds.add(axisY);if(angle)bounds.add(axisZ);
+            RadioSurvey.Point2 anchor=e3!=null?RadioSurvey.project(e3.x(),e3.y(),e3.z(),angle)
+                    :e!=null?RadioSurvey.project(e.x(),e.y(),0,false):null;
+            double uncertainty=e3!=null?e3.uncertainty():e!=null?e.uncertainty():0;
+            if(anchor!=null){
+                bounds.add(new RadioSurvey.Point2(anchor.u()-uncertainty,anchor.v()-uncertainty));
+                bounds.add(new RadioSurvey.Point2(anchor.u()+uncertainty,anchor.v()+uncertainty));
             }
+            double minU=0,maxU=0,minV=0,maxV=0;
+            for(RadioSurvey.Point2 q:bounds){minU=Math.min(minU,q.u());maxU=Math.max(maxU,q.u());minV=Math.min(minV,q.v());maxV=Math.max(maxV,q.v());}
+            float margin=dp(35),scale=(float)Math.min((getWidth()-2*margin)/Math.max(1,maxU-minU),
+                    (getHeight()-2*margin)/Math.max(1,maxV-minV));
+            if(scale<=0)return;
+            double cu=(minU+maxU)/2,cv=(minV+maxV)/2;
+            java.util.function.Function<RadioSurvey.Point2,Float> px=q->getWidth()/2f+(float)(q.u()-cu)*scale,
+                    py=q->getHeight()/2f+(float)(q.v()-cv)*scale;
+            p.setColor(0xff8096a0);p.setStrokeWidth(dp(1));p.setTextSize(dp(12));
+            drawAxis(c,origin,axisX,"+X",px,py);drawAxis(c,origin,axisY,"+Y",px,py);
+            if(angle)drawAxis(c,origin,axisZ,"+Z",px,py);
+            for(int i=0;i<points.size();i++){
+                RadioSurvey.Station station=survey.stations.get(i);RadioSurvey.Point2 q=points.get(i);
+                int[] rgb=RadioSurvey.color(survey.method,station.median());p.setColor(Color.rgb(rgb[0],rgb[1],rgb[2]));
+                c.drawCircle(px.apply(q),py.apply(q),dp(8),p);
+                p.setColor(Appearance.dark(RadioSurveyActivity.this)?Color.WHITE:Color.BLACK);
+                c.drawText("S"+(i+1)+" F"+station.floor,px.apply(q)+dp(9),py.apply(q),p);
+            }
+            if(anchor!=null){
+                p.setColor(0x40764dff);c.drawCircle(px.apply(anchor),py.apply(anchor),(float)uncertainty*scale,p);
+                p.setColor(0xff7650ce);c.drawCircle(px.apply(anchor),py.apply(anchor),dp(7),p);
+                c.drawText(e3!=null?"3D RTT estimate":"XY estimate",px.apply(anchor)+dp(10),py.apply(anchor),p);
+            }
+        }
+        private void drawAxis(Canvas c,RadioSurvey.Point2 origin,RadioSurvey.Point2 end,String label,
+                              java.util.function.Function<RadioSurvey.Point2,Float> px,
+                              java.util.function.Function<RadioSurvey.Point2,Float> py){
+            c.drawLine(px.apply(origin),py.apply(origin),px.apply(end),py.apply(end),p);
+            c.drawText(label,px.apply(end)+dp(3),py.apply(end)-dp(3),p);
         }
     }
 }

@@ -306,12 +306,13 @@ Choose a nearby compatible Bluetooth LE sensor explicitly. The scan is limited t
 
 ### Spatial & safety (Android beta)
 
-Open **More options → Spatial & safety**. The five modes operate independently, with their own explicit permission and start controls. Stop GPS or smart recording before starting the camera, motion or radio survey. Model geometry stays in a local coordinate frame; it is not a certified floor plan or measured GPS path.
+Open **More options → Spatial & safety**. The six modes operate independently, with their own explicit permission and start controls. Stop GPS or smart recording before starting a camera, motion, radio, sensor or cellular survey. Model geometry stays in a local coordinate frame; it is not a certified floor plan or measured GPS path.
 
 - **Camera scan:** [local ARCore point cloud and PLY export](docs/spatial-beta.md).
 - **Indoor motion:** [relative walking path and height estimates](docs/spatial-motion-beta.md).
-- **Radio survey:** [map selected fixed Wi-Fi and Bluetooth devices from calibrated local stations](docs/radio-survey.md).
+- **Radio survey:** [view measured 2D/3D local radio observation stations for selected fixed Wi-Fi and Bluetooth devices](docs/radio-survey.md), export JSON or a station-only PLY cloud, and optionally estimate a fixed RTT anchor from noncoplanar stations. No wall geometry or GPS recording.
 - **Sensor Lab:** [capture and retain raw motion/orientation/environment data](docs/sensor-lab.md) in encrypted local archives, with explicit JSONL export.
+- **Cellular Lab:** [retain cell observations reported by this phone](docs/cellular-lab.md) in encrypted local archives, with explicit JSONL export. No tower-position inference or GPS capture.
 - **Privacy monitor:** short or continuous optional observation; see below.
 
 Each survey must be on premises and devices you have permission to survey. Do not rely on this beta for emergency navigation or treat unknown signals as proof of surveillance. The [Spatial & Safety design and validation plan](docs/spatial-safety-design.md) describes personal usage, safety protections, current limits, and the parked public-service roadmap.
