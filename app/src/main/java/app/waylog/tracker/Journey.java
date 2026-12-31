@@ -35,19 +35,18 @@ final class Journey {
         Track.Fix end;
         final boolean stop;
         double meters;
+        final ActivityEstimate.Evidence evidence = new ActivityEstimate.Evidence();
+        ActivityEstimate.Result learned;
         Leg(Track.Fix first, boolean stop) { this.start = end = first; this.stop = stop; }
         void add(Track.Fix point) {
+            evidence.add(end,point);
             meters += Track.meters(end, point);
             end = point;
         }
         long duration() { return end.time - start.time; }
         String key() { return "trip." + start.session + "." + start.time; }
-        String mode() {
-            if (stop || duration() == 0) return "Stationary";
-            double speed = 1000 * meters / duration();
-            return speed < .5 ? "Stationary" : speed < 2.4 ? "Walking" :
-                    speed < 7.5 ? "Cycling" : "Driving";
-        }
+        ActivityEstimate.Result estimate() { return learned==null?evidence.classify(stop,meters):learned; }
+        String mode() { return estimate().mode; }
     }
 
     final ArrayList<Leg> legs = new ArrayList<>();
@@ -85,6 +84,7 @@ final class Journey {
                 moving = new Leg(last, false);
             } else {
                 moving.meters += candidate.meters;
+                moving.evidence.merge(candidate.evidence);
                 moving.end = last;
             }
             moving.add(f);
@@ -113,6 +113,7 @@ final class Journey {
             legs.add(candidate);
         } else {
             moving.meters += candidate.meters;
+            moving.evidence.merge(candidate.evidence);
             moving.end = candidate.end;
             legs.add(moving);
         }
