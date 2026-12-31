@@ -10,13 +10,14 @@ For personal safety, the phone user is the person being protected. Unknown radio
 
 ## First integrated beta
 
-The first Waylog **Spatial & safety** beta has four explicit entry points. A separate Sensor Lab is in development for retaining raw, timestamped readings from the owner's exposed motion and environmental sensors; no background or automatic collection in its first version.
+The Waylog **Spatial & safety** beta has five explicit entry points. Sensor Lab retains raw, timestamped readings from the owner's exposed motion and environmental sensors; no background or automatic collection in its first version.
 
 | Entry | What it does | What it does not do |
 | --- | --- | --- |
 | Camera scan | ARCore motion tracking and raw depth; bounded point cloud, private preview, explicit local model export | Guaranteed room geometry, automatic multi-floor alignment, cloud anchors, background camera |
 | Indoor motion | User-calibrated steps and heading, relative walking path, optional pressure-derived height, manually marked landmarks | Actual GPS fixes, absolute floors, reliable positions without periodic calibration |
 | Radio survey | Select owned/authorized fixed Wi-Fi access points and BLE beacons, take readings at known stations, estimate positions and show residual/uncertainty; use RTT if supported | Track people or mobile third-party devices, estimate distance from uncalibrated RSSI, reconstruct walls with Bluetooth |
+| Sensor Lab | Select own-device motion/environment sensors, retain encrypted timestamped raw samples with original values and metadata | GPS, radio identifiers, camera, microphone, health data or background capture |
 | Privacy monitor | Bounded anonymous ambient observations, short or opt-in continuous mode, explicit save/clear, actual delivery/coverage status | Detect all trackers or hidden devices, claim an observation is a threat, packet capture or unauthorized ranging |
 
 The camera, motion and survey modules have separate local coordinate frames in metres. Each starts from an explicitly established origin, axes and calibration. Never assume separate sessions share an origin or rotation. Model alignment, editable floor plans, asset labels, verified route geometry and team exports are subsequent work.
@@ -42,6 +43,7 @@ For personal safety, offer a clear report retention and deletion choice and warn
 - **Camera:** synthetic depth projection/coordinate tests, PLY validation, unsupported-runtime and camera denial, lifecycle stop; measure actual accuracy and performance on a physical supported phone before a claim.
 - **Motion:** known synthetic step/heading/pressure sequence; denied/missing sensors; drift/uncertainty; stop and export without GPS contamination.
 - **Radio:** test calibrated range estimates with noncollinear stations, insufficient or stale data, noisy/inconsistent ranges, permissions, allowlisted radios and no unintended network connection. Evaluate with owned APs/beacons and measured distances in a non-sensitive facility.
+- **Sensor Lab:** actual native callbacks, authenticated encrypted chunks, complete-frame integrity, local export round-trip, no automatic start or GPS history writes; verify actual sample cadence, battery and fidelity on the Pixel.
 - **Monitor:** freshness, missing permission, rotation/expiry, memory caps, explicit save/delete, stop notification, screen-off lifecycle, force-stop and no boot rearm. Actual radio delivery, battery and false alert rates need real devices; emulator service behavior is not RF evidence.
 - **Public service:** measure coverage, horizontal/vertical position error, uncertainty calibration, latency, power, failure and recovery under varied lighting, obstructions and radio environments, alongside independent reference measurements. Follow the concepts in NIST's indoor localization measurement work. Require appropriate domain professionals to evaluate before operational use.
 

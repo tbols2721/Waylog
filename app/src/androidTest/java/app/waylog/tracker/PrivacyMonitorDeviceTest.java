@@ -46,6 +46,11 @@ public class PrivacyMonitorDeviceTest {
             assertEquals(1,decoded.samples().size());
         }finally{assertTrue(reports.delete(files[0]));}
         assertEquals(0,reports.list().length);
+        reports.save(input);reports.save(input);
+        File[] two=reports.list();assertEquals(2,two.length);
+        File missing=files[0];assertFalse(reports.delete(missing));
+        var result=reports.deleteAll(new File[]{two[0],two[1],missing});
+        assertEquals(2,result.deleted());assertEquals(1,result.unconfirmed());assertEquals(0,reports.list().length);
     }
     @Test public void monitorEntryHasNoAutomaticSessionAndIsNotExported()throws Exception{
         Context c=context();

@@ -59,6 +59,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".SensorLabActivity" android:exported="false" />
         <activity android:name=".MotionSurveyActivity" android:exported="false" />
         <activity android:name=".PrivacyMonitorActivity" android:exported="false" />
         <service android:name=".PrivacyMonitorService" android:exported="false" android:stopWithTask="true"

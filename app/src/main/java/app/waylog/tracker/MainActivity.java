@@ -545,6 +545,8 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
                 ()->openSpatial(MotionSurveyActivity.class));
         sheet.option("Radio survey","Map authorized fixed Wi-Fi and Bluetooth devices",R.drawable.ic_pin,false,
                 ()->openSpatial(RadioSurveyActivity.class));
+        sheet.option("Sensor Lab","Record and keep raw motion and environment readings",R.drawable.ic_pulse,false,
+                ()->openSpatial(SensorLabActivity.class));
         sheet.line("Personal safety",true);
         sheet.option("Privacy monitor","Observe nearby signals; choose a short or continuous session",R.drawable.ic_shield,false,
                 ()->startActivity(new Intent(this,PrivacyMonitorActivity.class)));
