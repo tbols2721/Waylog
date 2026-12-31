@@ -248,7 +248,11 @@ final class Explore {
         boolean sat=satellite();
         boolean local="Offline".equals(prefs.getString("style",""));
         view.overlay.mode=prefs.getString("line","Route");
-        if (a.offline.apply(local)) { if (ui.retro) neon(); view.map.invalidate();return; }
+        if (a.offline.apply(local)) {
+            if (ui.retro) neon(); else if (ui.dark) darkMap(false);
+            else view.map.getMapOverlay().setColorFilter(null);
+            view.map.invalidate();return;
+        }
         view.map.setUseDataConnection(!local && !prefs.getBoolean("offline",false));
         ITileSource source=sat ? new XYTileSource("EOX2016",0,14,256,".jpg",new String[]{
                 "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/"}) {
@@ -262,10 +266,24 @@ final class Explore {
         ColorMatrix style=new ColorMatrix();
         style.setSaturation(sat ? 1 : "Monochrome".equals(prefs.getString("style","")) ? 0 : .72f);
         view.map.getMapOverlay().setColorFilter(new ColorMatrixColorFilter(style));
-        if (ui.retro) neon();
+        if (ui.retro) neon(); else if (ui.dark) darkMap(sat);
         view.attribution.setText(sat?"© EOX · Copernicus 2016 · CC BY 4.0":"© OpenStreetMap contributors");
         view.overlay.mode=prefs.getString("line","Route");
         view.map.invalidate();
+    }
+    private void darkMap(boolean satellite) {
+        // Only filter the tile layer: overlays, controls and route colors stay legible.
+        // Keep satellite colors natural, dimming rather than inverting the imagery.
+        ColorMatrix style=new ColorMatrix();
+        style.setSaturation(satellite ? .8f : "Monochrome".equals(prefs.getString("style","")) ? 0 : .22f);
+        style.postConcat(new ColorMatrix(satellite
+                ? new float[]{.57f,0,0,0,0, 0,.57f,0,0,0, 0,0,.57f,0,0, 0,0,0,1,0}
+                : new float[]{-.55f,0,0,0,171, 0,-.55f,0,0,179, 0,0,-.55f,0,190, 0,0,0,1,0}));
+        view.map.getMapOverlay().setColorFilter(new ColorMatrixColorFilter(style));
+        // osmdroid applies the same filter to its loading-grid bitmap. Feed
+        // the inverse filter light input so the placeholder itself stays dark.
+        view.map.getMapOverlay().setLoadingBackgroundColor(satellite?Ui.CLOUD:0xfff5f5f5);
+        view.map.getMapOverlay().setLoadingLineColor(satellite?Ui.RULE:0xffd0d6dc);
     }
     private void neon() {
         view.map.getMapOverlay().setColorFilter(new ColorMatrixColorFilter(new float[]{

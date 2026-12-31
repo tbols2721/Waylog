@@ -110,6 +110,7 @@ final class BatteryCard {
     private static final class ChargeRing extends TextView {
         private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
         private int charge = -2;
+        private final int ringBackground;
 
         ChargeRing(Ui ui) {
             super(ui.activity);
@@ -118,6 +119,7 @@ final class BatteryCard {
             setTextSize(17);
             setLetterSpacing(-.035f);
             setTypeface(Typeface.DEFAULT_BOLD);
+            ringBackground=ui.dark?RULE:0xffe9ecf2;
             stroke.setStyle(Paint.Style.STROKE);
             stroke.setStrokeWidth(ui.dp(7));
             stroke.setStrokeCap(Paint.Cap.ROUND);
@@ -132,7 +134,7 @@ final class BatteryCard {
 
         @Override protected void onDraw(Canvas canvas) {
             float mid = getWidth() / 2f, r = mid - stroke.getStrokeWidth() / 2 - 1;
-            stroke.setColor(0xffe9ecf2);
+            stroke.setColor(ringBackground);
             canvas.drawCircle(mid, mid, r, stroke);
             stroke.setColor(charge <= 15 ? RED : GREEN);
             if (charge > 0)

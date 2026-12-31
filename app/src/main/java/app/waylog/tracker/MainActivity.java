@@ -52,6 +52,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
     void browseMap() {follow=false;}
 
     @Override protected void onCreate(Bundle saved) {
+        Appearance.applyTheme(this);
         super.onCreate(saved);
         Window window = getWindow();
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false);
@@ -64,6 +65,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
             restoreId = saved.getLong("fixId", -1);
         }
         setContentView(screen.root);
+        Appearance.bars(this,ui.dark,Ui.WHITE);
         guard=new Guard(this);
         data=new DataPanel(this);
         journal=new Journal(this);
@@ -155,6 +157,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
         reload(true);
         onStateChanged();
         scheduleRefresh();
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        // The insets controller is attached by this point. Reassert the
+        // selected icon contrast after configuration changes or dialogs.
+        if (hasFocus && ui!=null) Appearance.bars(this,ui.dark,Ui.WHITE);
     }
 
     @Override protected void onResume() {
@@ -476,6 +485,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
 
     private void menu() {
         Ui.Sheet sheet=ui.new Sheet("Waylog");
+        sheet.option("Appearance", Appearance.selected(this).title, 0, false, this::appearance);
         sheet.option("Explore","Movement, advanced GPS, history and ’80s mode",R.drawable.ic_explore,false,field::show);
         sheet.option("GPS & battery","Tracking interval, battery use and time left",R.drawable.ic_energy,false,power::show);
         sheet.option("Steps & health","Walking and Health Connect",R.drawable.ic_walk,false,fitness::show);
@@ -487,6 +497,21 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
         sheet.line("About & history", true);
         sheet.option("Tracking & privacy",null,0,false,this::about);
         sheet.option("Delete history…",null,0,false,this::deleteAll);
+        sheet.show();
+    }
+
+    private void appearance() {
+        Ui.Sheet sheet=ui.new Sheet("Appearance", this::menu);
+        Appearance current=Appearance.selected(this);
+        sheet.line("Choose the app colors. System follows your phone's light or dark appearance.", false);
+        if (ui.retro) sheet.line("Choosing a standard appearance turns off ’80s neon mode.", false);
+        for (Appearance mode:Appearance.values()) {
+            sheet.option(mode.title, null, 0, !ui.retro && mode==current, () -> {
+                if (mode==current && !ui.retro) return;
+                Prefs.prefs(this).edit().putString("appearance",mode.name()).putBoolean("retro",false).apply();
+                recreate();
+            });
+        }
         sheet.show();
     }
 
