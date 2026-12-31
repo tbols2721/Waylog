@@ -51,6 +51,14 @@ public class OfflineLibraryDeviceTest {
                 scenario.onActivity(a->{
                     a.explore.applyLayers();
                     assertTrue(a.screen.map.getTileProvider() instanceof MapsForgeTileProvider);
+                    var map=a.screen.map;
+                    map.getController().setCenter(new org.osmdroid.util.GeoPoint(1.0005,1.0005));
+                    map.getController().setZoom(22);
+                    assertEquals(22,map.getZoomLevelDouble(),0);
+                    assertEquals(android.view.View.VISIBLE,a.screen.zoomBadge.getVisibility());
+                    assertFalse(map.useDataConnection());
+                    map.getController().setZoom(19);
+                    assertEquals(android.view.View.GONE,a.screen.zoomBadge.getVisibility());
                     Object before=a.screen.map.getTileProvider();
                     p.edit().putString("activeOfflineRegion",next).apply(); a.explore.applyLayers();
                     assertTrue(a.screen.map.getTileProvider() instanceof MapsForgeTileProvider);

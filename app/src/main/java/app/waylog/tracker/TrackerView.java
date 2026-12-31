@@ -15,6 +15,9 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import org.osmdroid.util.GeoPoint;
+import org.osmdroid.events.MapListener;
+import org.osmdroid.events.ScrollEvent;
+import org.osmdroid.events.ZoomEvent;
 import org.osmdroid.views.CustomZoomButtonsController;
 import org.osmdroid.views.MapView;
 
@@ -34,7 +37,7 @@ final class TrackerView {
     final LinearLayout root;
     final MapView map;
     final RouteOverlay overlay;
-    final TextView record, export, period, status, attribution;
+    final TextView record, export, period, status, attribution, zoomBadge;
     final LinearLayout timeline, replay, insights, battery;
     final TextView expedition, guidance;
     private final TextView intervalLabel;
@@ -135,7 +138,7 @@ final class TrackerView {
         root.addView(body, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
         FrameLayout panel = new FrameLayout(a);
         body.addView(panel, split ? ui.flex(MATCH_PARENT) : new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
-        map = new MapView(a);
+        map = new MapView(a, new CloseupTileProvider(a));
         map.setContentDescription("Route map");
         map.setMultiTouchControls(true);
         map.setTilesScaledToDpi(true);
@@ -206,6 +209,22 @@ final class TrackerView {
         FrameLayout.LayoutParams credit = ui.floating(Gravity.BOTTOM | Gravity.START, 8);
         credit.bottomMargin = ui.dp(split ? 8 : 30);
         panel.addView(attribution, credit);
+
+        zoomBadge = ui.text("Enlarged map · no extra detail", 11, INK, false);
+        zoomBadge.setPadding(ui.dp(6), ui.dp(4), ui.dp(6), ui.dp(4));
+        zoomBadge.setBackground(ui.box(WHITE, 5));
+        zoomBadge.setVisibility(View.GONE);
+        FrameLayout.LayoutParams enlarged = ui.floating(Gravity.BOTTOM | Gravity.START, 8);
+        enlarged.bottomMargin = credit.bottomMargin + ui.dp(30);
+        panel.addView(zoomBadge, enlarged);
+        map.addMapListener(new MapListener() {
+            @Override public boolean onScroll(ScrollEvent event) { return false; }
+            @Override public boolean onZoom(ZoomEvent event) {
+                updateZoomBadge();
+                return false;
+            }
+        });
+        applyZoomLimit();
 
         LinearLayout sheet = ui.stack(true);
         sheet.setPadding(ui.dp(18), ui.dp(10), ui.dp(18), ui.dp(14));
@@ -312,6 +331,18 @@ final class TrackerView {
         save.setMarginStart(ui.dp(12));
         buttons.addView(export, save);
         sheet.addView(buttons, ui.row(62));
+    }
+
+    void applyZoomLimit() {
+        double maximum = CloseupTiles.nativeMax(map.getTileProvider().getTileSource()) + CloseupTiles.EXTRA;
+        map.setMaxZoomLevel(maximum);
+        if (map.getZoomLevelDouble() > maximum) map.getController().setZoom(maximum);
+        updateZoomBadge();
+    }
+
+    private void updateZoomBadge() {
+        int nativeZoom = CloseupTiles.nativeMax(map.getTileProvider().getTileSource());
+        zoomBadge.setVisibility(map.getZoomLevelDouble() > nativeZoom ? View.VISIBLE : View.GONE);
     }
 
     private LinearLayout tab(LinearLayout nav,TextView label,int icon) {

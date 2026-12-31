@@ -296,6 +296,7 @@ final class Explore {
         if (a.offline.apply(local)) {
             if (ui.retro) neon(); else if (ui.dark) darkMap(false);
             else view.map.getMapOverlay().setColorFilter(null);
+            view.applyZoomLimit();
             view.map.invalidate();return;
         }
         view.map.setUseDataConnection(!local && !prefs.getBoolean("offline",false));
@@ -306,8 +307,7 @@ final class Explore {
             }
         } : TileSourceFactory.MAPNIK;
         if (!view.map.getTileProvider().getTileSource().name().equals(source.name())) view.map.setTileSource(source);
-        view.map.setMaxZoomLevel(sat ? 14.0 : 19.0);
-        if (sat && view.map.getZoomLevelDouble()>14) view.map.getController().setZoom(14.0);
+        view.applyZoomLimit();
         ColorMatrix style=new ColorMatrix();
         style.setSaturation(sat ? 1 : "Monochrome".equals(prefs.getString("style","")) ? 0 : .72f);
         view.map.getMapOverlay().setColorFilter(new ColorMatrixColorFilter(style));
