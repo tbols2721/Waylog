@@ -1,0 +1,19 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "waylog-insights",
+  "version": "0.1.0",
+  "description": "Analyze user-selected, locally redacted Waylog aggregate reports.",
+  "repository": "https://github.com/tbols2721/Waylog",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Waylog Insights",
+        "shortDescription": "Review redacted travel statistics",
+        "longDescription": "Compare weekly mileage, travel duration, selected commute cohorts and optional battery measurements without reading precise GPS history.",
+        "category": "Productivity",
+        "capabilities": ["Read"],
+        "defaultPrompt": ["Summarize my selected redacted Waylog report."]
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "waylog",
+  "interface": {"displayName": "Waylog"},
+  "plugins": [
+    {
+      "name": "waylog-insights",
+      "source": {"source": "local", "path": "./plugins/waylog-insights"},
+      "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+      "category": "Productivity"
+    }
+  ]
+}
