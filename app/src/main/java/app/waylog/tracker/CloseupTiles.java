@@ -9,6 +9,7 @@ import android.graphics.drawable.Drawable;
 import org.osmdroid.tileprovider.MapTileProviderBase;
 import org.osmdroid.tileprovider.ReusableBitmapDrawable;
 import org.osmdroid.tileprovider.tilesource.ITileSource;
+import org.osmdroid.util.MapTileArea;
 import org.osmdroid.util.MapTileAreaZoomComputer;
 import org.osmdroid.util.MapTileIndex;
 
@@ -30,8 +31,12 @@ final class CloseupTiles {
         // TilesOverlay normally protects the visible display-level tiles.
         // Protect their ancestors too: they're the only stored/drawn bitmaps
         // above the native limit. No derived child images are persisted.
-        for (int levels = 1; levels <= EXTRA; levels++)
-            provider.getTileCache().getProtectedTileComputers().add(new MapTileAreaZoomComputer(-levels));
+        provider.getTileCache().getProtectedTileComputers().add((area, reuse) -> {
+            int delta = nativeMax(provider.getTileSource()) - area.getZoom();
+            if (area.size() == 0 || delta >= 0 || delta < -EXTRA)
+                return (reuse == null ? new MapTileArea() : reuse).reset();
+            return new MapTileAreaZoomComputer(delta).computeFromSource(area, reuse);
+        });
     }
 
     static boolean nativeTransition(ITileSource source, double next, double old) {

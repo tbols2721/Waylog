@@ -10,6 +10,7 @@ import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.view.View;
+import android.view.ViewGroup;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -147,10 +148,23 @@ public class CloseupMapDeviceTest {
     }
 
     private static void click(MainActivity a,String description) {
-        ArrayList<View> found=new ArrayList<>();
-        a.screen.root.findViewsWithText(found,description,View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
-        assertEquals(description,1,found.size());
-        assertTrue(found.get(0).performClick());
+        // The app hides these controls on short displays in favor of pinch.
+        // Exercise their actual callbacks even on CI's compact screen.
+        View control=findControl(a.screen.root,description);
+        assertNotNull(description,control);
+        assertTrue(control.performClick());
+    }
+
+    private static View findControl(View view,String description) {
+        if(description.equals(view.getContentDescription())) return view;
+        if(view instanceof ViewGroup){
+            ViewGroup group=(ViewGroup)view;
+            for(int i=0;i<group.getChildCount();i++){
+                View child=findControl(group.getChildAt(i),description);
+                if(child!=null)return child;
+            }
+        }
+        return null;
     }
 
     private static void awaitZoom(ActivityScenario<MainActivity> scene,double expected) {
