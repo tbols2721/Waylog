@@ -89,7 +89,8 @@ public final class MotionSurveyActivity extends Activity implements SensorEventL
     }
     private EditText input(LinearLayout body,String hint,String value) {
         EditText box=new EditText(this);box.setSingleLine(true);box.setHint(hint);
-        box.setContentDescription(hint);box.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);\n        box.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);box.setText(value);body.addView(box,ui.row(52));return box;
+        box.setContentDescription(hint);box.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        box.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);box.setText(value);body.addView(box,ui.row(52));return box;
     }
     private TextView button(LinearLayout body,String title,Runnable run) {
         TextView b=ui.button(title,0,Ui.WHITE,Ui.INK);b.setOnClickListener(v->run.run());body.addView(b,ui.row(48));return b;
