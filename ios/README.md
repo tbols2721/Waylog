@@ -23,3 +23,7 @@ GitHub distributes the Xcode project. A simulator build cannot be installed on a
 - This first iPhone release focuses on GPS recording, exploration and transfer. The Android app also has additional backup, import, editing, and retention options. iPhone history deletion keeps places, checkpoints and existing exports.
 
 Historical map and event data sources and terms are in [SOURCES.txt](../viewer/data/SOURCES.txt). The test fixture contains only simulated GPS data.
+
+## Appearance
+
+Settings → Display → Appearance offers System (default), Light and Dark. The choice stays local. The standard map uses the native color scheme; satellite imagery keeps its colors. ’80s neon mode is still available in Explore and uses its own dark style. Choosing a standard appearance turns it off.

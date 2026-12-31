@@ -206,10 +206,12 @@ The viewer atlas can be rebuilt with `python3 scripts/build-atlas.py /path/to/ge
 
 ## Appearance
 
-Open **More options → Appearance** on Android and choose **System** (default), **Light** or **Dark**.
+Open **More options → Appearance** on Android, or **Settings → Display → Appearance** on iPhone.
+Choose **System** (default), **Light** or **Dark**.
 The setting stays on this device across restarts. The existing ’80s neon mode retains its own dark
-palette; choosing a standard appearance turns it off. The dark map filter changes only the tile
-display; satellite imagery is dimmed without inverting it. Recording, precision, permissions,
+palette; choosing a standard appearance turns it off. Android’s dark map filter changes only the tile
+display; satellite imagery is dimmed without inverting it. Apple’s standard map
+follows its native appearance; satellite imagery retains its colors. Recording, precision, permissions,
 privacy zones and export data are unchanged.
 
 ## CI and releases

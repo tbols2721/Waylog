@@ -5,11 +5,20 @@ import HealthKit
 struct SettingsView:View {
     @EnvironmentObject var log:Recorder
     @Environment(\.dismiss) var done
+    @AppStorage("appearance") private var appearance=Appearance.system
+    @AppStorage("neon") private var neon=false
     @State var erase=false
     @State var eta=60
     var body:some View {
         NavigationStack {
             Form {
+                Section("Display") {
+                    Picker("Appearance", selection:Binding(get:{appearance},set:{appearance=$0;neon=false})) {
+                        ForEach(Appearance.allCases,id:\.self) {mode in Text(mode.title).tag(mode)}
+                    }.pickerStyle(.inline)
+                    if neon {Button("Turn off ’80s mode"){neon=false}}
+                    Text("System follows your iPhone. Satellite imagery retains its natural colors.").font(.footnote)
+                }
                 Section("Precise GPS") {
                     Stepper("Target · \(log.interval) seconds",value:$log.interval,in:1...300)
                     Button("Use five seconds"){log.interval=5}
