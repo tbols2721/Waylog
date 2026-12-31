@@ -1,4 +1,5 @@
 import XCTest
+import CoreLocation
 
 final class AppearanceUITest: XCTestCase {
     func testRecordingProfileReuseDoesNotStartGPS() {
@@ -174,5 +175,49 @@ final class AppearanceUITest: XCTestCase {
         assertAppearance("Light")
         choose("System")
         assertAppearance("Light")
+    }
+
+    func testBackgroundSamplesPersistWithoutRestartingAfterTermination() throws {
+        continueAfterFailure=false
+        let app=XCUIApplication()
+        let device=XCUIDevice.shared
+        func inject(_ longitude:Double) {
+            device.location=XCUILocation(location:CLLocation(latitude:35,longitude:longitude))
+        }
+        defer {device.location=nil}
+        func waitSeconds(_ s:TimeInterval) {Thread.sleep(forTimeInterval:s)}
+        func count()->Int {Int(app.staticTexts["waylogMetric-GPS points"].firstMatch.label) ?? -1}
+        app.launch()
+        let start=app.buttons["Start tracking"], stop=app.buttons["Stop tracking"]
+        XCTAssertTrue(start.waitForExistence(timeout:10))
+        start.tap()
+        let allow=XCUIApplication(bundleIdentifier:"com.apple.springboard").buttons["Allow While Using App"]
+        if allow.waitForExistence(timeout:5) {allow.tap()}
+        XCTAssertTrue(stop.waitForExistence(timeout:10))
+        inject(-97.01)
+        XCTAssertTrue(app.staticTexts["waylogMetric-GPS points"].firstMatch.waitForExistence(timeout:20))
+        let initial=count()
+        XCTAssertGreaterThan(initial,0)
+        device.press(.home)
+        XCTAssertTrue(app.wait(for:.runningBackground,timeout:10))
+        waitSeconds(6);inject(-97.02);waitSeconds(6)
+        app.activate()
+        XCTAssertTrue(stop.waitForExistence(timeout:10))
+        let returned=count()
+        XCTAssertGreaterThan(returned,initial)
+        device.press(.home)
+        XCTAssertTrue(app.wait(for:.runningBackground,timeout:10))
+        waitSeconds(6);inject(-97.03);waitSeconds(6)
+        // Terminate before returning to the foreground. A queued live callback
+        // on foregrounding cannot masquerade as a background database write.
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(start.waitForExistence(timeout:10))
+        XCTAssertTrue(app.staticTexts["waylogMetric-GPS points"].firstMatch.waitForExistence(timeout:10))
+        let saved=count()
+        XCTAssertGreaterThan(saved,returned)
+        inject(-97.04);waitSeconds(7)
+        XCTAssertTrue(start.exists)
+        XCTAssertEqual(count(),saved)
     }
 }
