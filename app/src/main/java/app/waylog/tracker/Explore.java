@@ -275,7 +275,7 @@ final class Explore {
         // Only filter the tile layer: overlays, controls and route colors stay legible.
         // Keep satellite colors natural, dimming rather than inverting the imagery.
         ColorMatrix style=new ColorMatrix();
-        style.setSaturation(satellite?.8f:.22f);
+        style.setSaturation(satellite ? .8f : "Monochrome".equals(prefs.getString("style","")) ? 0 : .22f);
         style.postConcat(new ColorMatrix(satellite
                 ? new float[]{.57f,0,0,0,0, 0,.57f,0,0,0, 0,0,.57f,0,0, 0,0,0,1,0}
                 : new float[]{-.55f,0,0,0,171, 0,-.55f,0,0,179, 0,0,-.55f,0,190, 0,0,0,1,0}));

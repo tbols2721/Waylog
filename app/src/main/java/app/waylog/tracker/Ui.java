@@ -221,6 +221,7 @@ final class Ui {
             LinearLayout item = stack(false);
             item.setPadding(dp(16), dp(12), dp(13), dp(12));
             item.setMinimumHeight(dp(52));
+            item.setSelected(checked);
             clickable(item, WHITE, 0);
             if (image != 0) {
                 ImageView symbol = new ImageView(activity);

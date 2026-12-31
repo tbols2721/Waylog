@@ -261,6 +261,7 @@ struct RouteView:View {
             HStack {
                 Button {playback=false;if log.recording {log.stop()} else {log.start()}} label:{
                     Label(log.recording ? "Stop tracking":"Start tracking",systemImage:log.recording ? "stop.circle":"record.circle").frame(maxWidth:.infinity)
+                        .foregroundStyle(colorScheme == .dark ? Color.black : Color.white)
                 }.buttonStyle(.borderedProminent).tint(log.recording ? .red:ink)
                 Button {exportOptions=true} label:{Label("Data",systemImage:"square.and.arrow.up")}.buttonStyle(.bordered).disabled(working)
             }.controlSize(.large).fontWeight(.semibold)
