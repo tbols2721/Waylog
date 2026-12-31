@@ -58,7 +58,8 @@ final class TrackStore extends SQLiteOpenHelper {
         db.execSQL("ALTER TABLE fixes ADD COLUMN import_batch INTEGER");
         db.execSQL("CREATE INDEX fixes_import_batch ON fixes(import_batch)");
         db.execSQL("CREATE TABLE import_batches (id INTEGER PRIMARY KEY AUTOINCREMENT, " +
-                "format TEXT NOT NULL, added INTEGER NOT NULL, created INTEGER NOT NULL)");
+                "format TEXT NOT NULL, added INTEGER NOT NULL, created INTEGER NOT NULL,fingerprint TEXT NOT NULL)");
+        db.execSQL("CREATE TABLE pending_history_metadata (key TEXT PRIMARY KEY)");
     }
     long deletionVersion() {return deletions.get();}
     void historyChanged() {deletions.incrementAndGet();}

@@ -56,12 +56,13 @@ final class HistoryPanel {
         AlertDialog d=new AlertDialog.Builder(a).setTitle("Import preview · "+parsed.format())
                 .setMessage("UTC "+utc(parsed.from())+" through "+utc(parsed.through())+"\n\n"+
                         number(p.added())+" new GPS points · "+number(p.duplicates())+" duplicates skipped. "+
-                        "A confirmed duplicate retains the existing row and is no longer exclusively owned by an earlier import. "+
+                        "Duplicates retain the existing row. Repeating the same file leaves prior undo ownership unchanged; a different import of a matching point makes it shared. "+
                         "New points remain local. Shared exports still apply private zones.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Import", (dialog,which)->{
                     if(!ready())return;busy(true);
                     app.exports.execute(()->{
                         try {
+                            if(!HistoryEdit.drainMetadata(app.store,Prefs.prefs(app)))throw new java.io.IOException();
                             HistoryEdit.ImportResult r=HistoryEdit.merge(app.store,parsed,p);
                             app.main.post(()->{busy(false);app.message("Added "+number(r.added())+" GPS points");refresh();});
                         }catch(Exception e){app.main.post(()->{busy(false);app.message("Import not applied. Reopen preview and try again.");});}
@@ -114,7 +115,7 @@ final class HistoryPanel {
                             (session==null?"":" Only this recording session; neighboring trip boundaries retained.");
                     AlertDialog d=new AlertDialog.Builder(a).setTitle(title+"?")
                             .setMessage("Permanently delete "+number(p.count())+" GPS points from this device. "+scope+
-                                    "\n\nSaved places, privacy zones, trip notes and existing exports/backups remain. This cannot be undone.")
+                                    "\n\nSaved places, privacy zones and existing exports/backups remain. Trip labels/notes anchored to removed fixes also disappear. This cannot be undone.")
                             .setNegativeButton("Cancel",null).setPositiveButton(batch==null?"Delete points":"Undo import",(dialog,which)->commit(p)).create();
                     if(a.guard.show(d))d.show();
                 });
@@ -125,12 +126,13 @@ final class HistoryPanel {
         if(!ready())return;busy(true);
         app.exports.execute(()->{
             try {
-                long count=HistoryEdit.delete(app.store,p);
+                long count=HistoryEdit.delete(app.store,p,Prefs.prefs(app));
+                boolean cleaned=HistoryEdit.drainMetadataSafely(app.store,Prefs.prefs(app));
                 // Existing archive files are never changed. A later backup
                 // starts a new full chain because deltas cannot encode GPS deletions.
                 if(count>0)Prefs.prefs(app).edit().remove("chain").remove("manifest").remove("sequence")
                         .remove("checkpoint").remove("baseDate").apply();
-                app.main.post(()->{busy(false);app.message("Deleted "+number(count)+" GPS points");refresh();});
+                app.main.post(()->{busy(false);app.message("Deleted "+number(count)+" GPS points"+(cleaned?"":" · label cleanup pending"));refresh();});
             }catch(Exception e){app.main.post(()->{busy(false);app.message("History changed or deletion failed. Preview again.");});}
         });
     }

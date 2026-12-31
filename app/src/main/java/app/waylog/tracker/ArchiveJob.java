@@ -51,6 +51,7 @@ public final class ArchiveJob extends JobService {
             if (type==BACKUP) {
                 if (!p.contains(TREE) || (!manual && today.toString().equals(p.getString("last"+type,""))))
                     return "Already backed up today";
+                if(!HistoryEdit.drainMetadata(app.store,p))throw new IOException();
                 result=backup(app,Uri.parse(p.getString(TREE,"")),manual,today);
             } else {
                 if (!p.contains(TOKEN)) return "Daily export disabled";

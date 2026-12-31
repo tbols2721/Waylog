@@ -158,8 +158,11 @@ struct ExploreView:View {
     }
     var trips:some View {
         List(info.trips.reversed()){trip in
-            Button {show(trip)} label:{
-                VStack(alignment:.leading){Text(trip.first.date.formatted());Text(distanceText(trip.distance)+" · "+elapsedText(trip.duration)).font(.subheadline)}
+            VStack(alignment:.leading) {
+                Button {show(trip)} label:{
+                    VStack(alignment:.leading){Text(trip.first.date.formatted());Text(distanceText(trip.distance)+" · "+elapsedText(trip.duration)).font(.subheadline)}
+                }.buttonStyle(.plain)
+                NavigationLink("Delete trip GPS points…"){HistoryDeletionView(trip:trip)}.disabled(log.recording)
             }
         }.navigationTitle("Continuous trips")
     }

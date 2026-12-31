@@ -1,6 +1,7 @@
 package app.waylog.tracker;
 
 import android.content.ContentValues;
+import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.database.DatabaseUtils;
 import android.database.sqlite.SQLiteDatabase;
@@ -8,6 +9,10 @@ import android.database.sqlite.SQLiteStatement;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.regex.Pattern;
+import java.util.regex.Matcher;
 
 /** The preview and commit are checked against a stable local SQLite snapshot.
  * Only confirmed imports own rows, and only until another import shares them. */
@@ -36,19 +41,21 @@ final class HistoryEdit {
     }
     static ImportResult merge(TrackStore store,ExternalImport.Parsed parsed,ImportPreview expected) throws IOException {
         SQLiteDatabase db=store.getWritableDatabase();
+        String fingerprint=fingerprint(parsed);
         db.beginTransactionNonExclusive();long batch=0;int added=0,duplicates=parsed.duplicateRows();
         try {
             if(store.lastId()!=expected.lastId || store.deletionVersion()!=expected.revision) throw changed();
             ContentValues meta=new ContentValues();
-            meta.put("format",parsed.format().name());meta.put("added",0);meta.put("created",System.currentTimeMillis());
+            meta.put("format",parsed.format().name());meta.put("added",0);meta.put("created",System.currentTimeMillis());meta.put("fingerprint",fingerprint);
             batch=db.insertOrThrow("import_batches",null,meta);
-            try (SQLiteStatement share=db.compileStatement("UPDATE fixes SET import_batch=NULL WHERE import_batch IS NOT NULL AND "+SAME);
+            try (SQLiteStatement share=db.compileStatement("UPDATE fixes SET import_batch=NULL WHERE import_batch IS NOT NULL AND "+SAME+
+                    " AND import_batch NOT IN (SELECT id FROM import_batches WHERE fingerprint=?)");
                  SQLiteStatement exists=db.compileStatement("SELECT EXISTS(SELECT 1 FROM fixes WHERE "+SAME+")")) {
                 ExternalImport.Point prev=null;boolean gap=false;
                 for(ExternalImport.Point p:parsed.points()) {
                     bind(exists,p);
                     if (exists.simpleQueryForLong()!=0) {
-                        bind(share,p);share.executeUpdateDelete();duplicates++;gap=true;prev=p;continue;
+                        bind(share,p);share.bindString(4,fingerprint);share.executeUpdateDelete();duplicates++;gap=true;prev=p;continue;
                     }
                     ContentValues v=new ContentValues();
                     long delta=prev==null?0:p.time()-prev.time();
@@ -72,6 +79,14 @@ final class HistoryEdit {
         } finally {db.endTransaction();}
         store.historyChanged(); // also track changes in exclusive ownership
         return new ImportResult(added==0?0:batch,added);
+    }
+    private static String fingerprint(ExternalImport.Parsed parsed) throws IOException {
+        try {
+            MessageDigest hash=MessageDigest.getInstance("SHA-256");
+            hash.update((parsed.format().name()+":"+parsed.duplicateRows()+"\n").getBytes(StandardCharsets.UTF_8));
+            for(ExternalImport.Point p:parsed.points())hash.update((p.toString()+"\n").getBytes(StandardCharsets.UTF_8));
+            return android.util.Base64.encodeToString(hash.digest(),android.util.Base64.NO_WRAP);
+        }catch(java.security.NoSuchAlgorithmException e){throw new IOException(e);}
     }
     private static void bind(SQLiteStatement stmt,ExternalImport.Point p) {
         stmt.bindLong(1,p.time());stmt.bindDouble(2,p.lat());stmt.bindDouble(3,p.lon());
@@ -109,13 +124,47 @@ final class HistoryEdit {
         if(p.batch!=null)values.add(Long.toString(p.batch));
         return values.toArray(new String[0]);
     }
-    static long delete(TrackStore store,DeletePreview p) throws IOException {
+    private static final Pattern META=Pattern.compile("^(?:trip\\.|journal\\.trip\\.|join\\.trip\\.|split\\.)(-?[0-9]+)\\.([0-9]+)(?:\\..+)?$");
+    private record Anchor(String key,long session,long time) {}
+    private static List<Anchor> metadata(SQLiteDatabase db,DeletePreview p,SharedPreferences preferences) {
+        ArrayList<Anchor> matches=new ArrayList<>();
+        if(preferences==null)return matches;
+        for(String key:preferences.getAll().keySet()){
+            Matcher m=META.matcher(key);
+            if(!m.matches())continue;
+            try{
+                long session=Long.parseLong(m.group(1)),time=Long.parseLong(m.group(2));
+                ArrayList<String> values=new ArrayList<>(List.of(args(p)));
+                values.add(Long.toString(session));values.add(Long.toString(time));
+                if(DatabaseUtils.longForQuery(db,"SELECT EXISTS(SELECT 1 FROM fixes WHERE "+where(p)+" AND session=? AND time_ms=?)",
+                        values.toArray(new String[0]))!=0)matches.add(new Anchor(key,session,time));
+            }catch(NumberFormatException ignored){}
+        }
+        return matches;
+    }
+    static boolean drainMetadataSafely(TrackStore store,SharedPreferences prefs){
+        try{return drainMetadata(store,prefs);}catch(RuntimeException failure){return false;}
+    }
+    static boolean drainMetadata(TrackStore store,SharedPreferences prefs) {
+        SQLiteDatabase db=store.getWritableDatabase();
+        db.beginTransactionNonExclusive();
+        try(Cursor c=db.rawQuery("SELECT key FROM pending_history_metadata",null)){
+            SharedPreferences.Editor edit=prefs.edit();boolean any=false;
+            while(c.moveToNext()){edit.remove(c.getString(0));any=true;}
+            if(any&&!edit.commit())return false;
+            if(any)db.delete("pending_history_metadata",null,null);
+            db.setTransactionSuccessful();return true;
+        }finally{db.endTransaction();}
+    }
+    static long delete(TrackStore store,DeletePreview p) throws IOException {return delete(store,p,null);}
+    static long delete(TrackStore store,DeletePreview p,SharedPreferences prefs) throws IOException {
         SQLiteDatabase db=store.getWritableDatabase();long count;
         db.beginTransactionNonExclusive();
         try {
             if(store.lastId()!=p.ceiling||store.deletionVersion()!=p.revision)throw changed();
             count=DatabaseUtils.longForQuery(db,"SELECT count(*) FROM fixes WHERE "+where(p),args(p));
             if(count!=p.count)throw changed();
+            List<Anchor> anchors=metadata(db,p,prefs);
             // Keep the first fix after a deleted range disconnected so no
             // artificial segment bridges missing history. No other rows are deleted.
             if(p.range!=null) {
@@ -137,6 +186,13 @@ final class HistoryEdit {
                         new Object[]{p.batch,p.batch,p.ceiling});
             }
             if(db.delete("fixes",where(p),args(p))!=count)throw changed();
+            for(Anchor anchor:anchors){
+                if(DatabaseUtils.longForQuery(db,"SELECT EXISTS(SELECT 1 FROM fixes WHERE session=? AND time_ms=?)",
+                        new String[]{Long.toString(anchor.session),Long.toString(anchor.time)})==0){
+                    ContentValues row=new ContentValues();row.put("key",anchor.key);
+                    db.insertWithOnConflict("pending_history_metadata",null,row,SQLiteDatabase.CONFLICT_IGNORE);
+                }
+            }
             if(p.batch!=null)db.delete("import_batches","id=?",new String[]{Long.toString(p.batch)});
             db.setTransactionSuccessful();
         } finally {db.endTransaction();}

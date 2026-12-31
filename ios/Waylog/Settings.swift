@@ -43,6 +43,7 @@ struct SettingsView:View {
                     Text("Whole-phone estimates from unplugged recordings of at least 30 minutes and 2 percentage points of drain. Other apps and the screen affect these numbers.").font(.footnote)
                 }
                 Section {
+                    NavigationLink("Delete selected dates…"){HistoryDeletionView()}.disabled(log.recording)
                     Button("Erase recorded history",role:.destructive){erase=true}.disabled(log.recording)
                     Text("Clears GPS fixes and local steps. Saved places, checkpoints and existing files remain.").font(.footnote)
                 }
@@ -60,6 +61,77 @@ struct SettingsView:View {
         }
     }
 }
+/// Select a date range or a single continuous trip; no delete without a fresh preview.
+struct HistoryDeletionView: View {
+    @EnvironmentObject var log: Recorder
+    @Environment(\.dismiss) private var done
+    let trip: Trip?
+    @State private var start=Calendar.current.startOfDay(for:Date())
+    @State private var end=Calendar.current.startOfDay(for:Date())
+    @State private var preview: RouteLog.DeletionPreview?
+    @State private var confirming=false
+    @State private var busy=false
+    @State private var message=""
+    init(trip: Trip?=nil){self.trip=trip}
+    private func range() -> (Period,Int64?)? {
+        if let trip {
+            guard trip.first.sessionId==trip.last.sessionId else {return nil}
+            return (.init(start:trip.first.date,end:trip.last.date.addingTimeInterval(0.001),title:"Trip"),trip.first.sessionId)
+        }
+        let calendar=Calendar.current,first=calendar.startOfDay(for:start)
+        guard let until=calendar.date(byAdding:.day,value:1,to:calendar.startOfDay(for:end)),first<until else{return nil}
+        return (.init(start:first,end:until,title:"Selected dates"),nil)
+    }
+    var body:some View {
+        Form {
+            Section("Scope") {
+                if let trip {
+                    Text(trip.first.date.formatted()+" through "+trip.last.date.formatted())
+                    Text("Only GPS points in this recording session.").font(.footnote)
+                } else {
+                    DatePicker("From",selection:$start,displayedComponents:.date).onChange(of:start){_,_ in preview=nil}
+                    DatePicker("Through",selection:$end,displayedComponents:.date).onChange(of:end){_,_ in preview=nil}
+                    Text("Includes both calendar dates in the device's current time zone.").font(.footnote)
+                }
+            }
+            Section {
+                Button("Preview deletion") {
+                    guard let (period,session)=range(),!log.recording else {message="Stop recording or choose valid dates.";return}
+                    busy=true;message="";preview=nil
+                    Task {
+                        defer{busy=false}
+                        do {preview=try await log.database.previewDeletion(period,session:session)}
+                        catch {message="Unable to preview the selection."}
+                    }
+                }.disabled(busy||log.recording)
+                if let p=preview {
+                    Text("\(p.count) matching GPS points").font(.headline)
+                    Button("Delete \(p.count) GPS points",role:.destructive){confirming=true}
+                        .disabled(p.count==0||busy||log.recording)
+                }
+                if !message.isEmpty{Text(message)}
+                Text("Saved places, checkpoints and prior exports or backups remain. GPS points and local steps stored with them will be removed. This cannot be undone.").font(.footnote)
+            }
+        }.navigationTitle(trip==nil ? "Delete selected dates" : "Delete trip")
+            .confirmationDialog("Permanently delete selected GPS points?",isPresented:$confirming,titleVisibility:.visible) {
+                Button("Delete confirmed points",role:.destructive){
+                    guard let p=preview,!log.recording else {message="Stop recording and preview again.";return}
+                    busy=true
+                    Task {
+                        defer{busy=false;preview=nil}
+                        do {
+                            let count=try await log.database.delete(p)
+                            log.latest=nil;log.selected=nil;log.guide=nil;log.load(log.range)
+                            message="Deleted \(count) GPS points."
+                            if trip != nil {done()}
+                        }catch{message="History changed or deletion failed. Preview again."}
+                    }
+                }
+                Button("Cancel",role:.cancel){}
+            }
+    }
+}
+
 struct BackupView:View {
     @EnvironmentObject var log:Recorder
     @AppStorage("daily") var enabled=false

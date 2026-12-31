@@ -47,6 +47,40 @@ public class HistoryEditTest {
         assertEquals(99,store.load(TimeRange.preset(TimeRange.Kind.ALL),null).fixes.get(0).session);
         assertEquals(0,HistoryEdit.batches(store).size());
     }
+    @Test public void repeatedImportAndUndoPreserveExistingMileageLabels() throws Exception{
+        var prefs=context.getSharedPreferences("history-edit-tags",Context.MODE_PRIVATE);
+        prefs.edit().clear().commit();
+        try{
+            save(99,START,40,-90);
+            save(99,START+1000,40.00001,-90);
+            save(100,START+20000,41,-90);
+            String existing="trip.99."+START,unaffected="trip.100."+(START+20000);
+            prefs.edit().putString(existing,"Business").putString(unaffected,"Personal").commit();
+            var parsed=csv(row(START,40,-90)+row(START+5000,40.0001,-90)+row(START+10000,40.0002,-90));
+            long first=merge(parsed);
+            var repeated=HistoryEdit.preview(store,parsed);
+            assertEquals(0,repeated.added());assertEquals(3,repeated.duplicates());
+            assertEquals(0,HistoryEdit.merge(store,parsed,repeated).batch());
+            assertEquals(2,HistoryEdit.previewDelete(store,null,null,first).count());
+            String imported="trip."+START+"."+(START+5000),note="journal."+imported+".note";
+            prefs.edit().putString(imported,"Business").putString(note,"Private synthetic note").commit();
+            HistoryEdit.delete(store,HistoryEdit.previewDelete(store,null,null,first),prefs);
+            assertEquals(3,count());
+            // Simulate process death after the database transaction but before
+            // metadata cleanup; the pending key survives database reopen.
+            store.close();store=new TrackStore(context,DB);
+            assertTrue(HistoryEdit.drainMetadata(store,prefs));
+            assertFalse(prefs.contains(imported));assertFalse(prefs.contains(note));
+            assertEquals("Business",prefs.getString(existing,""));assertEquals("Personal",prefs.getString(unaffected,""));
+            long again=merge(parsed);
+            assertFalse(prefs.contains(imported)); // no stale label on reimport
+            HistoryEdit.delete(store,HistoryEdit.previewDelete(store,null,null,again),prefs);
+            HistoryEdit.drainMetadata(store,prefs);
+            HistoryEdit.delete(store,HistoryEdit.previewDelete(store,TimeRange.custom(START,START+1),99L,null),prefs);
+            HistoryEdit.drainMetadata(store,prefs);
+            assertFalse(prefs.contains(existing));assertEquals("Personal",prefs.getString(unaffected,""));
+        }finally{prefs.edit().clear().commit();}
+    }
     @Test public void legacyJsonDuplicateProtectsOwnedRow() throws Exception{
         var p=csv(row(START,40,-90));
         long id=merge(p);
