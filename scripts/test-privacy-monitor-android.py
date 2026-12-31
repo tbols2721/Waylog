@@ -70,7 +70,22 @@ def tap(label,scroll=True):
             sizes=re.findall(r"(\d+)x(\d+)",shell("wm","size"));w,h=map(int,sizes[-1]);shell("input","swipe",str(w//2),str(int(h*.82)),str(w//2),str(int(h*.42)),"400")
         time.sleep(.5)
     diagnostic();raise AssertionError("Missing enabled visible control "+label)
-def launch(): shell("am","start","-W","-n",ACTIVITY)
+def resume_task(): shell("am","start","-W","-n",ACTIVITY)
+def launch():
+    # Starting the launcher component without CLEAR_TOP may bring the task's
+    # existing detail Activity forward. Use an explicit MainActivity return
+    # before traversing the menu, including after Home and screen lock.
+    shell("am","start","-W","--activity-clear-top","--activity-single-top","-n",ACTIVITY)
+    wait(lambda: find("More options") is not None,20)
+def short_cleared_controls():
+    tree=view()
+    controls={n.get("text"): n.get("enabled") for n in tree.iter("node")}
+    names=("Stop observation","Save aggregate report on this phone","Clear session observations")
+    if all(name in controls for name in names):
+        return all(controls[name]=="false" for name in names)
+    sizes=re.findall(r"(\d+)x(\d+)",shell("wm","size"));w,h=map(int,sizes[-1])
+    shell("input","swipe",str(w//2),str(int(h*.82)),str(w//2),str(int(h*.42)),"400")
+    return False
 def running(): return bool(re.search(r"ServiceRecord\{[^\n]+PrivacyMonitorService",shell("dumpsys","activity","services",PACKAGE)))
 def open_monitor():
     tap("More options");tap("Spatial & safety");tap("Privacy monitor")
@@ -136,6 +151,12 @@ try:
     wait(lambda:status_contains("Visible session · 2-minute limit"),25)
     shell("input","keyevent","3");time.sleep(2)
     assert not running(),"Visible mode must not leave a service behind"
+    # Resume the same detail Activity, not a newly initialized monitor, to
+    # prove that its previous in-memory session was actually discarded.
+    resume_task()
+    wait(lambda:status_contains("Visible session cleared when the screen left"),20)
+    wait(short_cleared_controls,20)
+    print("PASS: short session observations discarded on Home; Stop/Save/Clear disabled",flush=True)
     launch();open_monitor()
     continuous()
     shell("input","keyevent","3");assert running()
