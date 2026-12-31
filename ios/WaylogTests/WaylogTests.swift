@@ -14,7 +14,7 @@ final class WaylogTests:XCTestCase {
             Point(sessionId:s,timestampMs:base+t,latitude:lat,longitude:0)
         }
         let lab=Place(name:"Quartz",point:p(0),radius:20,privacy:0,reminder:0)
-        let hidden=Place(name:"Hidden",point:p(0,13),radius:20,privacy:1,reminder:0)
+        let hidden=HomePlace(address:"Synthetic street",latitude:13,longitude:0).place
         try await db.append([p(-120_000_000_000),p(0),p(5000),p(10000,13),p(15000),p(85000),p(90000,12,2),p(95000,12,2)])
         let prior=try await db.recordedDate(before:Date(ms:base))
         XCTAssertEqual(prior?.ms,base-120_000_000_000)
@@ -22,13 +22,44 @@ final class WaylogTests:XCTestCase {
         XCTAssertEqual(r.samples,6);XCTAssertEqual(r.breaks,3);XCTAssertEqual(r.seconds,10)
         XCTAssertEqual(r.visits.count,1);XCTAssertEqual(r.visits.first?.episodes,4)
         XCTAssertEqual(r.visits.first?.seconds,10);XCTAssertEqual(r.activities["Stationary"],2)
-        XCTAssertTrue(r.matches("quARtz"));XCTAssertTrue(r.matches("Stationary"));XCTAssertFalse(r.matches("hidden"))
+        XCTAssertTrue(r.matches("quARtz"));XCTAssertTrue(r.matches("Stationary"));XCTAssertFalse(r.matches("home"));XCTAssertFalse(r.matches("Synthetic street"))
         var c=Calendar(identifier:.gregorian);c.timeZone=TimeZone(identifier:"America/Chicago")!
         for (month,day,hours) in [(3,10,23),(11,3,25)] {
             let d=c.date(from:.init(year:2024,month:month,day:day))!,w=ObservedDay.range(d,calendar:c)
             XCTAssertEqual(w.end.timeIntervalSince(w.start),Double(hours*3600))
         }
     }
+    func testHomeIsDeviceLocalAndPrivacyUsesExistingRouteRules() throws {
+        // Only the disposable CI simulator's keychain and fictional coordinates.
+        try HomePlace.save(nil)
+        defer {try? HomePlace.save(nil)}
+        var home=HomePlace(address:"123 Synthetic Test Street",latitude:0,longitude:0)
+        XCTAssertTrue(home.valid)
+        XCTAssertEqual(home.privacy,1)
+        try HomePlace.save(home)
+        XCTAssertEqual(try HomePlace.load()?.address,home.address)
+        let rows=[p(0,0),p(60,0.01)]
+        let exported=try JSONEncoder().encode(RouteFile(rows,places:[home.place]))
+        XCTAssertEqual(try RouteFile.read(exported).count,1)
+        XCTAssertFalse(String(decoding:exported,as:UTF8.self).contains(home.address))
+        var policy=RecordingFixPolicy()
+        policy.start(session:p(0,0).timestampMs)
+        _=try accepted(policy.decide(fix(0,0),authorization:.authorizedWhenInUse,
+                                     accuracy:.fullAccuracy,interval:5,places:[home.place]))
+        home.privacy=2;home.address="Edited Synthetic Street"
+        try HomePlace.save(home)
+        XCTAssertEqual(try HomePlace.load()?.privacy,2)
+        guard case .privateZone=policy.decide(fix(1,0),authorization:.authorizedWhenInUse,
+                                               accuracy:.fullAccuracy,interval:5,places:[home.place]) else {
+            XCTFail("Explicit Do not record should block a home fix");return
+        }
+        home.latitude=91
+        XCTAssertFalse(home.valid)
+        XCTAssertThrowsError(try HomePlace.save(home))
+        try HomePlace.save(nil)
+        XCTAssertNil(try HomePlace.load())
+    }
+
     func testMeasurementUnitsPresentSIWithoutChangingValues() {
         let defaults=UserDefaults(suiteName:"WaylogUnitsTests")!
         defer {defaults.removePersistentDomain(forName:"WaylogUnitsTests")}

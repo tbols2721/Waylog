@@ -121,22 +121,25 @@ struct DayExplorerView: View {
         .task(id:day) {
             summary=nil;error=false
             do {
-                let r=try await log.database.readDay(ObservedDay.range(day),places:log.places)
+                let safe=try log.exportPlaces() // Fail closed if the device-local Home settings are unavailable.
+                let r=try await log.database.readDay(ObservedDay.range(day),places:safe)
                 try Task.checkCancellation();summary=r
             } catch {if !Task.isCancelled {self.error=true}}
         }
         .sheet(item:$search){ q in
-            NavigationStack { DayMatches(query:q.term,places:log.places,store:log.database) { result in
+            NavigationStack { DayMatches(query:q.term,places:q.places,store:log.database) { result in
                 day=result;search=nil
             }.toolbar { Button("Done"){search=nil} } }
         }
     }
     private func find() {
         let t=term.trimmingCharacters(in:.whitespacesAndNewlines)
-        if !t.isEmpty {search=DayQuery(term:t)}
+        guard !t.isEmpty else {return}
+        do {search=DayQuery(term:t,places:try log.exportPlaces())}
+        catch {summary=nil;error=true;log.problem="Home privacy settings are unavailable. Reopen Waylog."}
     }
 }
-private struct DayQuery:Identifiable {let id=UUID();let term:String}
+private struct DayQuery:Identifiable {let id=UUID();let term:String;let places:[Place]}
 private struct DayMatches:View {
     let query:String,places:[Place],store:RouteLog,choose:(Date)->Void
     @State private var before=Date.distantFuture

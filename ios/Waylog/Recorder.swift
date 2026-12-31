@@ -76,6 +76,19 @@ final class Recorder: NSObject,ObservableObject,@preconcurrency CLLocationManage
     @Published var latest: Point?
     @Published var guide: Direction?
     @Published var places=[Place]() {didSet {store("places",places);inside.removeAll()}}
+    @Published private(set) var home:HomePlace?
+    @Published private(set) var homeUnavailable=false
+    var allPlaces:[Place] {(home.map{[$0.place]} ?? [])+places}
+    func exportPlaces() throws -> [Place] {
+        guard !homeUnavailable else {throw LogError.storage}
+        return allPlaces
+    }
+    func setHome(_ value:HomePlace?) throws {
+        try HomePlace.save(value)
+        home=value;homeUnavailable=false
+        inside.removeAll()
+        if !recording {load(range)}
+    }
     @Published var gates=[Gate]() {didSet {store("gates",gates)}}
     @Published var interval=5 {didSet{UserDefaults.standard.set(interval,forKey:"interval");if recording {batteryEnd();batteryStart()}}}
     @Published var countSteps=false {didSet{UserDefaults.standard.set(countSteps,forKey:"walk");pedometer()}}
@@ -110,6 +123,7 @@ final class Recorder: NSObject,ObservableObject,@preconcurrency CLLocationManage
         manager.pausesLocationUpdatesAutomatically=false
         manager.showsBackgroundLocationIndicator=true
         places=read("places") ?? []
+        do {home=try HomePlace.load()} catch {homeUnavailable=true}
         gates=read("gates") ?? []
         countSteps=defaults.bool(forKey:"walk")
         interval=min(300,max(1,defaults.object(forKey:"interval") as? Int ?? 5))
@@ -126,7 +140,7 @@ final class Recorder: NSObject,ObservableObject,@preconcurrency CLLocationManage
     func load(_ next:Period) {
         range=next;selected=nil;generation+=1;loading=true;late=[]
         readTask?.cancel()
-        let number=generation,locations=places
+        let number=generation,locations=allPlaces
         readTask=Task {
             do {
                 var data=try await database.load(next)
@@ -142,6 +156,7 @@ final class Recorder: NSObject,ObservableObject,@preconcurrency CLLocationManage
     }
     func start() {
         guard !recording else {return}
+        guard !homeUnavailable else {problem="Home privacy settings are unavailable. Reopen Waylog.";return}
         switch manager.authorizationStatus {
         case .notDetermined: pending=true;manager.requestWhenInUseAuthorization()
         case .authorizedWhenInUse,.authorizedAlways:
@@ -180,7 +195,7 @@ final class Recorder: NSObject,ObservableObject,@preconcurrency CLLocationManage
             var point:Point
             let elapsed:TimeInterval
             switch fixPolicy.decide(location,authorization:manager.authorizationStatus,
-                                    accuracy:manager.accuracyAuthorization,interval:interval,places:places) {
+                                    accuracy:manager.accuracyAuthorization,interval:interval,places:allPlaces) {
             case .ignored: continue
             case .notAuthorized: stopForAuthorization();return
             case .privateZone:
