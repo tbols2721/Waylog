@@ -66,3 +66,19 @@ Explore
   the camera clock if needed. Only measured nearby fixes are matched. Clear
   photos, open another set of GPS files or close the tab to forget the photos.
   This timeline never appends photos to your exports or journal.
+
+
+Trip report & map poster
+  Choose Report on a trip, or Explore → Trip report & map poster for the
+  current date range. Preview the privacy-masked abstract route and its
+  visible-only totals before downloading a PNG or one-page PDF. There is
+  no street map, location label, coordinate, absolute timestamp or photo
+  metadata in the resulting image. Map tiles turn off for report creation.
+  By default the first and last fixes of each connected recording segment
+  and all desktop named places are masked. Select a radius of 100–1000 m
+  and add additional private circles. The phone-only Home/privacy definitions
+  are not transferred in ordinary files; use an already-redacted export
+  or add a matching circle. Nearby route shapes can still reveal places.
+  Optionally add a short note and up to four local photos. These are included
+  only when chosen, and visible photo contents may disclose locations.
+  Review the preview first. Both downloads are unencrypted local files.

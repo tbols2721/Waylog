@@ -19,8 +19,14 @@ final class RangePicker {
     private final Ui ui;
     private final TrackerView view;
     private final Consumer<TimeRange> choose;
+    private final String action;
 
     RangePicker(Ui ui, TrackerView view, Consumer<TimeRange> choose) {
+        this(ui,view,choose,"Show route");
+    }
+
+    RangePicker(Ui ui,TrackerView view,Consumer<TimeRange> choose,String action) {
+        this.action=action;
         this.ui = ui;
         this.view = view;
         this.choose = choose;
@@ -40,7 +46,7 @@ final class RangePicker {
         sheet.show();
     }
 
-    private void custom(TimeRange current) {
+    void custom(TimeRange current) {
         Ui.Sheet sheet = ui.new Sheet("Custom range");
         ZoneId zone = ZoneId.systemDefault();
         long from = current.kind == TimeRange.Kind.ALL
@@ -50,7 +56,7 @@ final class RangePicker {
         Endpoint end = new Endpoint(sheet, "Through", to, zone);
         TextView note = ui.text("Includes the final minute. Times in " + zone.getId() + ".", 13, MUTED, false);
         sheet.content.addView(note, ui.row(58));
-        TextView apply = ui.button("Show route", 0, BLUE, WHITE);
+        TextView apply = ui.button(action, 0, BLUE, WHITE);
         apply.setOnClickListener(v -> {
             long first = start.value.toInstant().toEpochMilli();
             long until = end.value.plusMinutes(1).toInstant().toEpochMilli();
