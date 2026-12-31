@@ -56,15 +56,36 @@ def bounds(node):
     x1,y1,x2,y2=coords
     if x2<=x1 or y2<=y1:return None
     return (str((x1+x2)//2),str((y1+y2)//2))
+# The monitor ScrollView extends beneath system navigation on compact
+# displays. UIAutomator can report a clipped, technically visible button there.
+# Never tap such a control until scrolling places it safely in the viewport.
+MONITOR_BUTTONS={"Start 2-minute visible session","Start continuous monitoring",
+                 "Stop observation","Save aggregate report on this phone","Clear session observations"}
+def display_size():
+    sizes=re.findall(r"(\d+)x(\d+)",shell("wm","size"));return tuple(map(int,sizes[-1]))
 def click(node):
     position=bounds(node)
     if position is None:return False
+    if node.get("text") in MONITOR_BUTTONS:
+        _,height=display_size();y=int(position[1])
+        if not height*.12<=y<=height*.85:return False
+    print("Tap:",node.get("text") or node.get("content-desc"),position,flush=True)
     shell("input","tap",*position);time.sleep(.7);return True
 def tap(label,scroll=True):
     for _ in range(12):
         try:
             n=find(label)
-            if n is not None and click(n):return
+            if n is not None:
+                if click(n):return
+                position=bounds(n)
+                if scroll and label in MONITOR_BUTTONS and position is not None:
+                    w,h=display_size();y=int(position[1])
+                    # Slow short movement avoids overshooting the safe center.
+                    if y<h*.12:
+                        shell("input","swipe",str(w//2),str(int(h*.40)),str(w//2),str(int(h*.64)),"500")
+                    else:
+                        shell("input","swipe",str(w//2),str(int(h*.74)),str(w//2),str(int(h*.50)),"500")
+                    time.sleep(.5);continue
         except (ValueError,ET.ParseError,subprocess.CalledProcessError):pass
         if scroll:
             sizes=re.findall(r"(\d+)x(\d+)",shell("wm","size"));w,h=map(int,sizes[-1]);shell("input","swipe",str(w//2),str(int(h*.82)),str(w//2),str(int(h*.42)),"400")
@@ -90,7 +111,10 @@ def running(): return bool(re.search(r"ServiceRecord\{[^\n]+PrivacyMonitorServic
 def open_monitor():
     tap("More options");tap("Spatial & safety");tap("Privacy monitor")
 def continuous():
-    tap("Start continuous monitoring");tap("Start monitoring",False);wait(running,25)
+    tap("Start continuous monitoring")
+    wait(lambda:find("Continuous nearby awareness") is not None,20)
+    tap("Start monitoring",False)
+    wait(running,25)
 # NEVER execute against a physical device or an existing user app.
 assert os.environ.get("CI")=="true"
 assert shell("getprop","ro.kernel.qemu").strip()=="1"
