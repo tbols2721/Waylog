@@ -66,6 +66,7 @@ struct DayExplorerView: View {
         List {
             Section("Browse days") {
                 DatePicker("Jump to date",selection:$day,displayedComponents:.date)
+                    .accessibilityIdentifier("dayExplorerCalendar")
                 ScrollView(.horizontal) {
                     HStack {
                         ForEach(-3...3,id:\.self){ offset in
@@ -87,6 +88,7 @@ struct DayExplorerView: View {
             }
             Section("Search across years") {
                 TextField("Saved place or estimated activity",text:$term)
+                    .accessibilityIdentifier("dayExplorerQuery")
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                     .onSubmit {find()}
                 Button("Find recorded days"){find()}.disabled(term.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
@@ -129,7 +131,7 @@ struct DayExplorerView: View {
         .sheet(item:$search){ q in
             NavigationStack { DayMatches(query:q.term,places:q.places,store:log.database) { result in
                 day=result;search=nil
-            }.toolbar { Button("Done"){search=nil} } }
+            }.toolbar { Button("Done"){search=nil}.accessibilityIdentifier("dayExplorerResultsDone") } }
         }
     }
     private func find() {
@@ -152,7 +154,7 @@ private struct DayMatches:View {
             Section(query) {
                 if loading {ProgressView("Checking recorded days…")}
                 else {
-                    Text(message)
+                    Text(message).accessibilityIdentifier("dayExplorerResultStatus")
                     ForEach(dates,id:\.self){ d in Button(d.formatted(date:.complete,time:.omitted)){choose(d)} }
                     if let more {Button("Search older recorded days"){before=more}}
                 }

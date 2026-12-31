@@ -9,13 +9,15 @@ final class AppearanceUITest: XCTestCase {
         XCTAssertTrue(entry.waitForExistence(timeout:8))
         if !entry.isHittable {app.swipeUp()}
         entry.tap()
-        XCTAssertTrue(app.datePickers["Jump to date"].waitForExistence(timeout:8))
-        let input=app.textFields["Saved place or estimated activity"];input.tap()
+        // SwiftUI exposes its compact date picker as a button on some iOS releases.
+        func element(_ id:String)->XCUIElement {app.descendants(matching:.any).matching(identifier:id).firstMatch}
+        XCTAssertTrue(element("dayExplorerCalendar").waitForExistence(timeout:10))
+        let input=app.textFields["dayExplorerQuery"];XCTAssertTrue(input.waitForExistence(timeout:10));input.tap()
         input.typeText("Quartz\n")
         XCTAssertTrue(app.navigationBars["Matching days"].waitForExistence(timeout:8))
-        let status=app.staticTexts.matching(NSPredicate(format:"label CONTAINS %@", "recorded days checked.")).firstMatch
-        XCTAssertTrue(status.waitForExistence(timeout:12))
-        app.buttons["Done"].tap()
+        let status=element("dayExplorerResultStatus")
+        XCTAssertTrue(status.waitForExistence(timeout:12));XCTAssertTrue(status.label.contains("recorded days checked."))
+        element("dayExplorerResultsDone").tap()
         XCTAssertTrue(app.staticTexts["selectedHistoryDay"].waitForExistence(timeout:8))
     }
 
