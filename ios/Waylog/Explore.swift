@@ -80,6 +80,7 @@ struct ExploreView:View {
                 }
                 if loading {ProgressView("Studying the selected period…")}
                 Section("Movement intelligence") {
+                    NavigationLink("Day explorer"){DayExplorerView(closeMapOverlay:{done()})}
                     NavigationLink("Travel patterns"){movement}
                     NavigationLink("Exploration atlas"){atlas}
                     NavigationLink("Trips · \(info.trips.count)"){trips}

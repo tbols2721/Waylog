@@ -227,3 +227,9 @@ Open **More options → Measurement units** on Android or **Settings → Display
 The release maintainer signs Android locally. The Git-ignored `.waylog-signing/` directory contains the PKCS12 keystore `waylog.p12` with alias `waylog` and a `password` file. Back these up privately. They are never required by GitHub Actions. Builds without this directory produce an unsigned release.
 
 For a new release, update the version in `app/build.gradle` and both targets in the Xcode project. Push to `main` and wait for both CI workflows. From a clean checkout of that commit, run `./scripts/publish-release.sh` with the Android SDK, GitHub CLI, jq and sha256sum installed. The script checks both workflows, builds and verifies the signed Android package, and publishes the APK, iPhone Xcode project, desktop ZIP and SHA-256 checksums to GitHub Releases. The viewer stays local.
+
+### iPhone: browse and search recorded days
+
+Open **Explore → Day explorer**. Select a local date, use the week ribbon, or search recorded days by **saved place name** or **estimated segment activity** (for example, Walking). Each search page checks up to 14 recorded days, skipping empty years with the local database index. Android journal notes are not on the iPhone and are not searched.
+
+The daily view shows samples, distance, connected time, unknown time, estimated segments and observed visits. Private zones, missing intervals and separate sessions do not add dwell. A single sample at a place adds one visit but zero time. Two overlapping places may both count an interval; visits spanning midnight are split. Reading history neither starts recording nor sends it anywhere.

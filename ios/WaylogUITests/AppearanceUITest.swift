@@ -1,6 +1,24 @@
 import XCTest
 
 final class AppearanceUITest: XCTestCase {
+    func testDayExplorerWorksWithoutRecording() {
+        continueAfterFailure=false
+        let app=XCUIApplication();app.launch()
+        app.buttons["Explore"].tap()
+        let entry=app.buttons["Day explorer"]
+        XCTAssertTrue(entry.waitForExistence(timeout:8))
+        if !entry.isHittable {app.swipeUp()}
+        entry.tap()
+        XCTAssertTrue(app.datePickers["Jump to date"].waitForExistence(timeout:8))
+        let input=app.textFields["Saved place or estimated activity"];input.tap()
+        input.typeText("Quartz\n")
+        XCTAssertTrue(app.navigationBars["Matching days"].waitForExistence(timeout:8))
+        let status=app.staticTexts.containing(NSPredicate(format:"label CONTAINS %@", "recorded days checked.")).firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout:12))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.staticTexts["selectedHistoryDay"].waitForExistence(timeout:8))
+    }
+
     func testMeasurementChoiceSurvivesRelaunch() {
         let app=XCUIApplication()
         app.launch()
