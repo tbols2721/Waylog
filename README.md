@@ -140,7 +140,7 @@ Other controls under **Data & privacy** include the following.
 
 ### Importing history
 
-Stop recording before merging a file. Use **Import Waylog JSON**, **Import encrypted day** for a GitHub .wlg file or **Import Google Timeline**. Google imports support common Takeout location records, location-based Timeline objects, semantic segments, dated paths and on-device JSON arrays. Extract ZIP files first. Only recognizable timestamped positions are imported. Summaries without positions cannot reconstruct an exact route. Imports use a nominal 60-second interval for Google positions. Original files are unchanged. Repeated imports skip identical fixes.
+Stop recording before merging a file. Use **Import Waylog JSON**, **Import encrypted day** for a GitHub .wlg file or **Import Google Timeline**. Google imports support common Takeout location records, location-based Timeline objects, semantic segments, dated paths and on-device JSON arrays. Extract ZIP files first. Only recognizable timestamped positions are imported. Summaries without positions cannot reconstruct an exact route. Imports use a nominal 60-second interval for Google positions. Original files are unchanged. Repeated imports skip identical fixes. Android also supports timestamped GPX, KML/KMZ and point CSV with preview, scoped import undo and date/trip GPS deletion. See [route import and deletion](docs/history-import.md).
 
 ## Optional daily GitHub exports
 
