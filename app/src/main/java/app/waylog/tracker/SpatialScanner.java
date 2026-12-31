@@ -56,7 +56,7 @@ final class SpatialScanner {
         thread.start(); worker=new Handler(thread.getLooper()); worker.post(this::setup);
     }
     void stop(boolean discardGeometry) {
-        discard |= discardGeometry;
+        if (discardGeometry) discard = true;
         stopping = true;
         if (worker!=null) worker.post(() -> finish(discard ? "Scan discarded." : "Scan stopped."));
     }

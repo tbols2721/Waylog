@@ -31,7 +31,8 @@ import java.util.Collections;
 
 /** Separate, private, opt-in depth scanning activity. It never starts or joins GPS history. */
 public final class SpatialActivity extends Activity {
-    private static final int CAMERA_REQUEST=412, EXPORT_REQUEST=413;
+    static final int CAMERA_REQUEST=412;
+    private static final int EXPORT_REQUEST=413;
     private Button start, stop, export, discard, viewMode;
     private TextView status;
     private Preview preview;
