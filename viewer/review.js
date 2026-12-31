@@ -44,7 +44,7 @@ function field(parent,label,value='',type='text'){
 }
 function editDialog(title){
   pause();
-  const d=$('editor');d.replaceChildren();
+  const d=$('editor');d.classList.remove('poster-dialog');d.replaceChildren();
   const head=node('div','',d,'dialogTitle');
   node('h2',title,head);
   action(head,'×',()=>d.close(),'close').ariaLabel='Close';
@@ -199,6 +199,7 @@ function tripList(parent){
     const controls=node('div','',panel,'strip');
     action(controls,'Edit',()=>editTrip(j,i));
     action(controls,'Place',()=>setPlace(p));
+    action(controls,'Report',()=>openTripPoster(points.slice(j.a,j.b+1),j));
     const n=comparison.indexOf(j);
     const toggle=action(controls,n<0?'Compare':'Route '+(n+1),()=>{
       if(n<0){if(comparison.length===4) return notice('Select up to four routes.');comparison.push(j)}

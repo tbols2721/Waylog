@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent
 FILES = {"/": "Waylog.html", "/files.js": "files.js", "/review.js": "review.js", "/atlas.js": "atlas.js"}
-for script in ["explore.js", "data/historyEvents.js", *[f"data/world{year}.js"
+for script in ["explore.js", "poster.js", "data/historyEvents.js", *[f"data/world{year}.js"
                for year in (1800, 1900, 1914, 1945, 1960, 2000)]]:
     FILES["/" + script] = script
 

@@ -51,6 +51,7 @@ public final class WaylogApp extends Application {
         power.baseline.resume();
         counters = new HealthCounters(Prefs.prefs(this), getSharedPreferences("health", MODE_PRIVATE));
         store = new TrackStore(this, "waylog.db");
+        exports.execute(()->{try{HistoryEdit.drainMetadata(store,Prefs.prefs(this));}catch(RuntimeException ignored){}});
         IConfigurationProvider maps = Configuration.getInstance();
         maps.setUserAgentValue("Waylog/2.1.0 (" + getPackageName() + ")");
         maps.setOsmdroidBasePath(new File(getCacheDir(), "map"));

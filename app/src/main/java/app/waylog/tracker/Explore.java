@@ -70,9 +70,17 @@ final class Explore {
                     String name=prefs.getString(Journal.key(leg,"name"),"");
                     s.option("Edit trip & notes",name.isEmpty()?"Name, photo, category, activity and boundaries":name,0,false,
                             ()->a.journal.edit(leg,i+1<legs.size()?legs.get(i+1):null,selected));
+                    boolean sharedStart=i>0&&Journal.canJoin(legs.get(i-1),leg);
+                    boolean sharedEnd=i+1<legs.size()&&Journal.canJoin(leg,legs.get(i+1));
+                    s.option("Delete trip GPS points…","Preview this recording segment; shared endpoints retained",0,false,
+                            ()->a.data.history.deleteTrip(leg,sharedStart,sharedEnd));
                 }
                 if (!leg.stop) {
+                    s.line("Activity estimate",true);
+                    s.line(leg.estimate().label()+". "+leg.estimate().reason,false);
                     s.line("Mileage purpose",true);
+                    s.option("Review mileage","Business or personal, vehicle and detailed purpose",0,false,
+                            ()->new MileageInbox(a).review(leg,"Confirm the details of this trip."));
                     for (String tag : new String[]{"Business","Personal","Unclassified"}) {
                         s.option(tag,null,0,tag.equals(prefs.getString(leg.key(),"Unclassified")),
                                 ()->prefs.edit().putString(leg.key(),tag).apply());
@@ -94,6 +102,7 @@ final class Explore {
         s.line("Latest  "+(latest==null?"—":Journey.speed(latest.speed))+
                 "\nAverage  "+Journey.speed(track.duration==0?Double.NaN:track.distance*1000/track.duration)+
                 "\nMaximum  "+Journey.speed(track.count==0?Double.NaN:track.maxSpeed),false);
+        s.option("Mileage inbox","Review suggested purposes and assign vehicles",0,false,()->new MileageInbox(a).open());
         s.option("Mileage report","Tag trips in Timeline, then export business and personal miles as CSV.",0,false,
                 ()->a.createFile(a.range,Exchange.Format.MILEAGE));
         s.line("Calendar totals",true);
@@ -113,7 +122,7 @@ final class Explore {
                 a.changeRange(TimeRange.custom(starts[j],today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()));
             });
         }
-        s.line("Tap a total to see the route. Speed uses GPS or an estimate from consecutive positions when readings are missing or zero despite movement. Trip types are estimates based on travel speed. Stops last at least 3 minutes within 60 m.",false);
+        s.line("Tap a total to see the route. Speed uses GPS or an estimate from consecutive positions when readings are missing or zero despite movement. Trip activity estimates use GPS speed, accuracy, altitude and available step cadence. Review uncertain results; GPS alone cannot distinguish driving from transit. Stops last at least 3 minutes within 60 m.",false);
         CancellationSignal request = new CancellationSignal();
         s.dialog.setOnDismissListener(dialog -> request.cancel());
         s.show();
