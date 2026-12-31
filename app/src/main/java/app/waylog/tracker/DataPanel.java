@@ -16,14 +16,18 @@ final class DataPanel {
     private final MainActivity a;
     private final WaylogApp app;
     private final SharedPreferences prefs;
+    final HistoryPanel history;
     DataPanel(MainActivity activity) {
-        a=activity; app=a.app; prefs=Prefs.prefs(a);
+        a=activity; app=a.app; prefs=Prefs.prefs(a);history=new HistoryPanel(a);
     }
     void options() {
         Ui.Sheet s=a.ui.new Sheet("Data & privacy");
         s.option("Daily GitHub export",prefs.contains(ArchiveJob.TOKEN)?(prefs.contains(ArchiveJob.DAILY_KEY)?"Encrypted · ":"Paused · set passphrase · ")+prefs.getString("repo",""):"Off · private repository only",0,false,this::github);
         s.option("Encrypted backups",prefs.contains(ArchiveJob.TREE)?"Daily backup enabled":"Choose a folder and passphrase",0,false,this::backup);
         s.option("Import Waylog JSON","Merge GPS history and skip duplicates",0,false,()->pick(IMPORT));
+        s.option("Import GPX, KML/KMZ or CSV","Preview date range and duplicate count",0,false,history::options);
+        s.option("Import history & undo","Review supported route-file batches",0,false,history::batches);
+        s.option("Delete selected dates…","Preview count before deleting local GPS fixes",0,false,history::deleteDates);
         s.option("Import Google Timeline","Location records, Timeline paths or semantic segments in JSON",0,false,()->pick(GOOGLE));
         s.option("Import encrypted day","Open a GitHub .wlg file",0,false,()->pick(DAILY));
         s.option("Verify a backup","Check a .waylog file without changing history",0,false,()->pick(VERIFY));
@@ -70,6 +74,7 @@ final class DataPanel {
     }
 
     void result(int code,Uri uri) {
+        if(history.result(code,uri))return;
         if (code==FOLDER) {
             Ui.Sheet s=a.ui.new Sheet("Backup passphrase");
             s.line("Keep this passphrase somewhere safe. A lost passphrase cannot be recovered. Use 12 characters or more.",false);
@@ -115,6 +120,7 @@ final class DataPanel {
             String result;
             try (InputStream in=app.getContentResolver().openInputStream(uri);
                  Reader input=pass==null?new BufferedReader(new InputStreamReader(in,StandardCharsets.UTF_8)):code==DAILY?DailyCipher.reader(in,pass):Vault.decrypt(in,pass)) {
+                if(code!=VERIFY&&!HistoryEdit.drainMetadata(app.store,prefs))throw new IOException();
                 long count=code==GOOGLE?TimelineImport.merge(app.store,input):code==VERIFY?HistoryArchive.verify(input):Exchange.merge(app.store,input,
                         code==RESTORE?new HistoryArchive.Recovery(prefs):null);
                 result=String.format(Locale.getDefault(),code==VERIFY?"Verified %,d GPS points":"Added %,d new GPS points",count);

@@ -58,6 +58,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
         super.onCreate(saved);
         Window window = getWindow();
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false);
+        pendingSmart=saved!=null && saved.getBoolean("pendingSmart");
         app = (WaylogApp) getApplication();
         ui = new Ui(this);
         screen = new TrackerView(ui, this::select, () -> follow = false);
@@ -96,7 +97,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
             if (app.status != Status.OFF) {
                 startService(new Intent(this, TrackingService.class).setAction(TrackingService.STOP));
             } else if (app.exporting) app.message("Wait for the file operation to finish.");
-            else requestTracking();
+            else {pendingSmart=false;requestTracking();}
         });
         screen.status.setOnClickListener(v -> {
             if (app.status == Status.NO_GPS) openSettings(Settings.ACTION_LOCATION_SOURCE_SETTINGS, null);
@@ -138,6 +139,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
     }
 
     @Override protected void onSaveInstanceState(Bundle out) {
+        out.putBoolean("pendingSmart",pendingSmart);
         super.onSaveInstanceState(out);
         out.putString("pendingPhoto",journal.pending);
         out.putString("format",format.name());
@@ -404,6 +406,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if(code==CoachPanel.PERMISSION){guard.afterUnlock(()->new CoachPanel(this).result());return;}
         if (code==Fitness.MOTION || code==Fitness.HEALTH) {
             guard.afterUnlock(()->fitness.result(code));return;
         }
@@ -430,7 +433,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
         select(-1);
         follow = true;
         try {
-            startForegroundService(new Intent(this, TrackingService.class));
+            boolean smart=pendingSmart;
+            pendingSmart=false;
+            if (smart && !TrackingService.canShow(this)) {
+                app.message("Enable GPS recording notifications before arming smart recording.");return;
+            }
+            startForegroundService(new Intent(this, TrackingService.class)
+                    .setAction(smart ? TrackingService.ARM : TrackingService.START));
         } catch (IllegalStateException | SecurityException e) {
             app.message("Couldn’t start tracking. Check GPS permissions and try again.");
         }
@@ -478,6 +487,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
                 Uri uri=data.getData();
                 guard.afterUnlock(()->{
                     if (request==OfflineMap.PICK) offline.install(uri);
+                    else if (request==ReferencePanel.PICK) field.routes.open(uri);
                     else if (request==Journal.PHOTO) journal.photo(uri);
                     else this.data.result(request,uri);
                 });
@@ -492,15 +502,29 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
         pendingExport = null;
     }
 
+    private boolean pendingSmart;
+    private void offerSmart() {
+        if (app.status!=Status.OFF || app.exporting) {app.message("Stop the current operation first.");return;}
+        new AlertDialog.Builder(this).setTitle("Arm smart recording?")
+                .setMessage("Waylog checks your position about every 30 seconds, saving nothing while waiting. " +
+                    "Movement starts a trip; a two-minute rest ends it. Detection can miss short trips. " +
+                    "A visible notification stays on while armed, even with the screen off. " +
+                    "Stop or force-stop ends monitoring. You must arm it again after a restart.")
+                .setPositiveButton("Arm", (d,w)->{pendingSmart=true;requestTracking();})
+                .setNegativeButton("Cancel",null).show();
+    }
+
     private void menu() {
         Ui.Sheet sheet=ui.new Sheet("Waylog");
         sheet.option("Appearance", Appearance.selected(this).title, 0, false, this::appearance);
         sheet.option("Measurement units", Units.current().title, 0, false, this::measurementUnits);
         sheet.option("Explore","Movement, advanced GPS, history and ’80s mode",R.drawable.ic_explore,false,field::show);
+        sheet.option("Smart recording","Arm motion-based trips for this session",R.drawable.ic_record,false,this::offerSmart);
         sheet.option("GPS & battery","Tracking interval, battery use and time left",R.drawable.ic_energy,false,power::show);
         sheet.option("Steps & health","Walking and Health Connect",R.drawable.ic_walk,false,fitness::show);
         sheet.option("Weather","At the selected or latest point",R.drawable.ic_weather,false,weather::show);
         sheet.option("GPS health & storage","GPS gaps, backup status and retention",R.drawable.ic_pulse,false,()->new Health(this).show());
+        sheet.option("Day explorer","Browse dates, search trip notes and review observed visits",R.drawable.ic_timeline,false,()->new DayExplorer(this).open());
         sheet.option("Saved places & visits","Search an area and manage private zones",R.drawable.ic_pin,false,explore::places);
         sheet.option("Data & privacy","GitHub, backups, import and app lock",R.drawable.ic_shield,false,data::options);
         sheet.option("Resume after restart",Prefs.prefs(this).getBoolean("resume",false) ? "On" : "Off",R.drawable.ic_history,false,power::reboot);

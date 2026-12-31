@@ -42,8 +42,12 @@ public final class WaylogApp extends Application {
     int activeSeconds;
     Track.Fix current;
     Guide guidance;
+    long referenceChoice; // main-thread token rejects old picker/save callbacks after newer choices
     boolean counting;
+    boolean smartWaiting;
     boolean inPrivateZone;
+    String fitnessLive="Off · no live sensor data";
+    long fitnessLiveAt;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -52,6 +56,7 @@ public final class WaylogApp extends Application {
         power.baseline.resume();
         counters = new HealthCounters(Prefs.prefs(this), getSharedPreferences("health", MODE_PRIVATE));
         store = new TrackStore(this, "waylog.db");
+        exports.execute(()->{try{HistoryEdit.drainMetadata(store,Prefs.prefs(this));}catch(RuntimeException ignored){}});
         IConfigurationProvider maps = Configuration.getInstance();
         maps.setUserAgentValue("Waylog/2.1.0 (" + getPackageName() + ")");
         maps.setOsmdroidBasePath(new File(getCacheDir(), "map"));
