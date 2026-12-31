@@ -412,8 +412,7 @@ final class TrackerView {
         showPoint(track, selected);
         if (selected >= 0) return;
         if (hasPoints) {
-            String distance = track.distance < 1000 ? Math.round(track.distance) + " m" :
-                    String.format(Locale.getDefault(), "%.2f km", track.distance / 1000);
+            String distance = Journey.distance(track.distance);
             values[0].setText(distance);
             long seconds = track.duration / 1000;
             values[1].setText(seconds >= 3600 ? String.format(Locale.getDefault(),
@@ -452,7 +451,7 @@ final class TrackerView {
             enabled(previous, selected > 0);
             enabled(next, selected < track.fixes.size() - 1);
             stamp.setText(label+(point.steps>=0?" · "+point.steps+" steps":""));
-            String accuracy = Float.isNaN(point.accuracy) ? "" : "   ·   ±" + Math.round(point.accuracy) + " m";
+            String accuracy = Float.isNaN(point.accuracy) ? "" : "   ·   ±" + Units.current().height(point.accuracy);
             coord.setText(ui.activity.getString(R.string.coordinates,
                     format(point.time, "EEE, MMM d, yyyy  ·  z"), accuracy,
                     String.format(Locale.US, "%.5f, %.5f", point.lat, point.lon)+"   ·   "+Journey.speed(point.speed)));
