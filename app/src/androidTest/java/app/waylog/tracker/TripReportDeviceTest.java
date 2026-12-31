@@ -30,6 +30,8 @@ public class TripReportDeviceTest {
 
     @Test public void maskedRouteNeverBridgesHomeAndProducesActualPdfPng() throws Exception {
         Journey.Place home=new Journey.Place("Home",0,.010,150,false,false,"Synthetic address");
+        assertThrows(IllegalArgumentException.class,()->TripReport.model(points(1700000000000L),
+                Collections.singletonList(new Journey.Place("Invalid private zone",Double.NaN,0,50,true)),250));
         var model=TripReport.model(points(1700000000000L),Collections.singletonList(home),250);
         assertEquals(12,model.points().size());assertTrue(model.meters()>0);assertTrue(model.duration()>0);
         boolean seenEast=false;

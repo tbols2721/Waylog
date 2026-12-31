@@ -40,7 +40,11 @@ final class TripReport {
     static Model model(List<Track.Fix> rows,List<Journey.Place> places,int radius) {
         if(rows.size()>MAX_ROWS) throw new IllegalArgumentException("Choose a shorter period (up to 100,000 fixes).");
         ArrayList<Circle> circles=new ArrayList<>();
-        for(Journey.Place p:places) if(p.hidden||p.home()) circles.add(new Circle(p.lat,p.lon,p.radius));
+        for(Journey.Place p:places) if(p.hidden||p.home()){
+            if(!(Math.abs(p.lat)<=90)||!(Math.abs(p.lon)<=180)||p.radius<10||p.radius>100000)
+                throw new IllegalArgumentException("Check saved private zones before preparing a report.");
+            circles.add(new Circle(p.lat,p.lon,p.radius));
+        }
         for(int i=0;i<rows.size();i++){
             Track.Fix p=rows.get(i);
             if(i==0||!Track.joins(rows.get(i-1),p)) circles.add(new Circle(p.lat,p.lon,radius));
