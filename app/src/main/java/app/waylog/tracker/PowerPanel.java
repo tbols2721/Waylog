@@ -487,7 +487,7 @@ final class PowerPanel {
         }
         boolean granted=Build.VERSION.SDK_INT<29 || a.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION)==PackageManager.PERMISSION_GRANTED;
         AlertDialog d=new AlertDialog.Builder(a).setTitle("Resume after restart")
-                .setMessage("Only resume a recording that was running when the phone restarted. This can use battery and record your location while Waylog is closed. "+
+                .setMessage("Only resume a manual recording that was running during an orderly restart. Smart recording, force-stop and abrupt power loss require a new start. This can use battery and record your location while Waylog is closed. "+
                         (granted ? "The tracking notification will show as usual." :
                         "Select Permissions → Location → Allow all the time. Return here to enable this option."))
                 .setNegativeButton("Cancel",null).setPositiveButton(granted?"Enable":"App settings",(dlg,w)->{

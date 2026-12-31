@@ -297,7 +297,7 @@ struct RouteView:View {
         }.padding(.horizontal).padding(.vertical,12)
     }
     func metric(_ value:String,_ title:String)->some View {
-        VStack(spacing:3){Text(value).font(.headline).lineLimit(1).minimumScaleFactor(0.6);Text(title).font(.caption).foregroundStyle(.secondary)}.frame(maxWidth:.infinity)
+        VStack(spacing:3){Text(value).font(.headline).lineLimit(1).minimumScaleFactor(0.6).accessibilityIdentifier("waylogMetric-"+title);Text(title).font(.caption).foregroundStyle(.secondary)}.frame(maxWidth:.infinity)
     }
     func select(_ i:Int){guard log.points.indices.contains(i) else {return};index=Double(i);log.selected=log.points[i];log.follow=false}
     func move(_ p:Point) {

@@ -42,6 +42,7 @@ public final class WaylogApp extends Application {
     Track.Fix current;
     Guide guidance;
     boolean counting;
+    boolean smartWaiting;
     boolean inPrivateZone;
 
     @Override public void onCreate() {
