@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the appearance menu in the disposable CI Android emulator only."""
 import pathlib
+import os
 import re
 import struct
 import subprocess
@@ -51,7 +52,7 @@ def choose(mode):
 
 
 def verify_pref(mode):
-    raw = adb("exec-out", "run-as", PACKAGE, "cat", PREFS)
+    raw = adb("shell", "-T", "run-as", PACKAGE, "cat", PREFS)
     actual = ET.fromstring(raw).find("./string[@name='appearance']")
     assert actual is not None and actual.text == mode.upper(), raw
 
@@ -89,19 +90,27 @@ def restart():
 
 
 # Never run against a physical phone; this job's emulator is isolated.
+assert os.environ.get("CI") == "true", "Run only in CI's fresh disposable emulator"
 assert adb("shell", "getprop", "ro.kernel.qemu").strip() == b"1"
+# Gradle connected tests may uninstall the application when they finish.
+adb("install", "-r", "app/build/outputs/apk/debug/app-debug.apk")
 adb("shell", "am", "force-stop", PACKAGE)
 # Prepare only the CI emulator's own debug app: no map network requests.
-raw = adb("exec-out", "run-as", PACKAGE, "cat", PREFS)
-tree = ET.fromstring(raw)
+adb("shell", "-T", "run-as", PACKAGE, "mkdir", "-p", "shared_prefs")
+try:
+    raw = adb("shell", "-T", "run-as", PACKAGE, "cat", PREFS)
+    tree = ET.fromstring(raw)
+except subprocess.CalledProcessError:
+    tree = ET.Element("map")
 for key in ("offline", "retro", "appearance"):
     for item in list(tree):
         if item.get("name") == key:
             tree.remove(item)
 ET.SubElement(tree, "boolean", name="offline", value="true")
 ET.SubElement(tree, "boolean", name="retro", value="false")
-adb("shell", "run-as", PACKAGE, "sh", "-c", f"'cat > {PREFS}'",
+adb("shell", "-T", "run-as", PACKAGE, "sh", "-c", f"'cat > {PREFS}'",
     data=ET.tostring(tree, encoding="utf-8", xml_declaration=True))
+assert ET.fromstring(adb("shell","-T","run-as",PACKAGE,"cat",PREFS)).find("./boolean[@name='offline']").get("value") == "true"
 try:
     system("no")
     launch()
