@@ -70,6 +70,10 @@ final class Explore {
                     String name=prefs.getString(Journal.key(leg,"name"),"");
                     s.option("Edit trip & notes",name.isEmpty()?"Name, photo, category, activity and boundaries":name,0,false,
                             ()->a.journal.edit(leg,i+1<legs.size()?legs.get(i+1):null,selected));
+                    boolean sharedStart=i>0&&Journal.canJoin(legs.get(i-1),leg);
+                    boolean sharedEnd=i+1<legs.size()&&Journal.canJoin(leg,legs.get(i+1));
+                    s.option("Delete trip GPS points…","Preview this recording segment; shared endpoints retained",0,false,
+                            ()->a.data.history.deleteTrip(leg,sharedStart,sharedEnd));
                 }
                 if (!leg.stop) {
                     s.line("Activity estimate",true);
