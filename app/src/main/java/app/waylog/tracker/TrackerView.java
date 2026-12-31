@@ -63,10 +63,37 @@ final class TrackerView {
         root = ui.stack(true);
         root.setBackgroundColor(WHITE);
         if (Build.VERSION.SDK_INT >= 30) {
+            // In edge-to-edge mode some platform navigation buttons keep the
+            // phone's own appearance even when the app has an override. Only
+            // color their inset with the system surface when app and OS differ.
+            boolean systemDark=Appearance.systemDark(a);
+            int navColor=systemDark?0xff1c2430:Color.WHITE;
+            android.graphics.drawable.ColorDrawable bottom=new android.graphics.drawable.ColorDrawable(navColor);
+            android.graphics.drawable.ColorDrawable left=new android.graphics.drawable.ColorDrawable(navColor);
+            android.graphics.drawable.ColorDrawable right=new android.graphics.drawable.ColorDrawable(navColor);
+            int[] nav=new int[3];
+            Runnable updateNav=()->{
+                int w=root.getWidth(), h=root.getHeight();
+                bottom.setBounds(0,h-nav[2],w,h);
+                left.setBounds(0,0,nav[0],h);
+                right.setBounds(w-nav[1],0,w,h);
+                root.invalidate();
+            };
+            if (systemDark!=ui.dark) {
+                root.getOverlay().add(bottom);
+                root.getOverlay().add(left);
+                root.getOverlay().add(right);
+                root.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->updateNav.run());
+            }
             root.setOnApplyWindowInsetsListener((v, insets) -> {
                 android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
                         | WindowInsets.Type.displayCutout());
                 v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                if (systemDark!=ui.dark) {
+                    android.graphics.Insets navigation=insets.getInsets(WindowInsets.Type.navigationBars());
+                    nav[0]=navigation.left; nav[1]=navigation.right; nav[2]=navigation.bottom;
+                    updateNav.run();
+                }
                 return WindowInsets.CONSUMED;
             });
         }
@@ -119,14 +146,14 @@ final class TrackerView {
         map.setMinZoomLevel(1.0);
         map.getController().setZoom(1.35);
         map.getController().setCenter(new GeoPoint(22.0, 0.0));
-        map.getMapOverlay().setLoadingBackgroundColor(0xffedf3f2);
-        map.getMapOverlay().setLoadingLineColor(0xffdce6e4);
+        map.getMapOverlay().setLoadingBackgroundColor(ui.dark?CLOUD:0xffedf3f2);
+        map.getMapOverlay().setLoadingLineColor(ui.dark?RULE:0xffdce6e4);
         ColorMatrix style = new ColorMatrix();
         style.setSaturation(.65f);
         style.postConcat(new ColorMatrix(new float[] {
                 .82f,0,0,0,46, 0,.82f,0,0,46, 0,0,.82f,0,46, 0,0,0,1,0}));
         map.getMapOverlay().setColorFilter(new ColorMatrixColorFilter(style));
-        overlay = new RouteOverlay(ui.density, select, stopFollowing);
+        overlay = new RouteOverlay(ui, select, stopFollowing);
         map.getOverlays().add(overlay);
         panel.addView(map, MATCH_PARENT, MATCH_PARENT);
 
@@ -348,7 +375,7 @@ final class TrackerView {
     void setStatus(Status state, boolean exporting) {
         boolean active = state != Status.OFF;
         boolean waiting = state == Status.WAITING || state == Status.NO_GPS;
-        int tone = !active ? MUTED : waiting ? (ui.retro?RED:0xff915309) : (ui.retro?GREEN:0xff11733b);
+        int tone = !active ? MUTED : waiting ? (ui.dark?0xffffc078:0xff915309) : (ui.dark?GREEN:0xff11733b);
         dot.setBackground(ui.box(tone, 8));
         status.setTextColor(tone);
         status.setText(switch (state) {

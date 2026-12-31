@@ -6,7 +6,9 @@ import android.widget.*;
 
 public final class HealthPrivacyActivity extends Activity {
     @Override public void onCreate(Bundle state) {
+        Appearance.applyTheme(this);
         super.onCreate(state);
+        boolean dark=Appearance.dark(this);
         ScrollView scroller=new ScrollView(this);
         LinearLayout body=new LinearLayout(this);
         int pad=Math.round(24*getResources().getDisplayMetrics().density);
@@ -22,5 +24,13 @@ public final class HealthPrivacyActivity extends Activity {
         body.addView(text);
         Button button=new Button(this);button.setText("Done");button.setOnClickListener(v->finish());
         body.addView(button);setContentView(scroller);
+        Appearance.bars(this,dark,dark?0xff1c2430:0xffffffff);
+    }
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            boolean dark=Appearance.dark(this);
+            Appearance.bars(this,dark,dark?0xff1c2430:0xffffffff);
+        }
     }
 }

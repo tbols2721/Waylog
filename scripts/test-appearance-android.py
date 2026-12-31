@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Exercise the appearance menu in the disposable CI Android emulator only."""
+import pathlib
+import os
+import re
+import struct
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+PACKAGE = "app.waylog.tracker.debug"
+ACTIVITY = PACKAGE + "/app.waylog.tracker.MainActivity"
+PREFS = "shared_prefs/waylog.xml"
+OUTPUT = pathlib.Path(sys.argv[1])
+OUTPUT.mkdir(parents=True, exist_ok=True)
+
+
+def adb(*args, data=None):
+    return subprocess.run(["adb", *args], input=data, stdout=subprocess.PIPE,
+                          check=True, timeout=30).stdout
+
+
+def launch():
+    adb("shell", "am", "start", "-W", "-n", ACTIVITY)
+
+
+def select(label):
+    for _ in range(10):
+        try:
+            raw = adb("exec-out", "uiautomator", "dump", "/dev/tty")
+            xml = raw[raw.index(b"<?xml"):raw.rfind(b"</hierarchy>")+len(b"</hierarchy>")]
+            for node in ET.fromstring(xml).iter("node"):
+                if label in (node.get("text"), node.get("content-desc")):
+                    x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
+                    adb("shell", "input", "tap", str((x1+x2)//2), str((y1+y2)//2))
+                    time.sleep(0.6)
+                    return
+        except (ValueError, ET.ParseError, subprocess.CalledProcessError):
+            pass
+        time.sleep(0.5)
+    raise AssertionError("Missing appearance control: " + label)
+
+
+def choose(mode):
+    select("More options")
+    select("Appearance")
+    select(mode)
+    # Changing a selection recreates the main activity. Its XML preference
+    # persists on disk, not only in the reconstructed view.
+    time.sleep(2)
+
+
+def verify_pref(mode):
+    raw = adb("shell", "-T", "run-as", PACKAGE, "cat", PREFS)
+    actual = ET.fromstring(raw).find("./string[@name='appearance']")
+    assert actual is not None and actual.text == mode.upper(), raw
+
+
+def assert_surface(dark, filename, system_dark=None):
+    # screencap raw RGBA: header contains width, height, format and optional
+    # color space, followed by pixels. Sample app header near its left edge
+    # rather than the provider-dependent map. The overlay occupies the center.
+    expected = bytes((28, 36, 48) if dark else (255, 255, 255))
+    expected_nav = bytes((28, 36, 48) if (dark if system_dark is None else system_dark) else (255, 255, 255))
+    for _ in range(15):
+        raw = adb("exec-out", "screencap")
+        width, height, fmt = struct.unpack_from("<III", raw)
+        offset = len(raw) - width*height*4
+        assert fmt in (1, 2) and offset in (12, 16), (fmt, offset)
+        region = [raw[offset+4*(y*width+x):offset+4*(y*width+x)+3]
+                  for y in range(int(height*.045), int(height*.13), 5)
+                  for x in range(2, max(3, int(width*.05)), 5)]
+        match = sum(pixel == expected for pixel in region) / len(region)
+        # In mismatch mode, the platform-owned nav icons still follow the OS.
+        # Verify the backdrop at the left edge of the navigation inset.
+        nav_region = [raw[offset+4*(y*width+x):offset+4*(y*width+x)+3]
+                      for y in range(height-10,height-2,2) for x in range(2,max(3,int(width*.04)),2)]
+        nav_match = sum(pixel == expected_nav for pixel in nav_region)/len(nav_region)
+        if match > .5 and nav_match > .5:
+            (OUTPUT / filename).write_bytes(adb("exec-out", "screencap", "-p"))
+            print(f"{filename}: expected surface {expected.hex()} ({match:.0%} matching header, {nav_match:.0%} nav pixels)")
+            return
+        time.sleep(1)
+    raise AssertionError(f"Expected {'dark' if dark else 'light'} surface: {match:.0%}, navigation: {nav_match:.0%}")
+
+
+def system(mode):
+    adb("shell", "cmd", "uimode", "night", mode)
+    time.sleep(1)
+
+
+def restart():
+    adb("shell", "am", "force-stop", PACKAGE)
+    launch()
+
+
+# Never run against a physical phone; this job's emulator is isolated.
+assert os.environ.get("CI") == "true", "Run only in CI's fresh disposable emulator"
+assert adb("shell", "getprop", "ro.kernel.qemu").strip() == b"1"
+# Gradle connected tests may uninstall the application when they finish.
+adb("install", "-r", "app/build/outputs/apk/debug/app-debug.apk")
+adb("shell", "am", "force-stop", PACKAGE)
+# Prepare only the CI emulator's own debug app: no map network requests.
+adb("shell", "-T", "run-as", PACKAGE, "mkdir", "-p", "shared_prefs")
+try:
+    raw = adb("shell", "-T", "run-as", PACKAGE, "cat", PREFS)
+    tree = ET.fromstring(raw)
+except subprocess.CalledProcessError:
+    tree = ET.Element("map")
+for key in ("offline", "retro", "appearance"):
+    for item in list(tree):
+        if item.get("name") == key:
+            tree.remove(item)
+ET.SubElement(tree, "boolean", name="offline", value="true")
+ET.SubElement(tree, "boolean", name="retro", value="false")
+adb("shell", "-T", "run-as", PACKAGE, "sh", "-c", f"'cat > {PREFS}'",
+    data=ET.tostring(tree, encoding="utf-8", xml_declaration=True))
+assert ET.fromstring(adb("shell","-T","run-as",PACKAGE,"cat",PREFS)).find("./boolean[@name='offline']").get("value") == "true"
+try:
+    system("no")
+    launch()
+    assert_surface(False, "android-light.png")
+    choose("Dark")
+    verify_pref("Dark")
+    assert_surface(True, "android-dark.png", system_dark=False)
+    restart()
+    assert_surface(True, "android-dark-relaunch.png", system_dark=False)
+    choose("Light")
+    verify_pref("Light")
+    system("yes")
+    assert_surface(False, "android-explicit-light-system-dark.png", system_dark=True)
+    choose("System")
+    verify_pref("System")
+    assert_surface(True, "android-system-dark.png")
+    system("no")
+    assert_surface(False, "android-system-light.png")
+finally:
+    system("no")
+    adb("shell", "am", "force-stop", PACKAGE)

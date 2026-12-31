@@ -35,7 +35,7 @@ final class RouteOverlay extends Overlay {
     String mode="Route";
     java.util.function.BiConsumer<Double,Double> longPress;
     private final Path[] speeds={new Path(),new Path(),new Path()};
-    private final int[] COLORS={0xff06885a,BLUE,0xffe45c0b};
+    private final int[] COLORS;
     private long lastCount;
     private String projectedMode;
     private int width, height;
@@ -51,8 +51,9 @@ final class RouteOverlay extends Overlay {
         return true;
     }
 
-    RouteOverlay(float density, IntConsumer select, Runnable stopFollowing) {
-        this.dp = density;
+    RouteOverlay(Ui ui, IntConsumer select, Runnable stopFollowing) {
+        this.dp = ui.density;
+        COLORS=ui.dark?new int[]{Ui.GREEN,BLUE,0xffffa85c}:new int[]{0xff06885a,BLUE,0xffe45c0b};
         this.select = select;
         this.stopFollowing = stopFollowing;
         paint.setStrokeCap(Paint.Cap.ROUND);
@@ -168,7 +169,7 @@ final class RouteOverlay extends Overlay {
     private void drawRoute(Canvas canvas, int n) {
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(7.5f * dp);
-        paint.setColor(field!=null && field.a.ui.retro?Ui.RED:0xeeffffff);
+        paint.setColor(field!=null && field.a.ui.retro?Ui.RED:field!=null && field.a.ui.dark?0xff101720:0xeeffffff);
         canvas.drawPath(line, paint);
         paint.setStrokeWidth(4.5f * dp);
         if ("Speed".equals(mode)) {

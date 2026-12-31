@@ -2,4 +2,8 @@
     <style name="AppTheme" parent="LightBarTheme">
         <item name="android:forceDarkAllowed">false</item>
     </style>
+    <style name="DarkTheme" parent="DarkBaseTheme">
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
 </resources>
