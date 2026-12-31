@@ -41,9 +41,11 @@ final class ProgressCoach {
                         java.util.Set<Voice> voices=engine.getVoices();
                         if(voices==null)return;
                         Voice local=voices.stream().filter(v->!v.isNetworkConnectionRequired())
+                                .filter(v->v.getFeatures()==null||!v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))
                                 .filter(v->v.getLocale().getLanguage().equals(Locale.getDefault().getLanguage()))
                                 .sorted(java.util.Comparator.comparing(Voice::getName)).findFirst().orElse(null);
-                        ready=local!=null&&engine.setVoice(local)==TextToSpeech.SUCCESS;
+                        boolean selected=local!=null&&engine.setVoice(local)==TextToSpeech.SUCCESS;
+                        if(request==generation&&speech==engine)ready=selected;
                     }catch(RuntimeException unavailable){ready=false;}
                 });
             }catch(RuntimeException unavailable){speech=null;ready=false;}
