@@ -22,7 +22,7 @@ public final class BootReceiver extends BroadcastReceiver {
                 (Build.VERSION.SDK_INT >= 29 && c.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
                         != PackageManager.PERMISSION_GRANTED)) return;
         if (!c.getSystemService(LocationManager.class).isProviderEnabled(LocationManager.GPS_PROVIDER)) return;
-        try { c.startForegroundService(new Intent(c,TrackingService.class).setAction(TrackingService.START)); }
+        try { c.startForegroundService(new Intent(c,TrackingService.class).setAction(TrackingService.START).putExtra("bootResume",true)); }
         catch (RuntimeException unavailable) { p.edit().putBoolean("active",false).apply(); }
     }
 }
