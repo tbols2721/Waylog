@@ -132,7 +132,7 @@ final class BatteryCard {
 
         @Override protected void onDraw(Canvas canvas) {
             float mid = getWidth() / 2f, r = mid - stroke.getStrokeWidth() / 2 - 1;
-            stroke.setColor(0xffe9ecf2);
+            stroke.setColor(ui.dark?RULE:0xffe9ecf2);
             canvas.drawCircle(mid, mid, r, stroke);
             stroke.setColor(charge <= 15 ? RED : GREEN);
             if (charge > 0)

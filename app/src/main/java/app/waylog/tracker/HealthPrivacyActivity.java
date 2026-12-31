@@ -6,7 +6,10 @@ import android.widget.*;
 
 public final class HealthPrivacyActivity extends Activity {
     @Override public void onCreate(Bundle state) {
+        Appearance.applyTheme(this);
         super.onCreate(state);
+        boolean dark=Appearance.dark(this);
+        Appearance.bars(this,dark,dark?0xff1c2430:0xffffffff);
         ScrollView scroller=new ScrollView(this);
         LinearLayout body=new LinearLayout(this);
         int pad=Math.round(24*getResources().getDisplayMetrics().density);

@@ -31,7 +31,7 @@ final class FieldPanel extends FieldLayers {
                 R.drawable.ic_explore,fog,()->{ fog=!fog; prefs.edit().putBoolean("fog",fog).apply(); redraw(); });
         s.option("Exploration atlas","New areas, challenges and street completion",R.drawable.ic_layers,false,this::discovery);
         s.option("Historical maps","Travel through six eras and explore events",R.drawable.ic_history,era!=null,this::history);
-        s.option("’80s mode",ui.retro?"Neon on · Return to daylight":"Neon routes and a midnight map",
+        s.option("’80s mode",ui.retro?"Neon on · Return to standard appearance":"Neon routes and a midnight map",
                 R.drawable.ic_pulse,ui.retro,()->{prefs.edit().putBoolean("retro",!ui.retro).apply();a.recreate();});
         s.line("Movement intelligence",true);
         s.option("Steps & health","Walking and Health Connect",R.drawable.ic_walk,false,a.fitness::show);

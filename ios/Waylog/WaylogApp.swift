@@ -4,13 +4,24 @@ import UniformTypeIdentifiers
 import CoreMotion
 import Charts
 
+enum Appearance: String, CaseIterable, Hashable {
+    case system, light, dark
+    var title: String { rawValue.capitalized }
+    func scheme(neon: Bool) -> ColorScheme? {
+        if neon { return .dark }
+        switch self { case .system: return nil; case .light: return .light; case .dark: return .dark }
+    }
+}
+
 @main
 struct WaylogApp: App {
     @StateObject private var log=Recorder()
+    @AppStorage("appearance") private var appearance=Appearance.system
+    @AppStorage("neon") private var neon=false
     @Environment(\.scenePhase) private var phase
     var body: some Scene {
         WindowGroup {
-            RouteView().environmentObject(log)
+            RouteView().environmentObject(log).preferredColorScheme(appearance.scheme(neon:neon))
                 .onChange(of:phase) { _,next in
                     if next == .active {
                         if log.range.title=="Today" && log.range != Period.recent() { log.load(.recent()) }
@@ -41,6 +52,7 @@ struct Line:Identifiable {
 }
 struct RouteView:View {
     @EnvironmentObject var log:Recorder
+    @Environment(\.colorScheme) private var colorScheme
     @AppStorage("fog") var fog=false
     @AppStorage("neon") var neon=false
     @AppStorage("imagery") var imagery=false
@@ -59,13 +71,15 @@ struct RouteView:View {
     @State var gateStart:Point?
     @State var focus:Point?
     @State var tilt=false
-    var ink:Color {neon ? .cyan : .blue}
+    var ink:Color {neon ? .cyan : colorScheme == .dark ? Color(red:0.46,green:0.72,blue:1) : .blue}
     var body:some View {
         NavigationStack {
             VStack(spacing:0) {
                 HStack {
                     Label(neon ? "WAYLOG ’85" : "Waylog",systemImage:"point.topleft.down.to.point.bottomright.curvepath")
                         .font(.title.bold()).foregroundStyle(neon ? Color.pink:Color.primary)
+                        .accessibilityIdentifier("waylogTitle")
+                        .accessibilityValue(colorScheme == .dark ? "Dark":"Light")
                     Spacer()
                     Text(log.status).font(.caption.bold()).foregroundStyle(log.recording ? Color.green:Color.secondary)
                     Button {panel = .settings} label:{Image(systemName:"gearshape").padding(8)}.accessibilityLabel("Settings")
@@ -121,7 +135,7 @@ struct RouteView:View {
                 Button("OK"){log.problem=nil}
             } message: {Text(log.problem ?? "")}
         }
-        .tint(ink).preferredColorScheme(neon ? .dark:nil)
+        .tint(ink)
         .onChange(of:log.points.last?.id){_,_ in refresh()}
         .onChange(of:log.range){_,_ in playback=false;index=0;log.follow=true}
         .onChange(of:log.generationShown,initial:true){_,_ in refresh()}
@@ -149,7 +163,7 @@ struct RouteView:View {
             Map(position:$camera) {
                 ForEach(history.lines){line in MapPolyline(coordinates:line.coords).stroke(.orange,lineWidth:1.5)}
                 ForEach(lines) {line in
-                    MapPolyline(coordinates:line.coords).stroke(neon ? Color.pink : Color.white,lineWidth:8)
+                    MapPolyline(coordinates:line.coords).stroke(neon ? Color.pink : colorScheme == .dark ? Color.black : Color.white,lineWidth:8)
                     MapPolyline(coordinates:line.coords).stroke(ink,lineWidth:4)
                 }
                 ForEach(log.gates){g in MapPolyline(coordinates:[g.a.coordinate,g.b.coordinate]).stroke(.orange,lineWidth:4)}

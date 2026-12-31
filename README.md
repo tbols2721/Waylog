@@ -204,6 +204,15 @@ The connected tests require an emulator or test device. They use an isolated tes
 
 The viewer atlas can be rebuilt with `python3 scripts/build-atlas.py /path/to/geojson`. Supply the 1:10m files from [Natural Earth Vector](https://github.com/nvkelso/natural-earth-vector/tree/master/geojson) named admin_1_states_provinces.json, admin_2_counties.json and populated_places_simple.json after removing the ne_10m_ prefix.
 
+## Appearance
+
+Open **More options → Appearance** on Android. On iPhone choose **Settings → Display → Appearance**.
+Choose **System** (default), **Light** or **Dark**. The choice stays on this device across app restarts.
+The existing ’80s neon mode still uses its own dark palette; choosing a standard appearance turns it off.
+Android filters the tile layer locally, dims satellite imagery without inverting it and keeps route controls
+and overlays distinct. Apple's standard map follows its native appearance; satellite imagery retains its
+colors. Appearance changes never alter recording, precision, permissions, privacy zones or export data.
+
 ## CI and releases
 
 [Android CI](.github/workflows/android.yml) runs on pushes to `main`, pull requests and manual dispatch. It runs unit tests, Android lint, debug and unsigned release builds, and database, backup, privacy and GitHub export tests on an Android 15 emulator. A Chrome job checks the local web interface with simulated data. To run it locally with Chrome and Node.js 20 or newer, install playwright-core and run `node scripts/test-viewer.cjs`. Tests do not send GPS files to GitHub. The run saves reports and a debug APK for 14 days. Use the signed release linked above for phone testing and updates.

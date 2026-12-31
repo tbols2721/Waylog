@@ -119,14 +119,14 @@ final class TrackerView {
         map.setMinZoomLevel(1.0);
         map.getController().setZoom(1.35);
         map.getController().setCenter(new GeoPoint(22.0, 0.0));
-        map.getMapOverlay().setLoadingBackgroundColor(0xffedf3f2);
-        map.getMapOverlay().setLoadingLineColor(0xffdce6e4);
+        map.getMapOverlay().setLoadingBackgroundColor(ui.dark?CLOUD:0xffedf3f2);
+        map.getMapOverlay().setLoadingLineColor(ui.dark?RULE:0xffdce6e4);
         ColorMatrix style = new ColorMatrix();
         style.setSaturation(.65f);
         style.postConcat(new ColorMatrix(new float[] {
                 .82f,0,0,0,46, 0,.82f,0,0,46, 0,0,.82f,0,46, 0,0,0,1,0}));
         map.getMapOverlay().setColorFilter(new ColorMatrixColorFilter(style));
-        overlay = new RouteOverlay(ui.density, select, stopFollowing);
+        overlay = new RouteOverlay(ui, select, stopFollowing);
         map.getOverlays().add(overlay);
         panel.addView(map, MATCH_PARENT, MATCH_PARENT);
 
@@ -348,7 +348,7 @@ final class TrackerView {
     void setStatus(Status state, boolean exporting) {
         boolean active = state != Status.OFF;
         boolean waiting = state == Status.WAITING || state == Status.NO_GPS;
-        int tone = !active ? MUTED : waiting ? (ui.retro?RED:0xff915309) : (ui.retro?GREEN:0xff11733b);
+        int tone = !active ? MUTED : waiting ? (ui.dark?0xffffc078:0xff915309) : (ui.dark?GREEN:0xff11733b);
         dot.setBackground(ui.box(tone, 8));
         status.setTextColor(tone);
         status.setText(switch (state) {

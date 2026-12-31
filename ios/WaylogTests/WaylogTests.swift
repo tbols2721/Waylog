@@ -4,6 +4,15 @@ import CryptoKit
 @testable import Waylog
 
 final class WaylogTests:XCTestCase {
+    func testAppearanceResolvesSystemAndNeon() {
+        XCTAssertNil(Appearance.system.scheme(neon:false))
+        XCTAssertEqual(Appearance.light.scheme(neon:false),.light)
+        XCTAssertEqual(Appearance.dark.scheme(neon:false),.dark)
+        XCTAssertEqual(Appearance.light.scheme(neon:true),.dark)
+        XCTAssertEqual(Appearance(rawValue:"dark"),.dark)
+        XCTAssertNil(Appearance(rawValue:"invalid"))
+    }
+
     @MainActor func testPedometerDoesNotStartOnLaunch() async {
         let recorder=Recorder()
         XCTAssertFalse(recorder.recording)

@@ -37,6 +37,8 @@ jobs:
       - name: Build and test Waylog on iPhone
         run: |
           set -o pipefail
+          xcrun simctl bootstatus "$SIMULATOR" -b
+          xcrun simctl ui "$SIMULATOR" appearance light
           xcodebuild -project ios/Waylog.xcodeproj -scheme Waylog -configuration Debug \
             -destination "platform=iOS Simulator,id=$SIMULATOR" -derivedDataPath "$RUNNER_TEMP/Waylog" \
             -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/WaylogTests.xcresult" test
@@ -73,6 +75,12 @@ jobs:
               break
             fi
           done
+          # System mode was restored by the UI test. Exercise the running app's
+          # system appearance change with only the synthetic route.
+          xcrun simctl ui "$SIMULATOR" appearance dark
+          sleep 5
+          xcrun simctl io "$SIMULATOR" screenshot "$RUNNER_TEMP/iPhone-dark.png"
+          xcrun simctl ui "$SIMULATOR" appearance light
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
@@ -80,4 +88,5 @@ jobs:
           path: |
             ${{ runner.temp }}/WaylogTests.xcresult
             ${{ runner.temp }}/iPhone.png
+            ${{ runner.temp }}/iPhone-dark.png
           retention-days: 7
