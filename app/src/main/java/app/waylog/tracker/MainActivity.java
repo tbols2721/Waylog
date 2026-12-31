@@ -34,6 +34,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
     int selected = -1;
     Guard guard;
     DataPanel data;
+    TripReport report;
     OfflineMap offline;
     Journal journal;
     Explore explore;
@@ -70,6 +71,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
         Appearance.bars(this,ui.dark,Ui.WHITE);
         guard=new Guard(this);
         data=new DataPanel(this);
+        report=new TripReport(this);
         journal=new Journal(this);
         if (saved!=null) journal.pending=saved.getString("pendingPhoto");
         offline=new OfflineMap(this);
@@ -474,6 +476,12 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request==TripReport.PDF || request==TripReport.PNG) {
+            Uri uri=result==RESULT_OK&&data!=null?data.getData():null;
+            if(uri==null)report.result(request,null);
+            else guard.afterUnlock(()->report.result(request,uri));
+            return;
+        }
         if (request != SAVE) {
             if (result==RESULT_OK && data!=null && data.getData()!=null) {
                 Uri uri=data.getData();
