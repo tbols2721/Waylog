@@ -92,6 +92,7 @@ struct ExploreView:View {
                     Text("Pick a point on the reference segment. Start tracking near its beginning for ghost mode, or at its end to retrace. Bearings are straight lines and do not account for obstacles.").font(.footnote)
                 }
                 Section("GPS & environment") {
+                    NavigationLink("Offline reference route"){ReferenceScreen(segment:segment)}
                     Button("3D terrain replay"){tilt=true;focus=reference;done()}.disabled(reference==nil)
                     Text("Use the play button on the tilted map. Apple Maps terrain varies by area.").font(.footnote)
                     NavigationLink("Elevation profile"){profile}
