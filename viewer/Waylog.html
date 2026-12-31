@@ -114,6 +114,12 @@ body.retro{--ink:#f9f1ff;--muted:#c4badc;--rule:#514570;--pine:#63f7fc;--mint:#3
 .retro #tiles{filter:invert(1) hue-rotate(174deg) saturate(1.9) brightness(.86)}
 .retro nav button[aria-pressed=true]{color:var(--pine);border-color:var(--pine)}
 .retro .subtitle{color:#ff83c1}
+#editor.poster-dialog{width:850px;max-width:95vw;max-height:93vh;overflow:auto}
+#editor .poster-controls label{grid-template-columns:120px minmax(0,1fr)}
+#editor .poster-preview{display:block;position:static;width:min(100%,610px);height:auto;cursor:default;border:1px solid var(--rule);margin:20px auto 6px}
+#editor .poster-confirm{display:flex;align-items:center;gap:10px}#editor .poster-confirm input{width:auto}
+#editor .poster-photos img{width:82px;height:62px;object-fit:contain}
+#editor .poster-controls details{padding:10px;border:1px solid var(--rule);border-radius:7px}
 </style>
 <header>
 <div><span class="brand"><svg viewBox="0 0 24 24"><path d="M4 19h11c5 0 5-7 0-7H9C4 12 4 5 9 5h11m-4-3 4 3-4 3"/><circle cx="4" cy="19" r="1.6"/></svg>Waylog</span><span class="subtitle">Desktop viewer</span></div>
@@ -179,6 +185,7 @@ body.retro{--ink:#f9f1ff;--muted:#c4badc;--rule:#514570;--pine:#63f7fc;--mint:#3
 <script src="files.js"></script>
 <script src="review.js"></script>
 <script src="explore.js"></script>
+<script src="poster.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), canvas=$('track'), ctx=canvas.getContext('2d'), map=$('map');

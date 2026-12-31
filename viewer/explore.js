@@ -57,13 +57,17 @@ function toggle(parent,label,enabled,fn){
   b.setAttribute('aria-pressed',enabled);
 }
 function exploration(parent){
-  choice(parent,[['map','Map & exploration'],['history','Historical maps & events'],['year','Year in Review'],['heat','3D time heatmap'],['photos','Photo timeline']],view,v=>{
+  choice(parent,[['map','Map & exploration'],['history','Historical maps & events'],['year','Year in Review'],['heat','3D time heatmap'],['photos','Photo timeline'],['poster','Trip report & map poster']],view,v=>{
     if(yearFrame) pause();view=v;renderReport();
   }).ariaLabel='Explore features';
   if(!points.length) return node('p','Select a period with recorded points.',parent);
   if(view==='history') return historyPanel(parent);
   if(view==='year') return reports(parent);
   if(view==='photos') return photoTimeline(parent);
+  if(view==='poster'){
+    node('p','Build a local privacy-masked route poster or PDF from the selected period.',parent);
+    return action(parent,'Preview trip report',()=>openTripPoster(points.slice()),'jump');
+  }
   if(view==='heat'){
     node('h3','Where you spent time',parent);
     node('p','Rotate the chart and choose a column to jump to its first recorded stop or movement. Gaps are excluded.',parent);
