@@ -17,7 +17,7 @@ import java.util.List;
 
 /** Generates an offline abstract route, never a screenshot of the online map. */
 final class TripReport {
-    static final int PDF=78, PNG=79;
+    static final int PDF=180, PNG=181;
     private static final int WIDTH=1530,HEIGHT=1980;
     private static final int MAX_ROWS=100_000,MAX_CIRCLES=600;
     private final MainActivity a;
