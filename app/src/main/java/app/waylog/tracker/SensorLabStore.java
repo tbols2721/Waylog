@@ -51,7 +51,7 @@ final class SensorLabStore {
         SensorArchive.ReadResult first;
         try(InputStream in=new FileInputStream(f)){first=SensorArchive.read(in,null,k,id(f));}
         if(first.chunks==0)throw new IOException("No complete authenticated samples");
-        if(first.truncated&&f.getName().endsWith(".wls"))throw new IOException("Saved session truncated");
+        if((first.truncated||!first.complete)&&f.getName().endsWith(".wls"))throw new IOException("Saved session missing authenticated final marker");
         try(InputStream in=new FileInputStream(f)){SensorArchive.read(in,target,k,id(f));}
         if(f.getName().endsWith(".partial"))target.write("{\"kind\":\"recovery\",\"warning\":\"Interrupted archive; only authenticated complete chunks exported. Final counts may be unavailable.\"}\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }

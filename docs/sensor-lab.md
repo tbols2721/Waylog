@@ -37,6 +37,8 @@ its data; to free space deliberately export/delete older sessions. If the
 process is killed, authenticated complete chunks remain in an interrupted
 archive. The last unflushed chunk or incomplete tail may be missing. Export
 only recovers authenticated complete chunks and adds an interruption warning.
+A completed archive must contain a final authenticated chunk with the summary;
+truncation at a chunk boundary or data after that marker is rejected.
 Keystore loss may make archives unreadable. The key is not included in backups.
 
 Export is deliberate via the Android document picker. JSONL export is

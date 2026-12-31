@@ -20,7 +20,7 @@ public class SensorArchiveTest {
         byte[] sealed=fixture();assertFalse(new String(sealed,StandardCharsets.UTF_8).contains("1234567890123"));
         ByteArrayOutputStream out=new ByteArrayOutputStream();
         SensorArchive.ReadResult read=SensorArchive.read(new ByteArrayInputStream(sealed),out,KEY,"fixture");
-        assertEquals(3,read.chunks);assertFalse(read.truncated);
+        assertEquals(3,read.chunks);assertFalse(read.truncated);assertTrue(read.complete);
         assertEquals("{\"kind\":\"session\"}\n{\"kind\":\"sample\",\"eventElapsedRealtimeNs\":1234567890123,\"values\":[1.25,-9.81,0]}\n{\"kind\":\"summary\",\"sampleCount\":1}\n",out.toString("UTF-8"));
     }
     @Test public void tamperingAndWrongSessionIdFailAuthentication()throws Exception{
@@ -31,7 +31,19 @@ public class SensorArchiveTest {
     @Test public void interruptedTailExportsOnlyCompleteAuthenticatedChunks()throws Exception{
         byte[] sealed=fixture();ByteArrayOutputStream out=new ByteArrayOutputStream();
         SensorArchive.ReadResult r=SensorArchive.read(new ByteArrayInputStream(java.util.Arrays.copyOf(sealed,sealed.length-8)),out,KEY,"fixture");
-        assertTrue(r.truncated);assertEquals(2,r.chunks);assertFalse(out.toString("UTF-8").contains("summary"));
+        assertTrue(r.truncated);assertFalse(r.complete);assertEquals(2,r.chunks);assertFalse(out.toString("UTF-8").contains("summary"));
+    }
+    @Test public void exactBoundaryTruncationAndTrailingDataDetected()throws Exception{
+        ByteArrayOutputStream file=new ByteArrayOutputStream();
+        int prior;
+        try(SensorArchive.Writer w=new SensorArchive.Writer(file,KEY,"fixture",SensorArchive.SESSION_LIMIT)){
+            assertTrue(w.line("header",false));w.flushChunk();prior=file.size();
+            assertTrue(w.line("summary",true));
+        }
+        byte[] bytes=file.toByteArray();
+        SensorArchive.ReadResult missing=SensorArchive.read(new ByteArrayInputStream(java.util.Arrays.copyOf(bytes,prior)),null,KEY,"fixture");
+        assertFalse(missing.truncated);assertFalse(missing.complete);
+        try{SensorArchive.read(new ByteArrayInputStream(java.util.Arrays.copyOf(bytes,bytes.length+1)),null,KEY,"fixture");fail();}catch(IOException expected){}
     }
     @Test public void quotaReservesFinalSummaryAndNeverExceedsBudget()throws Exception{
         long budget=SensorArchive.CHUNK*3L;ByteArrayOutputStream out=new ByteArrayOutputStream();
