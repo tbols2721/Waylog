@@ -49,9 +49,9 @@ final class TerrainPanel {
         play=sheet.action("Play flyover",()->{ if (playing) stop();else start(); });
         sheet.line("Drag to rotate. A 30-second pass follows the selected continuous segment. Relief is exaggerated.",false);
         if (route.valid>0) {
-            sheet.line("GPS elevation  ·  "+Math.round(route.low)+" – "+Math.round(route.high)+" m",true);
-            sheet.line(String.format(Locale.getDefault(),"↑ %.0f m gained   ↓ %.0f m lost\nSteepest sampled grades   +%.1f%%   %.1f%%",
-                    route.gain,route.loss,route.up,route.down),false);
+            sheet.line("GPS elevation  ·  "+Units.current().height(route.low)+" – "+Units.current().height(route.high),true);
+            sheet.line(String.format(Locale.getDefault(),"↑ %s gained   ↓ %s lost\nSteepest sampled grades   +%.1f%%   %.1f%%",
+                    Units.current().height(route.gain),Units.current().height(route.loss),route.up,route.down),false);
             sheet.line("GPS heights can be noisy. Changes under 3 m are ignored for totals. Grades need at least 20 m between height changes.",false);
         } else sheet.line("No GPS altitude for this segment. The path starts flat. Load terrain to see ground relief.",false);
         if (!Prefs.prefs(a).getBoolean("offline",false)) {
@@ -109,7 +109,7 @@ final class TerrainPanel {
     private void update(int value) {
         int i=route.index(value/1000.0);
         scene.cursor=i;scene.invalidate();
-        String h=Double.isFinite(route.h[i])?" · "+Math.round(route.h[i])+" m GPS":"";
+        String h=Double.isFinite(route.h[i])?" · "+Units.current().height(route.h[i])+" GPS":"";
         String text=Journey.duration(route.elapsed[i])+" · "+Journey.distance(route.meters[i])+h;
         caption.setText(text);
     }

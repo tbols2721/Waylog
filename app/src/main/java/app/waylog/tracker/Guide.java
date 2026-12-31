@@ -42,6 +42,9 @@ final class Guide {
         live=p;
         if (mode==Mode.GHOST) race(p); else returnPath(p);
     }
+    void refreshUnits() {
+        if (live!=null) {if (mode==Mode.GHOST) race(live); else returnPath(live);}
+    }
     private void race(Fix p) {
         Fix start=path.get(0);
         double dist=Track.meters(start,p);
