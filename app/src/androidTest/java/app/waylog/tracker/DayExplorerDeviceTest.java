@@ -30,7 +30,7 @@ public class DayExplorerDeviceTest {
             long past=START-5L*365*86400000;
             store.save(1,fix(past,0));store.save(2,fix(START,.01));
             store.save(2,fix(START+5000,0));store.save(2,fix(START+10000,.01));
-            List<Journey.Place> all=Arrays.asList(new Journey.Place("Zone",0,0,25,true),
+            List<Journey.Place> all=Arrays.asList(new Journey.Place("Home",0,0,25,true,false,"Synthetic street"),
                     new Journey.Place("Garden",.01,0,25,false));
             assertEquals(Long.valueOf(past),DayHistory.previousStamp(store,START,signal));
             assertNull(DayHistory.previousStamp(store,past,signal));
@@ -50,8 +50,8 @@ public class DayExplorerDeviceTest {
         String old=prefs.getString(key,null);boolean offline=prefs.getBoolean("offline",false);
         prefs.edit().putBoolean("offline",true).putString(key,"Synthetic Quartz Walk").commit();
         WaylogApp app=(WaylogApp)c.getApplicationContext();
+        Track.Fix inserted=app.store.save(723,fix(START,11));
         try {
-            app.store.save(723,fix(START,11));
             try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(
                     new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) {
                 scenario.onActivity(a->a.screen.more.performClick());tap("Day explorer");find("Jump to date");
@@ -69,7 +69,7 @@ public class DayExplorerDeviceTest {
                 find("View day on map");scenario.onActivity(a->assertEquals(WaylogApp.Status.OFF,a.app.status));
             }
         } finally {
-            app.store.delete(TimeRange.custom(START,START+1));
+            app.store.getWritableDatabase().delete("fixes","id=? AND session=?",new String[]{Long.toString(inserted.id),"723"});
             prefs.edit().putString(key,old).putBoolean("offline",offline).commit();
         }
     }

@@ -27,8 +27,8 @@ final class DayExplorer {
                 a.app.main.post(()->{if(!cancel.isCanceled() && sheet.dialog.isShowing() && a.guard.visible())display.accept(result);});
             } catch(OperationCanceledException ignored) {
                 // Navigation or the history lock dismissed the view.
-            } catch(android.database.sqlite.SQLiteException failure) {
-                a.app.main.post(()->{if(sheet.dialog.isShowing() && a.guard.visible())status.setText("Could not read local history. Close and retry.");});
+            } catch(android.database.sqlite.SQLiteException | IllegalStateException failure) {
+                a.app.main.post(()->{if(sheet.dialog.isShowing() && a.guard.visible())status.setText("Could not read local history or privacy settings. Check saved places, then retry.");});
             }
         });
     }
