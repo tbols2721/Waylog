@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Disposable emulator only: visible progress settings, Bluetooth refusal, persistence."""
-import os,re,subprocess,time,xml.etree.ElementTree as ET
+import os,re,struct,subprocess,time,xml.etree.ElementTree as ET
 PACKAGE="app.waylog.tracker.debug"
 ACTIVITY=PACKAGE+"/app.waylog.tracker.MainActivity"
 def adb(*args):
@@ -23,7 +23,9 @@ def select(label,scroll=False):
                 x1,y1,x2,y2=map(int,re.findall(r"\d+",node.get("bounds")))
                 adb("shell","input","tap",str((x1+x2)//2),str((y1+y2)//2));time.sleep(.5);return
         except (ValueError,ET.ParseError,subprocess.CalledProcessError):pass
-        if scroll:adb("shell","input","swipe","250","600","250","300","400")
+        if scroll:
+            width,height,_=struct.unpack_from("<III",adb("exec-out","screencap"))
+            adb("shell","input","swipe",str(width//2),str(int(height*.82)),str(width//2),str(int(height*.42)),"400")
         time.sleep(.5)
     raise AssertionError("Missing "+label)
 def panel():

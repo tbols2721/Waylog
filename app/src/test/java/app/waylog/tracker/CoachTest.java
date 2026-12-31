@@ -39,6 +39,10 @@ public class CoachTest {
         assertEquals(-1,FitnessPackets.heart(new byte[]{1,82}));
         assertEquals(-1,FitnessPackets.heart(new byte[]{0,0}));
         assertEquals(-1,FitnessPackets.heart(null));
+        assertEquals(-1,FitnessPackets.heart(new byte[]{16,80,1}));
+        assertEquals(-1,FitnessPackets.heart(new byte[]{8,80}));
+        assertEquals(80,FitnessPackets.heart(new byte[]{16,80,1,0}));
+        assertEquals(80,FitnessPackets.heart(new byte[]{8,80,1,0}));
     }
     private byte[] csc(long wheel,int wt,int crank,int ct) {
         return new byte[]{3,(byte)wheel,(byte)(wheel>>8),(byte)(wheel>>16),(byte)(wheel>>24),
