@@ -1,0 +1,152 @@
+name: Waylog release
+
+on:
+  workflow_run:
+    workflows: [Android CI, iPhone CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+# The later of the two CI completions can publish. Serialize competing completions.
+concurrency:
+  group: waylog-release
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-24.04
+    outputs:
+      ready: ${{ steps.gate.outputs.ready }}
+      commit: ${{ steps.gate.outputs.commit }}
+      android: ${{ steps.gate.outputs.android }}
+      version: ${{ steps.gate.outputs.version }}
+      code: ${{ steps.gate.outputs.code }}
+      previous: ${{ steps.gate.outputs.previous }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+      - id: gate
+        name: Require exact current main and two successful push workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          commit=$(git rev-parse HEAD)
+          echo "ready=false" >> "$GITHUB_OUTPUT"
+          if [[ "$(gh api "repos/$REPO/commits/main" --jq .sha)" != "$commit" ]]; then
+            echo "Superseded main commit; no release."
+            exit 0
+          fi
+          for workflow in android ios; do
+            run=$(gh api --method GET "repos/$REPO/actions/workflows/$workflow.yml/runs" \
+              -f branch=main -f event=push -f head_sha="$commit" -F per_page=1 \
+              --jq '.workflow_runs[0] | [.id, .status, .conclusion] | @tsv')
+            IFS=$'\t' read -r id status result <<< "$run"
+            if [[ ! "$id" =~ ^[0-9]+$ || "$status" != completed || "$result" != success ]]; then
+              echo "$workflow CI has not passed this exact commit; no release."
+              exit 0
+            fi
+            if [[ "$workflow" == android ]]; then android=$id; fi
+          done
+          previous=$(gh api "repos/$REPO/releases/latest" --jq .tag_name)
+          info=$(python3 scripts/release-metadata.py "$previous")
+          printf '%s\n' "$info" >> "$GITHUB_OUTPUT"
+          if ! grep -qx 'newer=true' <<< "$info"; then
+            echo "Version already published; no release."
+            exit 0
+          fi
+          tag="v$(sed -n 's/^version=//p' <<< "$info")"
+          set +e
+          git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null
+          rc=$?
+          set -e
+          [[ "$rc" == 2 ]] || { echo "Release tag already exists or lookup failed"; exit 1; }
+          printf 'ready=true\ncommit=%s\nandroid=%s\nprevious=%s\n' "$commit" "$android" "$previous" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: gate
+    if: needs.gate.outputs.ready == 'true'
+    runs-on: ubuntu-24.04
+    environment: waylog-release
+    permissions:
+      contents: write
+      actions: read
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      COMMIT: ${{ needs.gate.outputs.commit }}
+      ANDROID_RUN: ${{ needs.gate.outputs.android }}
+      VERSION: ${{ needs.gate.outputs.version }}
+      CODE: ${{ needs.gate.outputs.code }}
+      PREVIOUS: ${{ needs.gate.outputs.previous }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.gate.outputs.commit }}
+          persist-credentials: false
+      - name: Retrieve exact tested unsigned APK and previous signed release
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/candidate" "$RUNNER_TEMP/previous" build/distribution
+          gh run download "$ANDROID_RUN" --repo "$REPO" -n waylog-unsigned-release -D "$RUNNER_TEMP/candidate"
+          gh release download "$PREVIOUS" --repo "$REPO" -p Waylog.apk -D "$RUNNER_TEMP/previous"
+          scripts/verify-release-apk.sh "$RUNNER_TEMP/previous/Waylog.apk" "$RUNNER_TEMP/candidate/app-release-unsigned.apk" "$VERSION" "$CODE" unsigned
+      - name: Sign with the existing production key and verify compatibility
+        env:
+          WAYLOG_KEYSTORE_B64: ${{ secrets.WAYLOG_RELEASE_KEYSTORE_B64 }}
+          WAYLOG_KEY_PASSWORD: ${{ secrets.WAYLOG_RELEASE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [[ -n "$WAYLOG_KEYSTORE_B64" && -n "$WAYLOG_KEY_PASSWORD" ]] || {
+            echo "::error::Waylog signing secrets are not configured; no APK was published."
+            exit 1
+          }
+          umask 077
+          key=$(mktemp "$RUNNER_TEMP/waylog.XXXXXX.p12")
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$WAYLOG_KEYSTORE_B64" | base64 --decode > "$key"
+          unset WAYLOG_KEYSTORE_B64
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$key" --ks-key-alias waylog \
+            --ks-pass env:WAYLOG_KEY_PASSWORD --key-pass env:WAYLOG_KEY_PASSWORD \
+            --out build/distribution/Waylog.apk "$RUNNER_TEMP/candidate/app-release-unsigned.apk"
+          unset WAYLOG_KEY_PASSWORD
+          scripts/verify-release-apk.sh "$RUNNER_TEMP/previous/Waylog.apk" build/distribution/Waylog.apk "$VERSION" "$CODE" signed
+      - name: Package source-matched iPhone and desktop downloads
+        run: |
+          set -euo pipefail
+          git archive --format=zip --prefix=Waylog-viewer/ --output=build/distribution/Waylog-viewer.zip "$COMMIT:viewer"
+          git archive --format=zip --prefix=Waylog-iPhone/ --output=build/distribution/Waylog-iPhone.zip "$COMMIT" ios viewer/data viewer/README.txt examples/simulated-route.json
+          cd build/distribution
+          for f in Waylog.apk Waylog-iPhone.zip Waylog-viewer.zip; do sha256sum "$f" > "$f.sha256"; done
+      - name: Publish complete artifacts as a new immutable version
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$REPO/commits/main" --jq .sha)" == "$COMMIT" ]] || { echo "Main changed; do not publish stale release"; exit 1; }
+          [[ "$(gh api "repos/$REPO/releases/latest" --jq .tag_name)" == "$PREVIOUS" ]] || { echo "Previous release changed; rerun gates"; exit 1; }
+          tag="v$VERSION"
+          gh release create "$tag" --repo "$REPO" --target "$COMMIT" --draft --generate-notes \
+            --title "Waylog $VERSION for Android, iPhone and desktop" \
+            build/distribution/Waylog.apk build/distribution/Waylog.apk.sha256 \
+            build/distribution/Waylog-viewer.zip build/distribution/Waylog-viewer.zip.sha256 \
+            build/distribution/Waylog-iPhone.zip build/distribution/Waylog-iPhone.zip.sha256
+          # A failed upload leaves a draft, never a partial public release.
+          [[ "$(gh release view "$tag" --repo "$REPO" --json isDraft,assets,targetCommitish \
+            --jq '.isDraft and (.assets | length == 6)')" == true ]]
+          [[ "$(gh api "repos/$REPO/commits/main" --jq .sha)" == "$COMMIT" ]] || { echo "Main changed; draft remains unpublished"; exit 1; }
+          gh release edit "$tag" --repo "$REPO" --draft=false --latest
+          gh release view "$tag" --repo "$REPO" --json url,isDraft,assets
