@@ -32,7 +32,7 @@ def select(label, scroll=False):
             raw = adb("exec-out", "uiautomator", "dump", "/dev/tty")
             xml = raw[raw.index(b"<?xml"):raw.rfind(b"</hierarchy>")+len(b"</hierarchy>")]
             for node in ET.fromstring(xml).iter("node"):
-                if label in (node.get("text"), node.get("content-desc")):
+                if label.casefold() in ((node.get("text") or "").casefold(), (node.get("content-desc") or "").casefold()):
                     x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
                     adb("shell", "input", "tap", str((x1+x2)//2), str((y1+y2)//2))
                     time.sleep(0.6)
@@ -43,6 +43,12 @@ def select(label, scroll=False):
             width,height,_=struct.unpack_from("<III",adb("exec-out","screencap"))
             adb("shell","input","swipe",str(width//2),str(int(height*.82)),str(width//2),str(int(height*.42)),"400")
         time.sleep(0.5)
+    # Only fictional CI data is used. Capture the visible hierarchy on failure.
+    try:
+        (OUTPUT/"ui-missing.xml").write_bytes(adb("exec-out","uiautomator","dump","/dev/tty"))
+        (OUTPUT/"ui-missing.png").write_bytes(adb("exec-out","screencap","-p"))
+    except subprocess.CalledProcessError:
+        pass
     raise AssertionError("Missing control: " + label)
 
 

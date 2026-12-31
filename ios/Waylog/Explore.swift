@@ -251,7 +251,7 @@ struct HomeView:View {
     @State private var privacy=1
     @State private var initialized=false
     @State private var removing=false
-    @State private var error=""
+    @State private var homeError=""
     private var value:HomePlace? {
         guard let lat=Double(latitude.trimmingCharacters(in:.whitespacesAndNewlines)),
               let lon=Double(longitude.trimmingCharacters(in:.whitespacesAndNewlines)) else {return nil}
@@ -287,12 +287,12 @@ struct HomeView:View {
             }
             Button("Save Home") {
                 guard let value else {return}
-                do {try log.setHome(value);done()} catch {error="Unable to save Home."}
+                do {try log.setHome(value);done()} catch {homeError="Unable to save Home."}
             }.disabled(value==nil)
             if log.home != nil || log.homeUnavailable {
                 Button("Remove Home",role:.destructive){removing=true}
             }
-            if !error.isEmpty {Text(error).foregroundStyle(.red)}
+            if !homeError.isEmpty {Text(homeError).foregroundStyle(.red)}
         }
         .navigationTitle("Home")
         .scrollDismissesKeyboard(.interactively)
@@ -306,7 +306,7 @@ struct HomeView:View {
         }
         .confirmationDialog("Remove Home and its export restrictions?",isPresented:$removing,titleVisibility:.visible) {
             Button("Remove Home",role:.destructive) {
-                do {try log.setHome(nil);done()} catch {error="Unable to remove Home."}
+                do {try log.setHome(nil);done()} catch {homeError="Unable to remove Home."}
             }
         }
     }
