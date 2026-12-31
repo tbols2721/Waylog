@@ -118,6 +118,12 @@ final class PrivacyMonitorReports {
         return Report.parse(new JSONObject(new String(Files.readAllBytes(report.toPath()),StandardCharsets.UTF_8)));
     }
     String label(File report){return DateFormat.getDateTimeInstance().format(new Date(report.lastModified()));}
+    record Deletion(int deleted,int unconfirmed) {}
+    Deletion deleteAll(File[] confirmed){
+        int deleted=0,unconfirmed=0;
+        for(File report:confirmed){if(delete(report))deleted++;else unconfirmed++;}
+        return new Deletion(deleted,unconfirmed);
+    }
     boolean delete(File report){
         return report.getParentFile().equals(dir)&&report.getName().matches("[0-9a-f-]{36}\\.json")&&report.delete();
     }

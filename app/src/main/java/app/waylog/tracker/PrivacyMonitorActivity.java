@@ -199,7 +199,7 @@ public final class PrivacyMonitorActivity extends FragmentActivity {
                 .setPositiveButton("Close",null)
                 .setNeutralButton("Delete all",(d,w)->new AlertDialog.Builder(this)
                         .setMessage("Delete all saved aggregate reports from Waylog? This cannot remove copies made outside the app.")
-                        .setNegativeButton("Cancel",null).setPositiveButton("Delete all",(a,b)->{if(canView())for(File file:files)reports.delete(file);}).show())
+                        .setNegativeButton("Cancel",null).setPositiveButton("Delete all",(a,b)->deleteReports(files)).show())
                 .show();
     }
     private void viewReport(File file){
@@ -209,7 +209,19 @@ public final class PrivacyMonitorActivity extends FragmentActivity {
         catch(Exception unavailable){detail="Report unavailable.";}
         new AlertDialog.Builder(this).setTitle("Saved aggregate report").setMessage(detail).setPositiveButton("Close",null)
                 .setNeutralButton("Delete",(d,w)->new AlertDialog.Builder(this).setMessage("Delete this saved aggregate report?")
-                        .setNegativeButton("Cancel",null).setPositiveButton("Delete",(a,b)->{if(canView())reports.delete(file);}).show()).show();
+                        .setNegativeButton("Cancel",null).setPositiveButton("Delete",(a,b)->deleteReport(file)).show()).show();
+    }
+    private void deleteReport(File file){
+        if(!canView()){Toast.makeText(this,"Unlock Waylog before deleting reports.",Toast.LENGTH_LONG).show();return;}
+        boolean deleted=reports.delete(file);
+        Toast.makeText(this,deleted?"Report deleted from Waylog.":"Deletion could not be confirmed. Reopen saved reports and check.",Toast.LENGTH_LONG).show();
+    }
+    private void deleteReports(File[] files){
+        if(!canView()){Toast.makeText(this,"Unlock Waylog before deleting reports.",Toast.LENGTH_LONG).show();return;}
+        PrivacyMonitorReports.Deletion result=reports.deleteAll(files);
+        String text=result.deleted()+" report(s) deleted from Waylog.";
+        if(result.unconfirmed()>0)text+=" "+result.unconfirmed()+" deletion(s) could not be confirmed. Reopen saved reports and check.";
+        Toast.makeText(this,text,Toast.LENGTH_LONG).show();
     }
     private void openHelp(String url){
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}
