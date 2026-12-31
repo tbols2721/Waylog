@@ -2,6 +2,39 @@ import XCTest
 import CoreLocation
 
 final class AppearanceUITest: XCTestCase {
+    func testRecordingProfileReuseDoesNotStartGPS() {
+        continueAfterFailure=false
+        let app=XCUIApplication()
+        func tap(_ element:XCUIElement) {
+            for _ in 0..<5 where !element.isHittable {app.swipeUp()}
+            XCTAssertTrue(element.isHittable)
+            element.tap()
+        }
+        func profiles() {
+            let settings=app.buttons["Settings"]
+            XCTAssertTrue(settings.waitForExistence(timeout:10));settings.tap()
+            tap(app.buttons["Recording profiles"])
+        }
+        app.launch()
+        profiles()
+        let drive=app.buttons["profile.use.Driving"]
+        XCTAssertTrue(drive.waitForExistence(timeout:10))
+        let expected=drive.label
+        tap(drive)
+        tap(app.buttons["profile.save.Walking"])
+        XCTAssertEqual(app.buttons["profile.use.Walking"].label,expected)
+        app.terminate();app.launch()
+        XCTAssertTrue(app.buttons["Start tracking"].waitForExistence(timeout:10))
+        profiles()
+        XCTAssertEqual(app.buttons["profile.use.Walking"].label,expected)
+        tap(app.buttons["profile.use.Walking"])
+        app.terminate();app.launch()
+        XCTAssertTrue(app.buttons["Start tracking"].waitForExistence(timeout:10))
+        XCTAssertFalse(app.buttons["Stop tracking"].exists)
+        app.buttons["Settings"].tap()
+        tap(app.buttons["Use five seconds"])
+    }
+
     func testHomeAddressCanBeSavedEditedAndRemoved() {
         continueAfterFailure=false
         let app=XCUIApplication()

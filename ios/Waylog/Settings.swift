@@ -37,10 +37,11 @@ struct SettingsView:View {
                                     let stored=UserDefaults.standard.integer(forKey:key)
                                     let seconds=(1...300).contains(stored) ? stored : entry.1
                                     Button("Use profile · \(seconds) seconds") { log.interval=seconds }.disabled(log.recording)
+                                        .accessibilityIdentifier("profile.use."+entry.0)
                                     Button("Save current interval (\(log.interval) s)") {
                                         UserDefaults.standard.set(log.interval,forKey:key)
                                         profileRevision += 1
-                                    }
+                                    }.accessibilityIdentifier("profile.save."+entry.0)
                                 }
                             }
                         }.id(profileRevision).navigationTitle("Recording profiles")
