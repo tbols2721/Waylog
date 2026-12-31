@@ -244,6 +244,36 @@ actor RouteLog {
             rows.append(try decoder.decode(Point.self,from:Data(bytes:base,count:Int(sqlite3_column_bytes(s,0)))))
         }
     }
+    // Summaries and place queries share the indexed local range but never retain a day's raw fixes.
+    func readDay(_ range:Period,places:[Place]) throws -> ObservedDay {
+        let db=try db()
+        var q:OpaquePointer?
+        guard sqlite3_prepare_v2(db,"SELECT payload FROM fixes WHERE t>=? AND t<? ORDER BY t,s",-1,&q,nil)==SQLITE_OK else {throw LogError.storage}
+        defer {sqlite3_finalize(q)}
+        sqlite3_bind_int64(q,1,range.start.ms);sqlite3_bind_int64(q,2,range.end.ms)
+        let decoder=JSONDecoder()
+        var result=ObservedDay(places),read=0
+        while true {
+            if read % 256 == 0 {try Task.checkCancellation()}
+            let r=sqlite3_step(q)
+            if r==SQLITE_DONE {result.finish();return result}
+            guard r==SQLITE_ROW,let p=sqlite3_column_blob(q,0) else {throw LogError.storage}
+            result.add(try decoder.decode(Point.self,from:Data(bytes:p,count:Int(sqlite3_column_bytes(q,0)))))
+            read+=1
+        }
+    }
+    func recordedDate(before:Date) throws -> Date? {
+        let db=try db()
+        var q:OpaquePointer?
+        guard sqlite3_prepare_v2(db,"SELECT t FROM fixes WHERE t<? ORDER BY t DESC LIMIT 1",-1,&q,nil)==SQLITE_OK else {throw LogError.storage}
+        defer {sqlite3_finalize(q)}
+        sqlite3_bind_int64(q,1,before.ms)
+        switch sqlite3_step(q) {
+        case SQLITE_DONE:return nil
+        case SQLITE_ROW:return Date(ms:sqlite3_column_int64(q,0))
+        default:throw LogError.storage
+        }
+    }
     func export(_ range: Period,places: [Place]) throws -> Data {
         try JSONEncoder().encode(RouteFile(load(range),places:places))
     }

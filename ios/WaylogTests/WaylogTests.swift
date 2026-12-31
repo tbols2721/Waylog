@@ -4,6 +4,31 @@ import CryptoKit
 @testable import Waylog
 
 final class WaylogTests:XCTestCase {
+    func testDayExplorerSeeksGapsAndMeasuresConnectedVisitsOnly() async throws {
+        let folder=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+        defer {try? FileManager.default.removeItem(at:folder)}
+        let db=RouteLog(url:folder.appendingPathComponent("synthetic.sqlite"))
+        let base:Int64=1_100_000_000_000
+        func p(_ t:Int64,_ lat:Double=12,_ s:Int64=1)->Point{
+            Point(sessionId:s,timestampMs:base+t,latitude:lat,longitude:0)
+        }
+        let lab=Place(name:"Quartz",point:p(0),radius:20,privacy:0,reminder:0)
+        let hidden=HomePlace(address:"Synthetic street",latitude:13,longitude:0).place
+        try await db.append([p(-120_000_000_000),p(0),p(5000),p(10000,13),p(15000),p(85000),p(90000,12,2),p(95000,12,2)])
+        let prior=try await db.recordedDate(before:Date(ms:base))
+        XCTAssertEqual(prior?.ms,base-120_000_000_000)
+        let r=try await db.readDay(.init(start:Date(ms:base),end:Date(ms:base+100000),title:"Synthetic"),places:[lab,hidden])
+        XCTAssertEqual(r.samples,6);XCTAssertEqual(r.breaks,3);XCTAssertEqual(r.seconds,10)
+        XCTAssertEqual(r.visits.count,1);XCTAssertEqual(r.visits.first?.episodes,4)
+        XCTAssertEqual(r.visits.first?.seconds,10);XCTAssertEqual(r.activities["Stationary"],2)
+        XCTAssertTrue(r.matches("quARtz"));XCTAssertTrue(r.matches("Stationary"));XCTAssertFalse(r.matches("home"));XCTAssertFalse(r.matches("Synthetic street"))
+        var c=Calendar(identifier:.gregorian);c.timeZone=TimeZone(identifier:"America/Chicago")!
+        for (month,day,hours) in [(3,10,23),(11,3,25)] {
+            let d=c.date(from:.init(year:2024,month:month,day:day))!,w=ObservedDay.range(d,calendar:c)
+            XCTAssertEqual(w.end.timeIntervalSince(w.start),Double(hours*3600))
+        }
+    }
     func testHomeIsDeviceLocalAndPrivacyUsesExistingRouteRules() throws {
         // Only the disposable CI simulator's keychain and fictional coordinates.
         try HomePlace.save(nil)
