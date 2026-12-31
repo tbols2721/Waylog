@@ -41,7 +41,9 @@ public final class WaylogApp extends Application {
     int activeSeconds;
     Track.Fix current;
     Guide guidance;
+    long referenceChoice; // main-thread token rejects old picker/save callbacks after newer choices
     boolean counting;
+    boolean smartWaiting;
     boolean inPrivateZone;
 
     @Override public void onCreate() {

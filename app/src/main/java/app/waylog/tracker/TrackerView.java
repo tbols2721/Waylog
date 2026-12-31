@@ -379,7 +379,7 @@ final class TrackerView {
         dot.setBackground(ui.box(tone, 8));
         status.setTextColor(tone);
         status.setText(switch (state) {
-            case WAITING -> ((WaylogApp)ui.activity.getApplication()).inPrivateZone ? "Private" : "Finding GPS";
+            case WAITING -> ((WaylogApp)ui.activity.getApplication()).inPrivateZone ? "Private" : ((WaylogApp)ui.activity.getApplication()).smartWaiting ? "Armed" : "Finding GPS";
             case RECORDING -> "Tracking";
             case NO_GPS -> "GPS off";
             case OFF -> "Stopped";
