@@ -88,6 +88,7 @@ final class FieldPanel extends FieldLayers {
         overlays.add(0,referenceLine);
     }
     void guide(Guide next) {
+        a.app.referenceChoice++;
         guide=a.app.guidance=next;
         drawReference();
         if (next!=null && a.app.status==WaylogApp.Status.RECORDING && a.app.current!=null)

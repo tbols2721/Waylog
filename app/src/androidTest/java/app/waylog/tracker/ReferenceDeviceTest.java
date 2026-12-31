@@ -47,6 +47,27 @@ public class ReferenceDeviceTest {
             }
         }finally{Files.deleteIfExists(fixture.toPath());p.edit().putBoolean("offline",oldOffline).commit();}
     }
+    @Test public void queuedSaveCannotResurrectAnExplicitlyRemovedReference() throws Exception {
+        var inst=InstrumentationRegistry.getInstrumentation();
+        var c=inst.getTargetContext();var app=(WaylogApp)c.getApplicationContext();
+        var d=new ReferenceFile(c.getNoBackupFilesDir());
+        org.junit.Assume.assumeFalse(d.file.exists()); // disposable emulator only
+        var route=ReferenceFile.points(java.util.Arrays.asList(new double[]{1,2},new double[]{1.1,2.1}));
+        var gate=new java.util.concurrent.CountDownLatch(1);
+        var p=Prefs.prefs(c);boolean offline=p.getBoolean("offline",false);
+        p.edit().putBoolean("offline",true).commit();
+        try(var activity=androidx.test.core.app.ActivityScenario.<MainActivity>launch(
+                new android.content.Intent(c,MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))){
+            var queued=app.exports.submit(()->{
+                if(!gate.await(15,java.util.concurrent.TimeUnit.SECONDS))throw new IOException("timeout");
+                d.save(route);return null;
+            });
+            activity.onActivity(a->a.field.routes.removeSaved());
+            gate.countDown();queued.get(15,java.util.concurrent.TimeUnit.SECONDS);
+            app.exports.submit(()->{}).get(15,java.util.concurrent.TimeUnit.SECONDS);
+            assertFalse(d.file.exists());inst.waitForIdleSync();
+        }finally{gate.countDown();Files.deleteIfExists(d.file.toPath());p.edit().putBoolean("offline",offline).commit();}
+    }
     @Test public void readsUntimedRouteOutsideHistoryAndSurvivesReopen() throws Exception {
         Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
         var tmp=Files.createTempDirectory(c.getCacheDir().toPath(),"ref-test").toFile();

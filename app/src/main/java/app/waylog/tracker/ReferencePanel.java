@@ -45,20 +45,29 @@ final class ReferencePanel {
                 var d=new AlertDialog.Builder(a).setTitle("Remove saved reference?")
                         .setMessage("This deletes the reference copy and ends active reference guidance.")
                         .setNegativeButton("Cancel",null).setPositiveButton("Remove",(dialog,which)->{
-                            try{
-                                Files.deleteIfExists(saved.file.toPath());
-                                if(field.guide!=null && field.guide.reference!=null)field.guide(null);
-                                a.app.message("Saved reference removed");
-                            }catch(java.io.IOException error){a.app.message("Unable to remove saved reference");}
+                            removeSaved();
                         }).create();
                 if(a.guard.show(d))d.show();
             });
         }
         s.show();
     }
+    void removeSaved() {
+        a.app.referenceChoice++;
+        if(field.guide!=null && field.guide.reference!=null)field.guide(null);
+        // Queue after an earlier Save so it cannot resurrect a deleted copy.
+        a.app.exports.execute(()->{
+            try{
+                Files.deleteIfExists(saved.file.toPath());
+                a.app.main.post(()->a.app.message("Saved reference removed"));
+            }catch(java.io.IOException error){a.app.main.post(()->a.app.message("Unable to remove saved reference"));}
+        });
+    }
     void open(Uri uri){read(uri);}
     private void read(Uri uri){
-        a.app.analytics.execute(()->{
+        long chosen=++a.app.referenceChoice;
+        // Serialize a saved-reference read with any earlier save/remove, too.
+        (uri==null?a.app.exports:a.app.analytics).execute(()->{
             try{
                 List<Fix> points;
                 if(uri==null)points=saved.read();
@@ -66,7 +75,7 @@ final class ReferencePanel {
                     points=ReferenceFile.points(SafeReferenceGpx.read(in));
                 }
                 Guide guide=new Guide(Guide.Mode.REFERENCE,points,0);
-                a.app.main.post(()->{if(a.guard.visible())preview(guide,uri!=null);});
+                a.app.main.post(()->{if(a.app.referenceChoice==chosen && a.guard.visible())preview(guide,uri!=null);});
             }catch(Exception e){
                 a.app.main.post(()->{if(a.guard.visible())a.app.message("Could not read reference. Use one GPX route or track segment with 2–8,192 points (16 MiB max).");});
             }
@@ -91,9 +100,10 @@ final class ReferencePanel {
             guide.notifyDeviation=alerts.isChecked() && canNotify;
             boolean save=offerSave && retain.isChecked();
             s.dialog.dismiss();
+            long chosen=++a.app.referenceChoice;
             if(save){
                 a.app.exports.execute(()->{
-                    try{saved.save(guide.path);a.app.main.post(()->{if(a.guard.visible())activate(guide);});}
+                    try{saved.save(guide.path);a.app.main.post(()->{if(a.app.referenceChoice==chosen && a.guard.visible())activate(guide);});}
                     catch(Exception e){a.app.main.post(()->a.app.message("Could not save the reference. The previous copy is unchanged."));}
                 });
             }else activate(guide);
