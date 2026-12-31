@@ -95,7 +95,7 @@ struct ExploreView:View {
                     Text("Use the play button on the tilted map. Apple Maps terrain varies by area.").font(.footnote)
                     NavigationLink("Elevation profile"){profile}
                     if let p=reference {
-                        LabeledContent("GPS accuracy",value:p.accuracyMeters.map{distanceText($0)} ?? "Unknown")
+                        LabeledContent("GPS accuracy",value:p.accuracyMeters.map{distanceText($0,units:log.units)} ?? "Unknown")
                         NavigationLink("Weather at this point"){WeatherView(point:p)}
                     }
                     NavigationLink("Steps & Health"){HealthView()}
@@ -112,7 +112,7 @@ struct ExploreView:View {
     private func guide(_ mode:Direction.Mode,_ points:[Point]) {
         guard let first=points.first else {return}
         log.guide=Direction(mode:mode,path:points,marker:first)
-        if let live=log.latest {log.guide?.update(live)}
+        if let live=log.latest {log.guide?.update(live,units:log.units)}
         focus=first;done()
     }
     var movement:some View {
@@ -143,7 +143,7 @@ struct ExploreView:View {
     }
     var atlas:some View {
         List {
-            Text("\(info.discoveries.count) areas · \(distanceText(info.distance))")
+            Text("\(info.discoveries.count) areas · \(distanceText(info.distance,units:log.units))")
             ForEach([25,500,5000],id:\.self){n in ProgressView("\(n) areas",value:Double(min(n,info.discoveries.count)),total:Double(n))}
             Section("Latest first visits · selected period") {
                 ForEach(Array(info.discoveries.values.sorted{$0.date>$1.date}.prefix(100))){p in
@@ -160,7 +160,7 @@ struct ExploreView:View {
         List(info.trips.reversed()){trip in
             VStack(alignment:.leading) {
                 Button {show(trip)} label:{
-                    VStack(alignment:.leading){Text(trip.first.date.formatted());Text(distanceText(trip.distance)+" · "+elapsedText(trip.duration)).font(.subheadline)}
+                    VStack(alignment:.leading){Text(trip.first.date.formatted());Text(distanceText(trip.distance,units:log.units)+" · "+elapsedText(trip.duration)).font(.subheadline)}
                 }.buttonStyle(.plain)
                 NavigationLink("Delete trip GPS points…"){HistoryDeletionView(trip:trip)}.disabled(log.recording)
             }
@@ -171,17 +171,17 @@ struct ExploreView:View {
         return List {
             if data.isEmpty {Text("No altitude available for this segment.")}
             else {
-                Chart(data) {p in LineMark(x:.value("Time",p.date),y:.value("Height",p.altitudeMeters ?? 0))}
+                Chart(data) {p in LineMark(x:.value("Time",p.date),y:.value("Height ("+log.units.smallLabel+")",log.units.heightValue(p.altitudeMeters ?? 0)))}
                     .chartYScale(domain:.automatic(includesZero:false)).frame(height:220)
                 LabeledContent("Segment low",value:distanceTextHeight(data.compactMap(\.altitudeMeters).min()))
                 LabeledContent("Segment high",value:distanceTextHeight(data.compactMap(\.altitudeMeters).max()))
             }
-            LabeledContent("Period climb",value:distanceText(info.gain))
-            LabeledContent("Period descent",value:distanceText(info.loss))
+            LabeledContent("Period climb",value:log.units.height(info.gain))
+            LabeledContent("Period descent",value:log.units.height(info.loss))
             Text("GPS heights are approximate. Total climb and descent use changes of 3 m or more.").font(.footnote)
         }.navigationTitle("Elevation")
     }
-    func distanceTextHeight(_ h:Double?)->String {String(format:"%.0f m",h ?? 0)}
+    func distanceTextHeight(_ h:Double?)->String {log.units.height(h)}
     var historical:some View {
         List {
             Section("Approximate world borders") {
@@ -221,7 +221,7 @@ struct ExploreView:View {
             }
             ForEach($log.places){$site in
                 Section(site.name) {
-                    Stepper("Radius \(Int(site.radius)) m",value:$site.radius,in:25...5000,step:25)
+                    Stepper("Radius "+log.units.height(site.radius),value:$site.radius,in:25...5000,step:25)
                     Picker("Privacy",selection:$site.privacy){Text("Normal").tag(0);Text("Hide on export").tag(1);Text("Do not record").tag(2)}
                     if site.privacy != 2 {
                         Picker("Reminder",selection:$site.reminder){Text("Off").tag(0);Text("Arrival").tag(1);Text("Departure").tag(2);Text("Both").tag(3)}

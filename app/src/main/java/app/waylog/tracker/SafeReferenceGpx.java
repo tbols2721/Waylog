@@ -41,7 +41,7 @@ final class SafeReferenceGpx {
             }else if(token==XmlPullParser.END_TAG&&depth==p.getDepth())depth=0;
         }
         if(!root||points.size()<2||depth!=0)throw bad();
-        return List.copyOf(points);
+        return Collections.unmodifiableList(new ArrayList<>(points));
     }
     private static IOException bad(){return new IOException("Unsupported or oversized GPX reference");}
 }

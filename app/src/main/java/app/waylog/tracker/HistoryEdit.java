@@ -134,7 +134,7 @@ final class HistoryEdit {
             if(!m.matches())continue;
             try{
                 long session=Long.parseLong(m.group(1)),time=Long.parseLong(m.group(2));
-                ArrayList<String> values=new ArrayList<>(List.of(args(p)));
+                ArrayList<String> values=new ArrayList<>(java.util.Arrays.asList(args(p)));
                 values.add(Long.toString(session));values.add(Long.toString(time));
                 if(DatabaseUtils.longForQuery(db,"SELECT EXISTS(SELECT 1 FROM fixes WHERE "+where(p)+" AND session=? AND time_ms=?)",
                         values.toArray(new String[0]))!=0)matches.add(new Anchor(key,session,time));

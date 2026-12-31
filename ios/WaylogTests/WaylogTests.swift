@@ -4,6 +4,24 @@ import CryptoKit
 @testable import Waylog
 
 final class WaylogTests:XCTestCase {
+    func testMeasurementUnitsPresentSIWithoutChangingValues() {
+        let defaults=UserDefaults(suiteName:"WaylogUnitsTests")!
+        defer {defaults.removePersistentDomain(forName:"WaylogUnitsTests")}
+        defaults.removePersistentDomain(forName:"WaylogUnitsTests")
+        XCTAssertEqual(MeasurementUnits.selected(defaults),.metric)
+        defaults.set("standard",forKey:"measurementUnits")
+        XCTAssertEqual(MeasurementUnits.selected(defaults),.standard)
+        XCTAssertEqual(MeasurementUnits.standard.distance(1609.344),"1.00 mi")
+        XCTAssertEqual(MeasurementUnits.metric.distance(1609.344),"1.61 km")
+        XCTAssertEqual(MeasurementUnits.standard.height(100),"328 ft")
+        XCTAssertEqual(MeasurementUnits.standard.height(-10),"-33 ft")
+        XCTAssertEqual(MeasurementUnits.metric.height(nil),"—")
+        XCTAssertEqual(MeasurementUnits.standard.speed(26.8224),"60.0 mph")
+        XCTAssertEqual(MeasurementUnits.metric.speed(26.8224),"96.6 km/h")
+        defaults.set("invalid",forKey:"measurementUnits")
+        XCTAssertEqual(MeasurementUnits.selected(defaults),.metric)
+    }
+
     func testAppearanceResolvesSystemAndNeon() {
         XCTAssertNil(Appearance.system.scheme(neon:false))
         XCTAssertEqual(Appearance.light.scheme(neon:false),.light)

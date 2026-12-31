@@ -43,7 +43,7 @@ final class ExternalImport {
         }
         Parsed finish(Format format) throws IOException {
             if (points.isEmpty()) throw bad();
-            return new Parsed(format,List.copyOf(points),duplicates,from,through);
+            return new Parsed(format,Collections.unmodifiableList(new ArrayList<>(points)),duplicates,from,through);
         }
     }
     private static IOException bad(){return new IOException("Unsupported, malformed or oversized route file");}
@@ -93,12 +93,12 @@ final class ExternalImport {
         catch (RuntimeException e) {throw bad();}
     }
     private static Double optional(String s,double bound,boolean nonnegative) throws IOException {
-        if (s.isBlank())return null;
+        if (s.trim().isEmpty())return null;
         double v=finite(s,bound);if(nonnegative&&v<0)throw bad();return v;
     }
     private static Coordinate coordinate(String lat,String lon,String alt) throws IOException {
         if (lat==null||lon==null) throw bad();
-        return new Coordinate(finite(lat,90),finite(lon,180),alt==null||alt.isBlank()?null:finite(alt,1_000_000));
+        return new Coordinate(finite(lat,90),finite(lon,180),alt==null||alt.trim().isEmpty()?null:finite(alt,1_000_000));
     }
     private static Coordinate kmlCoordinate(String s,boolean track) throws IOException {
         String[] parts=track?s.trim().split("\\s+"):s.trim().split(",",-1);
@@ -171,7 +171,7 @@ final class ExternalImport {
                         b.segment();for(int i=0;i<times.size();i++)b.add(times.get(i),coords.get(i),null,null,false);
                         track=0;
                     } else if (stamp==d&&name.equals("TimeStamp"))stamp=0;
-                    else if (kpoint==d&&name.equals("Point"))kpoint=0;
+                    else if (kpoint==d&&name.equals("Point")){if(loc==null)throw bad();kpoint=0;}
                     else if(placemark==d&&name.equals("Placemark")) {
                         if(loc!=null) {if(when==null)throw bad();b.segment();b.add(time(when),loc,null,null,false);}
                         placemark=0;
@@ -195,7 +195,7 @@ final class ExternalImport {
             if(!own&&!header.equals(SIMPLE_CSV))throw bad();
             String line;Builder b=new Builder();long priorSession=Long.MIN_VALUE;int interval=5;
             while((line=in.readLine())!=null) {
-                if(line.isBlank())continue;
+                if(line.trim().isEmpty())continue;
                 if(line.length()>2048)throw bad();
                 // The supported schemas contain only scalar numeric and ISO timestamp fields.
                 String[] a=line.split(",",-1);

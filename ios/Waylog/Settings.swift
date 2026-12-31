@@ -16,6 +16,11 @@ struct SettingsView:View {
                     Picker("Appearance", selection:Binding(get:{appearance},set:{appearance=$0;neon=false})) {
                         ForEach(Appearance.allCases,id:\.self) {mode in Text(mode.title).tag(mode)}
                     }.pickerStyle(.inline)
+                    Picker("Measurement units",selection:$log.units) {
+                        ForEach(MeasurementUnits.allCases,id:\.self) {mode in Text(mode.title).tag(mode)}
+                    }.pickerStyle(.inline)
+                    Text(log.units.title).accessibilityIdentifier("measurementUnitsValue")
+                    Text("Display only. GPS fixes, saved places, privacy zones and exports keep their original units. Weather has separate units.").font(.footnote)
                     if neon {Button("Turn off ’80s mode"){neon=false}}
                     Text("System follows your iPhone. Satellite imagery retains its natural colors.").font(.footnote)
                 }
@@ -201,7 +206,7 @@ struct HealthView:View {
     @MainActor func read() async {
         let metrics:[(HKQuantityTypeIdentifier,String,HKUnit,HKStatisticsOptions)]=[
             (.stepCount,"Steps",.count(),.cumulativeSum),
-            (.distanceWalkingRunning,"Walking and running · m",.meter(),.cumulativeSum),
+            (.distanceWalkingRunning,"Walking and running",.meter(),.cumulativeSum),
             (.flightsClimbed,"Floors",.count(),.cumulativeSum),
             (.activeEnergyBurned,"Active kcal",.kilocalorie(),.cumulativeSum),
             (.appleExerciseTime,"Exercise · min",.minute(),.cumulativeSum),
@@ -220,7 +225,7 @@ struct HealthView:View {
                 let query=HKStatisticsQueryDescriptor(predicate:.quantitySample(type:HKQuantityType(id),predicate:predicate),options:options)
                 let stats=try? await query.result(for:store)
                 let q=options == .discreteAverage ? stats?.averageQuantity():stats?.sumQuantity()
-                results.append(title+"  ·  "+(q.map {String(format:"%.0f",$0.doubleValue(for:unit))} ?? "—"))
+                results.append(title+"  ·  "+(q.map {id == .distanceWalkingRunning ? log.units.distance($0.doubleValue(for:unit)) : String(format:"%.0f",$0.doubleValue(for:unit))} ?? "—"))
             }
             let query=HKSampleQueryDescriptor(predicates:[.categorySample(type:sleep,predicate:predicate)],sortDescriptors:[SortDescriptor(\.startDate)])
             let samples=try await query.result(for:store)
