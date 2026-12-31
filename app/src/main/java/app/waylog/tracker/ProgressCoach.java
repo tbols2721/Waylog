@@ -16,11 +16,11 @@ final class ProgressCoach {
     private final Context context;
     private final SharedPreferences prefs;
     private final ProgressMilestones milestones=new ProgressMilestones();
-    private TextToSpeech speech;
-    private boolean ready;
-    private int generation;
+    private volatile TextToSpeech speech;
+    private volatile boolean ready;
+    private volatile int generation;
     ProgressCoach(Context c){context=c;prefs=Prefs.prefs(c);}
-    boolean enabled(){return prefs.getBoolean(VOICE,false)||prefs.getBoolean(HAPTIC,false);}
+    boolean enabled(){return (prefs.getBoolean(VOICE,false)||prefs.getBoolean(HAPTIC,false))&&(prefs.getInt(MINUTES,5)>0||prefs.getInt(METERS,1000)>0);}
     void start(){milestones.reset();silence();}
     void pause(){milestones.pause();silence();}
     void stop(){milestones.reset();silence();}
