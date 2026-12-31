@@ -20,14 +20,15 @@ final class Journal {
     String pending;
     Journal(MainActivity a) { this.a=a; prefs=Prefs.prefs(a); }
     static String key(Journey.Leg leg,String field) { return "journal."+leg.key()+"."+field; }
-    static String mode(SharedPreferences p,Journey.Leg leg) { return p.getString(key(leg,"mode"),leg.mode()); }
+    static String mode(SharedPreferences p,Journey.Leg leg) { return p.getString(key(leg,"mode"),leg.evidence.classify(leg.stop,leg.meters).mode); }
     static String mark(Track.Fix fix) { return "split."+fix.session+"."+fix.time; }
     static boolean canJoin(Journey.Leg x,Journey.Leg y) {
         return x.end.time==y.start.time && x.end.session==y.start.session;
     }
     static void join(List<Journey.Leg> legs, SharedPreferences p) {
         // Compact from the end so a chain of joins keeps the same boundaries.
-        if (legs.size() < 2 || p == null) return;
+        if (p == null) return;
+        if (legs.size() < 2) return;
         int write = legs.size() - 1;
         for (int i = write - 1; i >= 0; i--) {
             Journey.Leg before = legs.get(i), after = legs.get(write);
@@ -35,10 +36,35 @@ final class Journal {
                 Journey.Leg merged = new Journey.Leg(before.start, false);
                 merged.end = after.end;
                 merged.meters = before.meters + after.meters;
+                merged.evidence.merge(before.evidence);
+                merged.evidence.merge(after.evidence);
                 legs.set(write, merged);
             } else legs.set(--write, before);
         }
         if (write > 0) legs.subList(0, write).clear();
+        learnModes(legs,p);
+    }
+    // Learn only from explicit corrections to comparable earlier trips. Keep the index bounded
+    // and never write inferred labels or extra location data to preferences.
+    static void learnModes(List<Journey.Leg> legs,SharedPreferences prefs) {
+        ArrayList<Journey.Leg> examples=new ArrayList<>();
+        for(Journey.Leg leg:legs) {
+            String mode=prefs.getString(key(leg,"mode"),"");
+            if(!mode.isEmpty() && ActivityEstimate.valid(mode) && !mode.equals("Unknown") && !mode.equals("Other")) {
+                if(examples.size()==250) examples.remove(0);
+                examples.add(leg);
+                continue;
+            }
+            if(leg.stop || !leg.mode().equals("Unknown") && !leg.estimate().confidence.equals("low")) continue;
+            String vote=null; int matches=0; boolean conflict=false;
+            for(Journey.Leg example:examples) {
+                if(!ActivityEstimate.similar(leg,example)) continue;
+                String actual=prefs.getString(key(example,"mode"),"");
+                if(vote==null) vote=actual; else if(!vote.equals(actual)) conflict=true;
+                matches++;
+            }
+            if(matches>=2&&!conflict) leg.learned=new ActivityEstimate.Result(vote,"low","Suggested from "+matches+" comparable trips you corrected; review before using.");
+        }
     }
     void edit(Journey.Leg leg,Journey.Leg next,Track.Fix selected) {
         Ui.Sheet s=a.ui.new Sheet("Trip journal");
@@ -66,7 +92,8 @@ final class Journal {
             catch (android.content.ActivityNotFoundException e) {a.app.message("Enable Files to choose a photo.");}
         });
         s.line("Correct activity",true);
-        for (String mode:new String[]{"Walking","Cycling","Driving","Stationary","Train","Flight","Other"}) {
+        s.line(leg.estimate().label()+". "+leg.estimate().reason,false);
+        for (String mode:ActivityEstimate.MODES) {
             s.option(mode,null,0,mode.equals(mode(prefs,leg)),()->{
                 save.run();prefs.edit().putString(key(leg,"mode"),mode).apply();
             });
