@@ -127,8 +127,15 @@ enum SavedReference {
 struct ReferenceScreen:View {
     @EnvironmentObject var log:Recorder
     let segment:[Point]
-    @State private var candidate=[RoutePosition](),picking=false,save=false,alerts=false
-    @State private var issue="",busy=false,removing=false,hasSaved=false
+    @State private var candidate=[RoutePosition]()
+    @State private var picking=false
+    @State private var save=false
+    @State private var alerts=false
+    @State private var issue=""
+    @State private var busy=false
+    @State private var removing=false
+    @State private var hasSaved=false
+    init(segment:[Point]) {self.segment=segment}
     private func updateSaved(){hasSaved=(try? SavedReference.url()).map{FileManager.default.fileExists(atPath:$0.path)} ?? false}
     var body:some View {
         Form {
@@ -172,7 +179,7 @@ struct ReferenceScreen:View {
                 Section("Active reference") {
                     RouteSketch(points:route.path).frame(height:155)
                     Text(route.distance.map{"Distance from line: "+log.units.distance($0)} ?? "Waiting for an accurate recorded fix.")
-                    Text("100 m corridor. No alerts for accuracy worse than 50 m. This line does not account for roads or obstacles.").font(.footnote)
+                    Text("\(log.units.distance(100)) corridor. No alerts for accuracy worse than \(log.units.distance(50)). This line does not account for roads or obstacles.").font(.footnote)
                     Button("End reference"){log.reference=nil}
                 }
             }
