@@ -3,6 +3,9 @@ package app.waylog.tracker;
 import android.app.Activity;
 import android.content.Context;
 import android.content.res.Configuration;
+import android.os.Build;
+import android.view.View;
+import android.view.WindowInsetsController;
 import android.view.Window;
 
 /** Local appearance only. It does not change recording, storage or map requests. */
@@ -35,10 +38,19 @@ enum Appearance {
         Window window=activity.getWindow();
         window.setStatusBarColor(surface);
         window.setNavigationBarColor(surface);
-        // Obtain the decor first; PhoneWindow has no insets controller until
-        // its decor exists. Compat also supports the API 26/27 system bars.
-        var controller=androidx.core.view.WindowCompat.getInsetsController(window,window.getDecorView());
-        controller.setAppearanceLightStatusBars(!dark);
-        controller.setAppearanceLightNavigationBars(!dark);
+        // This is called after setContentView. Apply the legacy flags as a
+        // fallback until the decor has a controller (and for API 26–29).
+        View decor=window.getDecorView();
+        int flags=decor.getSystemUiVisibility();
+        int legacy=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        decor.setSystemUiVisibility(dark?flags&~legacy:flags|legacy);
+        if (Build.VERSION.SDK_INT>=30) {
+            WindowInsetsController controller=decor.getWindowInsetsController();
+            if (controller!=null) {
+                int mask=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                controller.setSystemBarsAppearance(dark?0:mask,mask);
+            }
+        }
     }
 }
