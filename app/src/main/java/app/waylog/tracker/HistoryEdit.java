@@ -30,9 +30,12 @@ final class HistoryEdit {
         db.beginTransactionNonExclusive();
         try {
             int duplicates=parsed.duplicateRows(),added=0;
-            for(ExternalImport.Point p:parsed.points()) {
-                if (DatabaseUtils.longForQuery(db,"SELECT EXISTS(SELECT 1 FROM fixes WHERE "+SAME+")",key(p))!=0) duplicates++;
-                else added++;
+            try(SQLiteStatement exists=db.compileStatement("SELECT EXISTS(SELECT 1 FROM fixes WHERE "+SAME+")")){
+                for(ExternalImport.Point p:parsed.points()) {
+                    bind(exists,p);
+                    if(exists.simpleQueryForLong()!=0)duplicates++;
+                    else added++;
+                }
             }
             ImportPreview result=new ImportPreview(store.lastId(),store.deletionVersion(),added,duplicates);
             db.setTransactionSuccessful();
@@ -176,14 +179,23 @@ final class HistoryEdit {
                     }
                 }
             } else if (p.batch!=null) {
-                // For each removed run, protect any following surviving row
-                // from joining across the undo gap, including shared duplicates.
-                db.execSQL("UPDATE fixes SET break_before=1 WHERE id IN (SELECT " +
-                        "(SELECT n.id FROM fixes n WHERE n.session=f.session AND " +
-                        "(n.time_ms>f.time_ms OR (n.time_ms=f.time_ms AND n.id>f.id)) AND " +
-                        "(n.import_batch IS NULL OR n.import_batch<>?) ORDER BY n.time_ms,n.id LIMIT 1) " +
-                        "FROM fixes f WHERE f.import_batch=? AND f.id<=?)",
-                        new Object[]{p.batch,p.batch,p.ceiling});
+                // One ordered pass over affected sessions, rather than a
+                // correlated scan for every removed fix in a long batch.
+                ArrayList<Long> breaks=new ArrayList<>();
+                boolean gap=false,first=true;long session=0;
+                try(Cursor c=db.rawQuery("SELECT id,session,import_batch FROM fixes WHERE session IN "+
+                        "(SELECT DISTINCT session FROM fixes WHERE import_batch=? AND id<=?) ORDER BY session,time_ms,id",
+                        new String[]{Long.toString(p.batch),Long.toString(p.ceiling)})){
+                    while(c.moveToNext()){
+                        long id=c.getLong(0),s=c.getLong(1);
+                        if(first||s!=session){first=false;session=s;gap=false;}
+                        if(!c.isNull(2)&&c.getLong(2)==p.batch&&id<=p.ceiling)gap=true;
+                        else if(gap){breaks.add(id);gap=false;}
+                    }
+                }
+                try(SQLiteStatement mark=db.compileStatement("UPDATE fixes SET break_before=1 WHERE id=?")){
+                    for(long id:breaks){mark.bindLong(1,id);mark.executeUpdateDelete();}
+                }
             }
             if(db.delete("fixes",where(p),args(p))!=count)throw changed();
             for(Anchor anchor:anchors){

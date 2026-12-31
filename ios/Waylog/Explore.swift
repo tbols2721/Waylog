@@ -102,7 +102,8 @@ struct ExploreView:View {
                     NavigationLink("Checkpoints & places"){rules}
                 }
             }.navigationTitle("Explore").toolbar{Button("Done"){done()}}
-                .task {
+                .task(id:log.generationShown) {
+                    loading=true
                     let rows=log.points,places=log.places,p=reference
                     let report=await Task.detached {Analysis(rows,places:places)}.value
                     info=report;events=await Task.detached {Atlas.events(near:p)}.value;loading=false
