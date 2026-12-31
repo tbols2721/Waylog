@@ -27,7 +27,7 @@ final class Discovery {
     Discovery(Context context,Fix center,TimeRange period) {
         this.period=period;
         streets=new Streets(center);
-        region=new File(context.getFilesDir(),"region.map");
+        region=new RegionLibrary(context.getFilesDir()).get(Prefs.prefs(context).getString("activeOfflineRegion","region.map"));
     }
     private static final class City {
         String name,country;
@@ -134,7 +134,7 @@ final class Discovery {
             }
         }
         void measure(File region) {
-            if (!region.isFile()) return;
+            if (region==null || !region.isFile()) return;
             MapFile map=null;
             try {
                 map=new MapFile(region);

@@ -137,6 +137,7 @@ final class PowerPanel {
         s.option("Compare intervals", "Time left and battery use at each interval",
                 R.drawable.ic_insights, false, this::experiment);
         s.option("Trip planner", "Arrival charge, alerts and drain per km",R.drawable.ic_route,false,()->new TripPower(a).show());
+        s.option("Recording profiles","Walking, driving and travel",R.drawable.ic_route,false,()->RecordingProfiles.show(a));
         TextView title = s.line("Tracking interval", true);
         TextView mode = s.line("", false);
         TextView[] buttons = presets(s);
