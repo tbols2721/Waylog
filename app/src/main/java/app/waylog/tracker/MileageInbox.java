@@ -134,7 +134,11 @@ final class MileageInbox {
             String tag=PURPOSES[purpose.getSelectedItemPosition()];
             String text=detail.getText().toString().trim();
             if(text.length()>240){a.app.message("Use a purpose of 240 characters or fewer.");return;}
-            saveReview(prefs,leg,tag,text,vehicle.getSelectedItemPosition()==0?"":names.get(vehicle.getSelectedItemPosition()));
+            try {
+                saveReview(prefs,leg,tag,text,vehicle.getSelectedItemPosition()==0?"":names.get(vehicle.getSelectedItemPosition()));
+            } catch(IllegalArgumentException invalid) {
+                a.app.message("Choose a valid vehicle name and purpose.");return;
+            }
             s.dialog.dismiss(); a.app.message("Trip review saved"); open();
         });
         s.show();
