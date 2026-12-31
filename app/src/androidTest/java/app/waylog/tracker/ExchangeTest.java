@@ -161,6 +161,10 @@ public class ExchangeTest {
         save(0, 41.88);
         save(60, 41.89);
         tags.edit().putString("trip.4."+START, "Business").commit();
+        String estimated=export(Exchange.Format.MILEAGE, 1);
+        assertTrue(estimated.startsWith("start_utc,end_utc,activity,purpose,miles,kilometers,duration_seconds"));
+        assertTrue(estimated.contains(",Unknown,Business,"));
+        tags.edit().putString("journal.trip.4."+START+".mode","Driving").commit();
         assertTrue(export(Exchange.Format.MILEAGE, 1).contains(",Driving,Business,"));
     }
 
