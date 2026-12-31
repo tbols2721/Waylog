@@ -519,6 +519,10 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
         sheet.option("Appearance", Appearance.selected(this).title, 0, false, this::appearance);
         sheet.option("Measurement units", Units.current().title, 0, false, this::measurementUnits);
         sheet.option("Explore","Movement, advanced GPS, history and ’80s mode",R.drawable.ic_explore,false,field::show);
+        sheet.option("Spatial · Indoor motion","Create a private, relative indoor path estimate",R.drawable.ic_route,false,()->{
+            if(app.status!=Status.OFF){app.message("Stop GPS/smart tracking first.");return;}
+            startActivity(new Intent(this,MotionSurveyActivity.class));
+        });
         sheet.option("Smart recording","Arm motion-based trips for this session",R.drawable.ic_record,false,this::offerSmart);
         sheet.option("GPS & battery","Tracking interval, battery use and time left",R.drawable.ic_energy,false,power::show);
         sheet.option("Steps & health","Walking and Health Connect",R.drawable.ic_walk,false,fitness::show);
