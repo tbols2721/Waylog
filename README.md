@@ -215,6 +215,10 @@ display; satellite imagery is dimmed without inverting it. Apple’s standard ma
 follows its native appearance; satellite imagery retains its colors. Recording, precision, permissions,
 privacy zones and export data are unchanged.
 
+## Measurement units
+
+Open **More options → Measurement units** on Android or **Settings → Display → Measurement units** on iPhone. Metric (default) shows km, km/h and m; Standard shows mi, mph and ft. Short distances use meters or feet. The choice persists locally. GPS fixes, privacy-zone geometry, analysis thresholds and JSON/CSV export schemas remain in their original units. Weather keeps its own preference.
+
 ## CI and releases
 
 [Android CI](.github/workflows/android.yml) runs on pushes to `main`, pull requests and manual dispatch. It runs unit tests, Android lint, debug and unsigned release builds, and database, backup, privacy and GitHub export tests on an Android 15 emulator. A Chrome job checks the local web interface with simulated data. To run it locally with Chrome and Node.js 20 or newer, install playwright-core and run `node scripts/test-viewer.cjs`. Tests do not send GPS files to GitHub. The run saves reports and a debug APK for 14 days. Use the signed release linked above for phone testing and updates.

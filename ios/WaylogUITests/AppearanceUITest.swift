@@ -57,6 +57,36 @@ final class AppearanceUITest: XCTestCase {
         XCTAssertEqual(field("homeAddress").value as? String,"Street address (optional)")
     }
 
+    func testMeasurementChoiceSurvivesRelaunch() {
+        let app=XCUIApplication()
+        app.launch()
+        func settings() {
+            XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout:10))
+            app.buttons["Settings"].tap()
+        }
+        func choice(_ label:String)->XCUIElement {
+            app.descendants(matching:.any).matching(identifier:label).firstMatch
+        }
+        settings()
+        let standard=choice("Standard (mi, mph, ft)")
+        XCTAssertTrue(standard.waitForExistence(timeout:10))
+        standard.tap()
+        XCTAssertEqual(app.staticTexts["measurementUnitsValue"].label,"Standard (mi, mph, ft)")
+        app.buttons["Done"].tap()
+        app.terminate()
+        app.launch()
+        settings()
+        let selected=choice("Standard (mi, mph, ft)")
+        XCTAssertTrue(selected.waitForExistence(timeout:10))
+        XCTAssertEqual(app.staticTexts["measurementUnitsValue"].label,"Standard (mi, mph, ft)")
+        // Selecting metric again restores the existing default.
+        let metric=choice("Metric (km, km/h, m)")
+        XCTAssertTrue(metric.waitForExistence(timeout:10))
+        metric.tap()
+        XCTAssertEqual(app.staticTexts["measurementUnitsValue"].label,"Metric (km, km/h, m)")
+        app.buttons["Done"].tap()
+    }
+
     func testAppearanceChoiceSurvivesRelaunch() {
         continueAfterFailure=false
         let app=XCUIApplication()

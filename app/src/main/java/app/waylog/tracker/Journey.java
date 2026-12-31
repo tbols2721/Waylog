@@ -136,9 +136,9 @@ final class Journey {
         return s / 60 + "m " + s % 60 + "s";
     }
     static String distance(double m) {
-        return m < 1000 ? Math.round(m) + " m" : String.format(Locale.getDefault(),"%.2f km",m / 1000);
+        return Units.current().distance(m);
     }
     static String speed(double mps) {
-        return Double.isFinite(mps) ? String.format(Locale.getDefault(),"%.1f km/h",mps * 3.6) : "—";
+        return Units.current().speed(mps);
     }
 }

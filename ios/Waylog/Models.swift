@@ -250,8 +250,34 @@ actor RouteLog {
     }
     deinit {sqlite3_close(handle)}
 }
-func distanceText(_ m: Double) -> String {
-    m>=1000 ? String(format:"%.2f km",m/1000) : String(format:"%.0f m",m)
+// Presentation only; stored GPS values and privacy geometry remain SI.
+enum MeasurementUnits: String, CaseIterable, Hashable {
+    case metric, standard
+    var title: String { self == .metric ? "Metric (km, km/h, m)" : "Standard (mi, mph, ft)" }
+    var largeMeters: Double { self == .metric ? 1000 : 1609.344 }
+    var smallMeters: Double { self == .metric ? 1 : 0.3048 }
+    var largeLabel: String { self == .metric ? "km" : "mi" }
+    var smallLabel: String { self == .metric ? "m" : "ft" }
+    var speedLabel: String { self == .metric ? "km/h" : "mph" }
+    func heightValue(_ meters:Double)->Double { meters/smallMeters }
+    func height(_ meters:Double?)->String {
+        guard let meters,meters.isFinite else{return "—"}
+        return String(format:"%.0f %@",heightValue(meters),smallLabel)
+    }
+    func distance(_ meters:Double)->String {
+        guard meters.isFinite else{return "—"}
+        return meters>=largeMeters ? String(format:"%.2f %@",meters/largeMeters,largeLabel) : height(meters)
+    }
+    func speed(_ mps:Double)->String {
+        guard mps.isFinite else{return "—"}
+        return String(format:"%.1f %@",mps*(self == .metric ? 3.6 : 1/0.44704),speedLabel)
+    }
+    static func selected(_ defaults:UserDefaults = .standard)->Self {
+        Self(rawValue:defaults.string(forKey:"measurementUnits") ?? "") ?? .metric
+    }
+}
+func distanceText(_ m: Double, units:MeasurementUnits = .metric) -> String {
+    units.distance(m)
 }
 func elapsedText(_ seconds: Double) -> String {
     let value=Int(max(0,seconds))

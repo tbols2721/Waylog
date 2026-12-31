@@ -110,10 +110,10 @@ struct Direction {
     var start: Date?
     var marker: Point?
     var message="Start tracking for directions"
-    mutating func update(_ p:Point) {
+    mutating func update(_ p:Point, units:MeasurementUnits = .metric) {
         guard let first=path.first else {return}
         if mode == .ghost {
-            if start==nil && p.distance(first)>45 {marker=first;message="To start · \(distanceText(p.distance(first))) · \(p.bearing(first))°";return}
+            if start==nil && p.distance(first)>45 {marker=first;message="To start · \(distanceText(p.distance(first),units:units)) · \(p.bearing(first))°";return}
             if start==nil {start=p.date}
             let t=p.date.timeIntervalSince(start!)
             var lo=0,hi=path.count-1
@@ -131,7 +131,7 @@ struct Direction {
             while index+1<path.count && p.distance(path[index])<18 {index+=1}
             let target=path[index]
             marker=target
-            message=p.distance(target)<18 ? "Near destination" : "\(distanceText(p.distance(target))) · \(p.bearing(target))° true"
+            message=p.distance(target)<18 ? "Near destination" : "\(distanceText(p.distance(target),units:units)) · \(p.bearing(target))° true"
         }
     }
 }

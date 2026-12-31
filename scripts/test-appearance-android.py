@@ -154,6 +154,10 @@ try:
         raw=ET.fromstring(adb("shell","-T","run-as",PACKAGE,"cat",PREFS))
         node=raw.find("./string[@name='local.home']")
         return None if node is None else json.loads(node.text)
+    # Exercise a Home created under US units, with the stored radius still SI.
+    select("More options")
+    select("Measurement units",scroll=True)
+    select("Standard (mi, mph, ft)")
     open_home()
     select("Street address (optional)")
     adb("shell","input","text","123%sSynthetic%sTest%sStreet")
@@ -162,6 +166,7 @@ try:
     select("Save Home",scroll=True)
     assert home_pref()["address"]=="123 Synthetic Test Street"
     assert home_pref()["private"] and not home_pref()["block"]
+    assert home_pref()["radius"]==100
     restart()
     open_home()
     select("Street address (optional)")
@@ -175,7 +180,10 @@ try:
     select("Remove Home",scroll=True)
     select("Remove")
     assert home_pref() is None
-    print("Home UI: created, persisted after restart, edited, removed; recording unchanged")
+    select("More options")
+    select("Measurement units",scroll=True)
+    select("Metric (km, km/h, m)")
+    print("Home UI: created under US units (100 m stored), persisted after restart, edited, removed; recording unchanged")
 finally:
     system("no")
     adb("shell", "am", "force-stop", PACKAGE)

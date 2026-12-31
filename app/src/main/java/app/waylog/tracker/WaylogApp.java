@@ -46,6 +46,7 @@ public final class WaylogApp extends Application {
 
     @Override public void onCreate() {
         super.onCreate();
+        Units.select(Units.parse(Prefs.prefs(this).getString("units",null)));
         power = new PowerLog(this);
         power.baseline.resume();
         counters = new HealthCounters(Prefs.prefs(this), getSharedPreferences("health", MODE_PRIVATE));

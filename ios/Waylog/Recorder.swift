@@ -92,6 +92,10 @@ final class Recorder: NSObject,ObservableObject,@preconcurrency CLLocationManage
     @Published var gates=[Gate]() {didSet {store("gates",gates)}}
     @Published var interval=5 {didSet{UserDefaults.standard.set(interval,forKey:"interval");if recording {batteryEnd();batteryStart()}}}
     @Published var countSteps=false {didSet{UserDefaults.standard.set(countSteps,forKey:"walk");pedometer()}}
+    @Published var units=MeasurementUnits.selected() {didSet {
+        UserDefaults.standard.set(units.rawValue,forKey:"measurementUnits")
+        if let latest, var copy=guide {copy.update(latest,units:units);guide?.message=copy.message}
+    }}
     @Published var follow=true
     private var inside=[UUID:Bool](),hit=[UUID:Date]()
     private var previous: Point?
@@ -227,7 +231,7 @@ final class Recorder: NSObject,ObservableObject,@preconcurrency CLLocationManage
                 }
                 inside[place.id]=now
             }
-            previous=point;latest=point;status="Recording";guide?.update(point)
+            previous=point;latest=point;status="Recording";guide?.update(point,units:units)
             if range.title=="Today" && point.date>=range.end {load(.recent())}
             let saved=point
             Task {
