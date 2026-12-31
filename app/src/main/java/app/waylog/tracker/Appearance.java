@@ -38,6 +38,7 @@ enum Appearance {
         Window window=activity.getWindow();
         window.setStatusBarColor(surface);
         window.setNavigationBarColor(surface);
+        if (Build.VERSION.SDK_INT>=29) window.setNavigationBarContrastEnforced(false);
         // This is called after setContentView. Apply the legacy flags as a
         // fallback until the decor has a controller (and for API 26–29).
         View decor=window.getDecorView();

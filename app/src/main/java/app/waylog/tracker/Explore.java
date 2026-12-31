@@ -280,8 +280,10 @@ final class Explore {
                 ? new float[]{.57f,0,0,0,0, 0,.57f,0,0,0, 0,0,.57f,0,0, 0,0,0,1,0}
                 : new float[]{-.55f,0,0,0,171, 0,-.55f,0,0,179, 0,0,-.55f,0,190, 0,0,0,1,0}));
         view.map.getMapOverlay().setColorFilter(new ColorMatrixColorFilter(style));
-        view.map.getMapOverlay().setLoadingBackgroundColor(Ui.CLOUD);
-        view.map.getMapOverlay().setLoadingLineColor(Ui.RULE);
+        // osmdroid applies the same filter to its loading-grid bitmap. Feed
+        // the inverse filter light input so the placeholder itself stays dark.
+        view.map.getMapOverlay().setLoadingBackgroundColor(satellite?Ui.CLOUD:0xfff5f5f5);
+        view.map.getMapOverlay().setLoadingLineColor(satellite?Ui.RULE:0xffd0d6dc);
     }
     private void neon() {
         view.map.getMapOverlay().setColorFilter(new ColorMatrixColorFilter(new float[]{

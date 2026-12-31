@@ -159,6 +159,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
         scheduleRefresh();
     }
 
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        // The insets controller is attached by this point. Reassert the
+        // selected icon contrast after configuration changes or dialogs.
+        if (hasFocus && ui!=null) Appearance.bars(this,ui.dark,Ui.WHITE);
+    }
+
     @Override protected void onResume() {
         super.onResume();
         screen.map.onResume();

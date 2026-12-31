@@ -26,4 +26,11 @@ public final class HealthPrivacyActivity extends Activity {
         body.addView(button);setContentView(scroller);
         Appearance.bars(this,dark,dark?0xff1c2430:0xffffffff);
     }
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            boolean dark=Appearance.dark(this);
+            Appearance.bars(this,dark,dark?0xff1c2430:0xffffffff);
+        }
+    }
 }
