@@ -45,6 +45,7 @@ final class DataPanel {
     void choose(TimeRange window) {
         Ui.Sheet s=a.ui.new Sheet("Export format");
         s.line(a.screen.rangeTitle(window)+" · Private zones omitted"+(prefs.getInt("trim",0)>0?" · hiding "+prefs.getInt("trim",0)+" m at each end":""),false);
+        s.option("Trip report & map poster","Preview a masked PDF or PNG",0,false,()->a.report.preview(window));
         for (Exchange.Format format : Exchange.Format.values()) {
             String detail=switch(format) {
                 case JSON -> "Full GPS details · compatible with the desktop viewer";

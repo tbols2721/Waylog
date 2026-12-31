@@ -38,6 +38,7 @@ public final class WaylogApp extends Application {
     volatile Observer observer;
     volatile Status status = Status.OFF;
     boolean exporting;
+    TripReport.Pending reportPending; // Approved in-memory preview; never persisted.
     int activeSeconds;
     Track.Fix current;
     Guide guidance;
