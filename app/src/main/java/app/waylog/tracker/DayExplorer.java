@@ -80,6 +80,9 @@ final class DayExplorer {
     private void search(LocalDate back) {
         Ui.Sheet s=ui.new Sheet("Search history",()->day(back));
         EditText query=s.input("Place, trip name, note, category or corrected activity","",false);
+        query.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        query.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        query.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
         s.line("Search text you saved on this device. Hidden places and deleted trip anchors do not appear.",false);
         s.action("Find matches",()->{
             String q=query.getText().toString().trim();
