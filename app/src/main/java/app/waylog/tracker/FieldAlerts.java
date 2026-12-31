@@ -37,6 +37,11 @@ final class FieldAlerts implements SharedPreferences.OnSharedPreferenceChangeLis
     void close() { prefs.unregisterOnSharedPreferenceChangeListener(this); }
     void reset() { rules.reset(); }
     void fix(Track.Fix fix) {
+        var guide=((WaylogApp)service.getApplication()).guidance;
+        if(guide!=null && guide.deviationPending) {
+            guide.deviationPending=false;
+            send("You appear to be away from your reference route. Check the map when safe.");
+        }
         if (!rules.lines.isEmpty() || !rules.fences.isEmpty()) rules.accept(fix,this::send);
     }
     void checkBattery(int level,int seconds) {

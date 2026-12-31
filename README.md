@@ -236,6 +236,18 @@ The release maintainer signs Android locally. The Git-ignored `.waylog-signing/`
 
 For a new release, update the version in `app/build.gradle` and both targets in the Xcode project. Push to `main` and wait for both CI workflows. From a clean checkout of that commit, run `./scripts/publish-release.sh` with the Android SDK, GitHub CLI, jq and sha256sum installed. The script checks both workflows, builds and verifies the signed Android package, and publishes the APK, iPhone Xcode project, desktop ZIP and SHA-256 checksums to GitHub Releases. The viewer stays local.
 
+### Offline regions and recording profiles
+
+On Android, open **Layers → Offline streets**. Import a Mapsforge `.map` file from your device, then select a saved region to show or remove it. Installing a region does not overwrite other regions. Waylog keeps one copy per file content, reads existing single-region installations, and does not download tiles in bulk. Up to 32 regions, 2 GiB per file; leave at least 64 MiB free. Removing the active map leaves the offline view without a base map; it does not turn online tiles on. The source document stays untouched. iPhone does not import Mapsforge files.
+
+On Android, choose **GPS & battery → Recording profiles**. Walking and Driving start at 10 s and 3 s; Travel uses adaptive sampling. Save a different current sampling setting into any slot. Applying a profile requires tracking to be off, and never starts it.
+
+[Mapsforge binary format](https://github.com/mapsforge/mapsforge/blob/master/docs/Specification-Binary-Map-File.md) · [Offline map downloads](https://download.mapsforge.org/maps/v5/) · [OpenStreetMap attribution](https://www.openstreetmap.org/copyright)
+
+**Reference routes (Android):** Open **Explore → Reference route**. Open a GPX containing one route or one track segment (timestamps optional; 2–8,192 points, 16 MiB max), choose a continuous recorded segment, or reopen your saved GPX reference. Preview the point count before use. A private reusable GPX copy is optional and separate from recorded history and exports. Use **Remove saved GPX reference** to erase it. Starting guidance turns cached maps on, not recording. Recording still requires a separate start; no tile server is needed.
+
+The optional off-route reminder uses distance to the closest point along the reference, not merely the nearest vertex. Two or more accurate fixes over at least five seconds must place you beyond a 100 m corridor even after accounting for error. Accuracy over 50 m or missing accuracy cannot trigger a reminder. A confirmed return inside 60 m rearms it. Signal gaps and no-record zones reset comparisons. End guidance from Explore. The line is not road routing, turn-by-turn guidance or a safety check for obstacles.
+
 ### Android smart recording
 Open **More options → Smart recording → Arm**. Arming is explicit for each session.
 While the ongoing notification is visible, Waylog requests a GPS check about every

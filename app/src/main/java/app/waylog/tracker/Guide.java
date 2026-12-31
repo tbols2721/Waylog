@@ -5,9 +5,11 @@ import static app.waylog.tracker.Track.Fix;
 
 /** A snapshot of one continuous segment. Never guides over a hidden gap. */
 final class Guide {
-    enum Mode { GHOST, BACK, PARK }
+    enum Mode { GHOST, BACK, PARK, REFERENCE }
     final List<Fix> path;
     final Mode mode;
+    final ReferenceRoute reference;
+    boolean notifyDeviation, deviationPending;
     Fix live, target, ghost;
     int at;
     long started = -1;
@@ -22,6 +24,7 @@ final class Guide {
         }
         path = new ArrayList<>(points.subList(first,end+1));
         if (mode==Mode.BACK) Collections.reverse(path);
+        reference = mode==Mode.REFERENCE?new ReferenceRoute(path):null;
         target = path.get(0);
     }
     static String direction(Fix a,Fix b) {
@@ -32,6 +35,8 @@ final class Guide {
         return new String[]{"N","NE","E","SE","S","SW","W","NW"}[((degrees+22)/45)%8]+" "+degrees+"°";
     }
     void reset() {
+        if(reference!=null)reference.reset();
+        deviationPending=false;
         live=ghost=null;
         at=0; started=-1;
         target=path.get(0);
@@ -40,9 +45,20 @@ final class Guide {
     void update(Fix p) {
         if (live!=null && !Track.joins(live,p)) reset();
         live=p;
-        if (mode==Mode.GHOST) race(p); else returnPath(p);
+        if(reference!=null){
+            deviationPending=reference.sample(p) && notifyDeviation;
+            target=path.get(reference.nearest);
+            describeReference(p);
+        } else if (mode==Mode.GHOST) race(p); else returnPath(p);
+    }
+    private void describeReference(Fix p) {
+            if(!Double.isFinite(reference.distance)) message="GPS accuracy too low to compare";
+            else if(reference.distance+p.accuracy<=ReferenceRoute.WIDTH)message="Within reference corridor";
+            else if(reference.distance-p.accuracy>ReferenceRoute.WIDTH)message=Journey.distance(reference.distance)+" from reference";
+            else message="Near corridor edge · GPS uncertainty";
     }
     void refreshUnits() {
+        if(reference!=null && live!=null){describeReference(live);return;}
         if (live!=null) {
             int savedAt=at; long savedStarted=started; Fix savedTarget=target,savedGhost=ghost;
             if (mode==Mode.GHOST) race(live); else returnPath(live);
