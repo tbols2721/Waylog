@@ -13,10 +13,15 @@ final class Journey {
         final double lat, lon;
         final int radius;
         final boolean hidden, block;
+        final String address; // null for ordinary places; Home metadata is local-only.
         Place(String name, double lat, double lon, int radius, boolean hidden) {
             this(name,lat,lon,radius,hidden,false);
         }
         Place(String name, double lat, double lon, int radius, boolean hidden, boolean block) {
+            this(name,lat,lon,radius,hidden,block,null);
+        }
+        Place(String name,double lat,double lon,int radius,boolean hidden,boolean block,String address) {
+            this.address=address;
             this.block = block;
             this.name = name;
             this.lat = lat;
@@ -24,6 +29,7 @@ final class Journey {
             this.radius = radius;
             this.hidden = hidden || block;
         }
+        boolean home() { return address!=null; }
         boolean contains(Track.Fix f) {
             // A latitude degree spans over 111 km on Track's spherical Earth.
             return Math.abs(lat - f.lat) * 111000 <= radius && Track.meters(lat, lon, f.lat, f.lon) <= radius;
@@ -130,9 +136,9 @@ final class Journey {
         return s / 60 + "m " + s % 60 + "s";
     }
     static String distance(double m) {
-        return m < 1000 ? Math.round(m) + " m" : String.format(Locale.getDefault(),"%.2f km",m / 1000);
+        return Units.current().distance(m);
     }
     static String speed(double mps) {
-        return Double.isFinite(mps) ? String.format(Locale.getDefault(),"%.1f km/h",mps * 3.6) : "—";
+        return Units.current().speed(mps);
     }
 }

@@ -53,6 +53,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
 
     @Override protected void onCreate(Bundle saved) {
         Appearance.applyTheme(this);
+        Units.select(Units.parse(Prefs.prefs(this).getString("units",null)));
         super.onCreate(saved);
         Window window = getWindow();
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false);
@@ -506,6 +507,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
     private void menu() {
         Ui.Sheet sheet=ui.new Sheet("Waylog");
         sheet.option("Appearance", Appearance.selected(this).title, 0, false, this::appearance);
+        sheet.option("Measurement units", Units.current().title, 0, false, this::measurementUnits);
         sheet.option("Explore","Movement, advanced GPS, history and ’80s mode",R.drawable.ic_explore,false,field::show);
         sheet.option("Smart recording","Arm motion-based trips for this session",R.drawable.ic_record,false,this::offerSmart);
         sheet.option("GPS & battery","Tracking interval, battery use and time left",R.drawable.ic_energy,false,power::show);
@@ -518,6 +520,18 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
         sheet.line("About & history", true);
         sheet.option("Tracking & privacy",null,0,false,this::about);
         sheet.option("Delete history…",null,0,false,this::deleteAll);
+        sheet.show();
+    }
+
+    private void measurementUnits() {
+        Ui.Sheet sheet=ui.new Sheet("Measurement units", this::menu);
+        sheet.line("Changes display values only. Saved GPS fixes, privacy zones and exports keep their original units. Weather has separate units.",false);
+        for (Units mode:Units.values()) sheet.option(mode.title,null,0,mode==Units.current(),()->{
+            Prefs.prefs(this).edit().putString("units",mode.name()).apply();
+            Units.select(mode);
+            if (app.guidance!=null) {app.guidance.refreshUnits();field.refreshGuidance();}
+            display();
+        });
         sheet.show();
     }
 

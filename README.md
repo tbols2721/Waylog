@@ -91,6 +91,7 @@ One second requests up to 3,600 fixes per hour and usually uses the most power. 
 - Long-press the map or choose **More options → Saved places & visits**. Enter coordinates and a radius, search all visits, or save a named place for later.
 
 - Select a timeline entry and choose **Edit trip & notes** to rename, categorize, attach a reduced photo, update activity or split and merge segments. Select a fix before opening Timeline for a split at that point. Otherwise Waylog uses the nearest interior fix to the midpoint. Only segments with a common boundary can merge. Automatic boundaries can be restored. Edits leave GPS fixes intact.
+- **More options → Saved places & visits → Home** sets or edits one home location. Enter a street address (optional), then enter coordinates, use the selected map point, or use a current GPS fix. Address lookup is deliberately offline/manual. Home details remain on this device and are excluded from portable backups and shared exports. The radius hides recorded GPS points from manual/GitHub exports by default; recording stays on unless you select **Do not record**. Encrypted recovery archives can still include raw previously recorded GPS history, including near Home, but do not contain the Home definition. Existing named places remain unchanged.
 - Under **Saved places & visits**, choose **Discover frequent places** to review suggestions for unnamed stops within 120 m on two or more visits.
 - **Layers → Offline streets** opens the [Mapsforge download directory](https://download.mapsforge.org/maps/v5/). Download a regional .map file in the browser, then install it from that menu. One region is stored at a time. The app renders its streets locally using [Mapsforge](https://github.com/mapsforge/mapsforge) and OpenStreetMap data. It does not bulk-download tiles from the public street map service.
 
@@ -213,6 +214,10 @@ palette; choosing a standard appearance turns it off. Android’s dark map filte
 display; satellite imagery is dimmed without inverting it. Apple’s standard map
 follows its native appearance; satellite imagery retains its colors. Recording, precision, permissions,
 privacy zones and export data are unchanged.
+
+## Measurement units
+
+Open **More options → Measurement units** on Android or **Settings → Display → Measurement units** on iPhone. Metric (default) shows km, km/h and m; Standard shows mi, mph and ft. Short distances use meters or feet. The choice persists locally. GPS fixes, privacy-zone geometry, analysis thresholds and JSON/CSV export schemas remain in their original units. Weather keeps its own preference.
 
 ## CI and releases
 

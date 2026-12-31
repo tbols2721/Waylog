@@ -91,7 +91,7 @@ final class SatellitePanel extends GnssStatus.Callback {
         }
         float accuracy=a.app.power.accuracy;
         String info=value.getSatelliteCount()+" visible · "+used+" in fix"+
-                (Float.isFinite(accuracy)?" · ±"+Math.round(accuracy)+" m":"");
+                (Float.isFinite(accuracy)?" · ±"+Units.current().height(accuracy):"");
         summary.setText(info);list.setText(text);plot.invalidate();
     }
 }

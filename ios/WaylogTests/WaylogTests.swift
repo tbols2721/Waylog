@@ -4,6 +4,55 @@ import CryptoKit
 @testable import Waylog
 
 final class WaylogTests:XCTestCase {
+    func testHomeIsDeviceLocalAndPrivacyUsesExistingRouteRules() throws {
+        // Only the disposable CI simulator's keychain and fictional coordinates.
+        try HomePlace.save(nil)
+        defer {try? HomePlace.save(nil)}
+        var home=HomePlace(address:"123 Synthetic Test Street",latitude:0,longitude:0)
+        XCTAssertTrue(home.valid)
+        XCTAssertEqual(home.privacy,1)
+        try HomePlace.save(home)
+        XCTAssertEqual(try HomePlace.load()?.address,home.address)
+        let rows=[p(0,0),p(60,0.01)]
+        let exported=try JSONEncoder().encode(RouteFile(rows,places:[home.place]))
+        XCTAssertEqual(try RouteFile.read(exported).count,1)
+        XCTAssertFalse(String(decoding:exported,as:UTF8.self).contains(home.address))
+        var policy=RecordingFixPolicy()
+        policy.start(session:p(0,0).timestampMs)
+        _=try accepted(policy.decide(fix(0,0),authorization:.authorizedWhenInUse,
+                                     accuracy:.fullAccuracy,interval:5,places:[home.place]))
+        home.privacy=2;home.address="Edited Synthetic Street"
+        try HomePlace.save(home)
+        XCTAssertEqual(try HomePlace.load()?.privacy,2)
+        guard case .privateZone=policy.decide(fix(1,0),authorization:.authorizedWhenInUse,
+                                               accuracy:.fullAccuracy,interval:5,places:[home.place]) else {
+            XCTFail("Explicit Do not record should block a home fix");return
+        }
+        home.latitude=91
+        XCTAssertFalse(home.valid)
+        XCTAssertThrowsError(try HomePlace.save(home))
+        try HomePlace.save(nil)
+        XCTAssertNil(try HomePlace.load())
+    }
+
+    func testMeasurementUnitsPresentSIWithoutChangingValues() {
+        let defaults=UserDefaults(suiteName:"WaylogUnitsTests")!
+        defer {defaults.removePersistentDomain(forName:"WaylogUnitsTests")}
+        defaults.removePersistentDomain(forName:"WaylogUnitsTests")
+        XCTAssertEqual(MeasurementUnits.selected(defaults),.metric)
+        defaults.set("standard",forKey:"measurementUnits")
+        XCTAssertEqual(MeasurementUnits.selected(defaults),.standard)
+        XCTAssertEqual(MeasurementUnits.standard.distance(1609.344),"1.00 mi")
+        XCTAssertEqual(MeasurementUnits.metric.distance(1609.344),"1.61 km")
+        XCTAssertEqual(MeasurementUnits.standard.height(100),"328 ft")
+        XCTAssertEqual(MeasurementUnits.standard.height(-10),"-33 ft")
+        XCTAssertEqual(MeasurementUnits.metric.height(nil),"—")
+        XCTAssertEqual(MeasurementUnits.standard.speed(26.8224),"60.0 mph")
+        XCTAssertEqual(MeasurementUnits.metric.speed(26.8224),"96.6 km/h")
+        defaults.set("invalid",forKey:"measurementUnits")
+        XCTAssertEqual(MeasurementUnits.selected(defaults),.metric)
+    }
+
     func testAppearanceResolvesSystemAndNeon() {
         XCTAssertNil(Appearance.system.scheme(neon:false))
         XCTAssertEqual(Appearance.light.scheme(neon:false),.light)

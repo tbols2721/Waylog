@@ -1,6 +1,7 @@
 import Foundation
 import CoreLocation
 import SQLite3
+import Security
 
 enum LogError: Error { case storage, invalid, upload, unavailable }
 extension Date {
@@ -64,6 +65,56 @@ struct Place: Codable, Identifiable {
     var privacy: Int  // 0 public, 1 omit from exports, 2 also pause recording
     var reminder: Int // 0 none, 1 enter, 2 leave, 3 both
     func contains(_ p: Point) -> Bool { point.distance(p)<=radius }
+}
+
+// Keychain item is local to this device; never part of GPS exports, iCloud sync,
+// ordinary place preferences, or a migratable device backup.
+struct HomePlace: Codable {
+    var address:String
+    var latitude:Double
+    var longitude:Double
+    var radius:Double=100
+    var privacy:Int=1
+    var place:Place {
+        Place(name:"Home",point:Point(sessionId:0,timestampMs:0,latitude:latitude,longitude:longitude),
+              radius:radius,privacy:privacy,reminder:0)
+    }
+    var valid:Bool {
+        latitude.isFinite && longitude.isFinite && CLLocationCoordinate2DIsValid(place.point.coordinate)
+        && radius.isFinite && (25...5000).contains(radius) && (0...2).contains(privacy)
+    }
+    private static var query:[String:Any] {
+        [kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:"ios.waylog.local.home",
+         kSecAttrAccount as String:"home",kSecAttrSynchronizable as String:false]
+    }
+    static func load() throws -> Self? {
+        var q=query
+        q[kSecReturnData as String]=true
+        var result:CFTypeRef?
+        let status=SecItemCopyMatching(q as CFDictionary,&result)
+        if status==errSecItemNotFound {return nil}
+        guard status==errSecSuccess,let data=result as? Data else {throw LogError.storage}
+        let value=try JSONDecoder().decode(Self.self,from:data)
+        guard value.valid else {throw LogError.invalid}
+        return value
+    }
+    static func save(_ value:Self?) throws {
+        guard let value else {
+            let status=SecItemDelete(query as CFDictionary)
+            guard status==errSecSuccess || status==errSecItemNotFound else {throw LogError.storage}
+            return
+        }
+        guard value.valid else {throw LogError.invalid}
+        let data=try JSONEncoder().encode(value)
+        var q=query
+        q[kSecValueData as String]=data
+        q[kSecAttrAccessible as String]=kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        let status=SecItemAdd(q as CFDictionary,nil)
+        if status==errSecDuplicateItem {
+            guard SecItemUpdate(query as CFDictionary,[kSecValueData as String:data] as CFDictionary)==errSecSuccess
+            else {throw LogError.storage}
+        } else if status != errSecSuccess {throw LogError.storage}
+    }
 }
 struct Gate: Codable, Identifiable {
     var id=UUID()
@@ -199,8 +250,34 @@ actor RouteLog {
     }
     deinit {sqlite3_close(handle)}
 }
-func distanceText(_ m: Double) -> String {
-    m>=1000 ? String(format:"%.2f km",m/1000) : String(format:"%.0f m",m)
+// Presentation only; stored GPS values and privacy geometry remain SI.
+enum MeasurementUnits: String, CaseIterable, Hashable {
+    case metric, standard
+    var title: String { self == .metric ? "Metric (km, km/h, m)" : "Standard (mi, mph, ft)" }
+    var largeMeters: Double { self == .metric ? 1000 : 1609.344 }
+    var smallMeters: Double { self == .metric ? 1 : 0.3048 }
+    var largeLabel: String { self == .metric ? "km" : "mi" }
+    var smallLabel: String { self == .metric ? "m" : "ft" }
+    var speedLabel: String { self == .metric ? "km/h" : "mph" }
+    func heightValue(_ meters:Double)->Double { meters/smallMeters }
+    func height(_ meters:Double?)->String {
+        guard let meters,meters.isFinite else{return "—"}
+        return String(format:"%.0f %@",heightValue(meters),smallLabel)
+    }
+    func distance(_ meters:Double)->String {
+        guard meters.isFinite else{return "—"}
+        return meters>=largeMeters ? String(format:"%.2f %@",meters/largeMeters,largeLabel) : height(meters)
+    }
+    func speed(_ mps:Double)->String {
+        guard mps.isFinite else{return "—"}
+        return String(format:"%.1f %@",mps*(self == .metric ? 3.6 : 1/0.44704),speedLabel)
+    }
+    static func selected(_ defaults:UserDefaults = .standard)->Self {
+        Self(rawValue:defaults.string(forKey:"measurementUnits") ?? "") ?? .metric
+    }
+}
+func distanceText(_ m: Double, units:MeasurementUnits = .metric) -> String {
+    units.distance(m)
 }
 func elapsedText(_ seconds: Double) -> String {
     let value=Int(max(0,seconds))

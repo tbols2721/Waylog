@@ -77,6 +77,7 @@ struct ExploreView:View {
                     Toggle("’80s mode",isOn:$neon)
                     Toggle("Satellite imagery",isOn:$imagery)
                     NavigationLink("Historical maps & events"){historical}
+                    NavigationLink("Home"){HomeView(reference:reference,latest:log.latest)}
                 }
                 if loading {ProgressView("Studying the selected period…")}
                 Section("Movement intelligence") {
@@ -95,7 +96,7 @@ struct ExploreView:View {
                     Text("Use the play button on the tilted map. Apple Maps terrain varies by area.").font(.footnote)
                     NavigationLink("Elevation profile"){profile}
                     if let p=reference {
-                        LabeledContent("GPS accuracy",value:p.accuracyMeters.map{distanceText($0)} ?? "Unknown")
+                        LabeledContent("GPS accuracy",value:p.accuracyMeters.map{distanceText($0,units:log.units)} ?? "Unknown")
                         NavigationLink("Weather at this point"){WeatherView(point:p)}
                     }
                     NavigationLink("Steps & Health"){HealthView()}
@@ -103,7 +104,7 @@ struct ExploreView:View {
                 }
             }.navigationTitle("Explore").toolbar{Button("Done"){done()}}
                 .task {
-                    let rows=log.points,places=log.places,p=reference
+                    let rows=log.points,places=log.allPlaces,p=reference
                     let report=await Task.detached {Analysis(rows,places:places)}.value
                     info=report;events=await Task.detached {Atlas.events(near:p)}.value;loading=false
                 }
@@ -112,7 +113,7 @@ struct ExploreView:View {
     private func guide(_ mode:Direction.Mode,_ points:[Point]) {
         guard let first=points.first else {return}
         log.guide=Direction(mode:mode,path:points,marker:first)
-        if let live=log.latest {log.guide?.update(live)}
+        if let live=log.latest {log.guide?.update(live,units:log.units)}
         focus=first;done()
     }
     var movement:some View {
@@ -143,7 +144,7 @@ struct ExploreView:View {
     }
     var atlas:some View {
         List {
-            Text("\(info.discoveries.count) areas · \(distanceText(info.distance))")
+            Text("\(info.discoveries.count) areas · \(distanceText(info.distance,units:log.units))")
             ForEach([25,500,5000],id:\.self){n in ProgressView("\(n) areas",value:Double(min(n,info.discoveries.count)),total:Double(n))}
             Section("Latest first visits · selected period") {
                 ForEach(Array(info.discoveries.values.sorted{$0.date>$1.date}.prefix(100))){p in
@@ -159,7 +160,7 @@ struct ExploreView:View {
     var trips:some View {
         List(info.trips.reversed()){trip in
             Button {show(trip)} label:{
-                VStack(alignment:.leading){Text(trip.first.date.formatted());Text(distanceText(trip.distance)+" · "+elapsedText(trip.duration)).font(.subheadline)}
+                VStack(alignment:.leading){Text(trip.first.date.formatted());Text(distanceText(trip.distance,units:log.units)+" · "+elapsedText(trip.duration)).font(.subheadline)}
             }
         }.navigationTitle("Continuous trips")
     }
@@ -168,17 +169,17 @@ struct ExploreView:View {
         return List {
             if data.isEmpty {Text("No altitude available for this segment.")}
             else {
-                Chart(data) {p in LineMark(x:.value("Time",p.date),y:.value("Height",p.altitudeMeters ?? 0))}
+                Chart(data) {p in LineMark(x:.value("Time",p.date),y:.value("Height ("+log.units.smallLabel+")",log.units.heightValue(p.altitudeMeters ?? 0)))}
                     .chartYScale(domain:.automatic(includesZero:false)).frame(height:220)
                 LabeledContent("Segment low",value:distanceTextHeight(data.compactMap(\.altitudeMeters).min()))
                 LabeledContent("Segment high",value:distanceTextHeight(data.compactMap(\.altitudeMeters).max()))
             }
-            LabeledContent("Period climb",value:distanceText(info.gain))
-            LabeledContent("Period descent",value:distanceText(info.loss))
+            LabeledContent("Period climb",value:log.units.height(info.gain))
+            LabeledContent("Period descent",value:log.units.height(info.loss))
             Text("GPS heights are approximate. Total climb and descent use changes of 3 m or more.").font(.footnote)
         }.navigationTitle("Elevation")
     }
-    func distanceTextHeight(_ h:Double?)->String {String(format:"%.0f m",h ?? 0)}
+    func distanceTextHeight(_ h:Double?)->String {log.units.height(h)}
     var historical:some View {
         List {
             Section("Approximate world borders") {
@@ -198,6 +199,10 @@ struct ExploreView:View {
     }
     var rules:some View {
         Form {
+            Section("Home") {
+                NavigationLink("Home") {HomeView(reference:reference,latest:log.latest)}
+                Text(log.home==nil ? "Set a private home location." : "Home saved on this device.").font(.footnote)
+            }
             Section("Use a selected or latest point") {
                 TextField("Name",text:$label)
                 if let p=reference {
@@ -218,7 +223,7 @@ struct ExploreView:View {
             }
             ForEach($log.places){$site in
                 Section(site.name) {
-                    Stepper("Radius \(Int(site.radius)) m",value:$site.radius,in:25...5000,step:25)
+                    Stepper("Radius "+log.units.height(site.radius),value:$site.radius,in:25...5000,step:25)
                     Picker("Privacy",selection:$site.privacy){Text("Normal").tag(0);Text("Hide on export").tag(1);Text("Do not record").tag(2)}
                     if site.privacy != 2 {
                         Picker("Reminder",selection:$site.reminder){Text("Off").tag(0);Text("Arrival").tag(1);Text("Departure").tag(2);Text("Both").tag(3)}
@@ -231,5 +236,78 @@ struct ExploreView:View {
                 ForEach(log.gates){g in Text(g.name)}.onDelete{log.gates.remove(atOffsets:$0)}
             }
         }.navigationTitle("Places & lines")
+    }
+}
+
+struct HomeView:View {
+    @EnvironmentObject var log:Recorder
+    @Environment(\.dismiss) private var done
+    let reference:Point?
+    let latest:Point?
+    @State private var address=""
+    @State private var latitude=""
+    @State private var longitude=""
+    @State private var radius=100.0
+    @State private var privacy=1
+    @State private var initialized=false
+    @State private var removing=false
+    @State private var homeError=""
+    private var value:HomePlace? {
+        guard let lat=Double(latitude.trimmingCharacters(in:.whitespacesAndNewlines)),
+              let lon=Double(longitude.trimmingCharacters(in:.whitespacesAndNewlines)) else {return nil}
+        let entry=HomePlace(address:address.trimmingCharacters(in:.whitespacesAndNewlines),
+                            latitude:lat,longitude:lon,radius:radius,privacy:privacy)
+        return entry.valid ? entry : nil
+    }
+    private func use(_ point:Point) {
+        latitude=String(point.latitude);longitude=String(point.longitude)
+    }
+    var body:some View {
+        Form {
+            Section("Address · local to this device") {
+                TextField("Street address (optional)",text:$address)
+                    .autocorrectionDisabled().accessibilityIdentifier("homeAddress")
+                Text("No online address lookup. Home details are excluded from exports and backups.").font(.footnote)
+            }
+            Section("Location") {
+                TextField("Latitude",text:$latitude).keyboardType(.numbersAndPunctuation).accessibilityIdentifier("homeLatitude")
+                TextField("Longitude",text:$longitude).keyboardType(.numbersAndPunctuation).accessibilityIdentifier("homeLongitude")
+                if let reference {Button("Use selected route point"){use(reference)}}
+                if let latest {Button("Use current GPS fix"){use(latest)}}
+                Text("Enter coordinates or choose a recorded point.").font(.footnote)
+            }
+            Section("Privacy zone") {
+                Stepper("Radius "+log.units.height(radius),value:$radius,in:25...5000,step:25)
+                Picker("Privacy",selection:$privacy) {
+                    Text("Normal").tag(0)
+                    Text("Hide on export").tag(1)
+                    Text("Do not record").tag(2)
+                }
+                Text("Home details always stay local. Hide on export omits GPS points inside the radius. Do not record also pauses recording inside it. Nearby points may reveal the area.").font(.footnote)
+            }
+            Button("Save Home") {
+                guard let value else {return}
+                do {try log.setHome(value);done()} catch {homeError="Unable to save Home."}
+            }.disabled(value==nil)
+            if log.home != nil || log.homeUnavailable {
+                Button("Remove Home",role:.destructive){removing=true}
+            }
+            if !homeError.isEmpty {Text(homeError).foregroundStyle(.red)}
+        }
+        .navigationTitle("Home")
+        .scrollDismissesKeyboard(.interactively)
+        .onAppear {
+            guard !initialized else {return}
+            initialized=true
+            if let existing=log.home {
+                address=existing.address;latitude=String(existing.latitude);longitude=String(existing.longitude)
+                radius=existing.radius;privacy=existing.privacy
+            }
+        }
+        .confirmationDialog("Remove Home and its export restrictions?",isPresented:$removing,titleVisibility:.visible) {
+            Button("Remove Home",role:.destructive) {
+                do {try log.setHome(nil);done()} catch {homeError="Unable to remove Home."}
+            }
+        }
     }
 }
