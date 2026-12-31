@@ -52,33 +52,49 @@ public class HistoryEditTest {
         prefs.edit().clear().commit();
         try{
             save(99,START,40,-90);
-            save(99,START+1000,40.00001,-90);
+            save(99,START+1000,40.0001,-90);
             save(100,START+20000,41,-90);
-            String existing="trip.99."+START,unaffected="trip.100."+(START+20000);
-            prefs.edit().putString(existing,"Business").putString(unaffected,"Personal").commit();
+            save(100,START+21000,41.0001,-90);
+            Track pre=store.load(TimeRange.preset(TimeRange.Kind.ALL),null);
+            Journey.Leg existingLeg=new Journey.Leg(pre.fixes.get(0),false);existingLeg.add(pre.fixes.get(1));
+            Journey.Leg unaffectedLeg=new Journey.Leg(pre.fixes.get(2),false);unaffectedLeg.add(pre.fixes.get(3));
+            // Exercise the actual Mileage Inbox save path, not a guessed key.
+            MileageInbox.saveReview(prefs,existingLeg,"Business","Synthetic delivery","Vehicle A");
+            MileageInbox.saveReview(prefs,unaffectedLeg,"Personal","Synthetic errands","Vehicle B");
+            String existing=existingLeg.key(),unaffected=unaffectedLeg.key();
             var parsed=csv(row(START,40,-90)+row(START+5000,40.0001,-90)+row(START+10000,40.0002,-90));
             long first=merge(parsed);
             var repeated=HistoryEdit.preview(store,parsed);
             assertEquals(0,repeated.added());assertEquals(3,repeated.duplicates());
             assertEquals(0,HistoryEdit.merge(store,parsed,repeated).batch());
             assertEquals(2,HistoryEdit.previewDelete(store,null,null,first).count());
-            String imported="trip."+START+"."+(START+5000),note="journal."+imported+".note";
-            prefs.edit().putString(imported,"Business").putString(note,"Private synthetic note").commit();
+            Track importedRows=store.load(TimeRange.custom(START+5000,START+10001),null);
+            Journey.Leg importedLeg=new Journey.Leg(importedRows.fixes.get(0),false);importedLeg.add(importedRows.fixes.get(1));
+            String imported=importedLeg.key(),note=Journal.key(importedLeg,"note");
+            MileageInbox.saveReview(prefs,importedLeg,"Business","Temporary label","Vehicle C");
+            prefs.edit().putString(note,"Private synthetic note").commit();
             HistoryEdit.delete(store,HistoryEdit.previewDelete(store,null,null,first),prefs);
-            assertEquals(3,count());
+            assertEquals(4,count());
             // Simulate process death after the database transaction but before
             // metadata cleanup; the pending key survives database reopen.
             store.close();store=new TrackStore(context,DB);
             assertTrue(HistoryEdit.drainMetadata(store,prefs));
             assertFalse(prefs.contains(imported));assertFalse(prefs.contains(note));
+            assertFalse(prefs.contains(MileageInbox.vehicleKey(importedLeg)));
+            assertFalse(prefs.contains(MileageInbox.detailKey(importedLeg)));
             assertEquals("Business",prefs.getString(existing,""));assertEquals("Personal",prefs.getString(unaffected,""));
+            assertEquals("Vehicle A",prefs.getString(MileageInbox.vehicleKey(existingLeg),""));
+            assertEquals("Synthetic errands",prefs.getString(MileageInbox.detailKey(unaffectedLeg),""));
             long again=merge(parsed);
             assertFalse(prefs.contains(imported)); // no stale label on reimport
             HistoryEdit.delete(store,HistoryEdit.previewDelete(store,null,null,again),prefs);
             HistoryEdit.drainMetadata(store,prefs);
             HistoryEdit.delete(store,HistoryEdit.previewDelete(store,TimeRange.custom(START,START+1),99L,null),prefs);
             HistoryEdit.drainMetadata(store,prefs);
-            assertFalse(prefs.contains(existing));assertEquals("Personal",prefs.getString(unaffected,""));
+            assertFalse(prefs.contains(existing));assertFalse(prefs.contains(MileageInbox.vehicleKey(existingLeg)));
+            assertFalse(prefs.contains(MileageInbox.detailKey(existingLeg)));
+            assertEquals("Personal",prefs.getString(unaffected,""));
+            assertEquals("Vehicle B",prefs.getString(MileageInbox.vehicleKey(unaffectedLeg),""));
         }finally{prefs.edit().clear().commit();}
     }
     @Test public void legacyJsonDuplicateProtectsOwnedRow() throws Exception{

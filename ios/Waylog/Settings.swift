@@ -253,7 +253,7 @@ struct WeatherView:View {
     var body:some View {
         Form {
             Text(point.date.formatted())
-            if log.places.contains(where:{$0.privacy != 0 && $0.contains(point)}) {
+            if log.homeUnavailable || log.allPlaces.contains(where:{$0.privacy != 0 && $0.contains(point)}) {
                 Text("Weather is off inside private zones.")
             } else {
                 Toggle("Fahrenheit, mph, inches",isOn:$imperial)
