@@ -240,7 +240,7 @@ For a new release, update the version in `app/build.gradle` and both targets in 
 
 On Android, open **Layers → Offline streets**. Import a Mapsforge `.map` file from your device, then select a saved region to show or remove it. Installing a region does not overwrite other regions. Waylog keeps one copy per file content, reads existing single-region installations, and does not download tiles in bulk. Up to 32 regions, 2 GiB per file; leave at least 64 MiB free. Removing the active map leaves the offline view without a base map; it does not turn online tiles on. The source document stays untouched. iPhone does not import Mapsforge files.
 
-Choose **GPS & battery → Recording profiles** on Android or **Settings → Precise GPS → Recording profiles** on iPhone. Walking and Driving start at 10 s and 3 s. Travel starts in adaptive mode on Android and at a fixed 15 s interval on iPhone. Save a different current sampling setting into any slot. Applying a profile requires tracking to be off, and never starts it.
+On Android, choose **GPS & battery → Recording profiles**. Walking and Driving start at 10 s and 3 s; Travel uses adaptive sampling. Save a different current sampling setting into any slot. Applying a profile requires tracking to be off, and never starts it.
 
 [Mapsforge binary format](https://github.com/mapsforge/mapsforge/blob/master/docs/Specification-Binary-Map-File.md) · [Offline map downloads](https://download.mapsforge.org/maps/v5/) · [OpenStreetMap attribution](https://www.openstreetmap.org/copyright)
 
