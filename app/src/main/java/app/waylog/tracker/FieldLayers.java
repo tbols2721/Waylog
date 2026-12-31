@@ -70,7 +70,7 @@ abstract class FieldLayers {
                 s.option("Show tile","Orange outline · © OpenStreetMap contributors",0,false,()->{
                     region=roads;locate(new Fix(0,0,0,(roads.north+roads.south)/2,(roads.east+roads.west)/2,0),13.5);
                 });
-            } else s.option("Offline streets",atlas.region.exists()?"No streets at the map center. Try another region.":
+            } else s.option("Offline streets",atlas.region!=null && atlas.region.isFile()?"No streets at the map center. Try another region.":
                     "Install a regional map to measure completion",0,false,a.offline::options);
             if (region!=null) s.option("Hide tile",null,0,false,()->{region=null;redraw();});
             s.line("Challenges · all time",true);
