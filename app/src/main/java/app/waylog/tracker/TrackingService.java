@@ -208,9 +208,9 @@ public final class TrackingService extends Service implements LocationListener {
         long now=SystemClock.elapsedRealtime();
         boolean hidden;
         try {
-            String places = settings.getString("places", "[]");
+            String places = settings.getString("places", "[]")+"\n"+settings.getString(Prefs.HOME,"");
             if (!places.equals(loadedPlaces)) {
-                zones = Prefs.parsePlaces(places);
+                zones = Prefs.places(settings);
                 loadedPlaces = places;
             }
             hidden = !zones.isEmpty() && Sampling.blocked(location.getLatitude(), location.getLongitude(), zones);

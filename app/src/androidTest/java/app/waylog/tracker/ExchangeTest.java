@@ -61,6 +61,37 @@ public class ExchangeTest {
         return doc.toString();
     }
 
+    @Test public void homeIsLocalAndUsesExplicitRecordingPrivacy() throws Exception {
+        Journey.Place ordinary=new Journey.Place("Existing",1,2,100,false);
+        tags.edit().putString("places",Prefs.placeJson(java.util.List.of(ordinary))).commit();
+        Journey.Place home=new Journey.Place("Home",41.882,-87,100,true,false,"123 Synthetic Test Street");
+        assertTrue(Prefs.saveHome(tags,home));
+        assertEquals("123 Synthetic Test Street",Prefs.home(tags).address);
+        assertEquals(2,Prefs.places(tags).size());
+        assertFalse(Sampling.blocked(home.lat,home.lon,Prefs.places(tags)));
+        assertFalse(Prefs.placeJson(Prefs.places(tags)).contains("Home"));
+        HistoryArchive backup=new HistoryArchive(tags,java.util.UUID.randomUUID().toString(),0,0);
+        assertEquals(java.util.Set.of("places"),backup.metadata.keySet());
+        assertFalse(backup.metadata.get("places").contains("Synthetic Test Street"));
+        assertFalse(backup.metadata.get("places").contains("41.882"));
+        assertFalse(HistoryArchive.portable(Prefs.HOME));
+        save(0,41.882); save(60,41.890);
+        for (Exchange.Format format:java.util.List.of(Exchange.Format.JSON,Exchange.Format.CSV,Exchange.Format.GPX,Exchange.Format.GEOJSON)) {
+            StringWriter out=new StringWriter();
+            assertEquals(1,Exchange.write(store,all,out,format,Prefs.places(tags),tags));
+            assertFalse(out.toString().contains("Synthetic Test Street"));
+            assertFalse(out.toString().contains("41.882"));
+        }
+        Journey.Place blocked=new Journey.Place("Home",41.882,-87,100,true,true,"Edited synthetic address");
+        assertTrue(Prefs.saveHome(tags,blocked));
+        assertEquals("Edited synthetic address",Prefs.home(tags).address);
+        assertTrue(Sampling.blocked(home.lat,home.lon,Prefs.places(tags)));
+        assertTrue(Prefs.saveHome(tags,null));
+        assertNull(Prefs.home(tags));
+        assertEquals(1,Prefs.places(tags).size());
+        assertEquals("Existing",Prefs.places(tags).get(0).name);
+    }
+
     @Test public void boundedReadsRespectTiesLateImportsAndPrivateGaps() throws Exception {
         SQLiteDatabase db = store.getWritableDatabase();
         // The first row inserted belongs at the end. Two other fixes share a

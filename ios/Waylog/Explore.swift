@@ -77,6 +77,7 @@ struct ExploreView:View {
                     Toggle("’80s mode",isOn:$neon)
                     Toggle("Satellite imagery",isOn:$imagery)
                     NavigationLink("Historical maps & events"){historical}
+                    NavigationLink("Home"){HomeView(reference:reference,latest:log.latest)}
                 }
                 if loading {ProgressView("Studying the selected period…")}
                 Section("Movement intelligence") {
@@ -103,7 +104,7 @@ struct ExploreView:View {
                 }
             }.navigationTitle("Explore").toolbar{Button("Done"){done()}}
                 .task {
-                    let rows=log.points,places=log.places,p=reference
+                    let rows=log.points,places=log.allPlaces,p=reference
                     let report=await Task.detached {Analysis(rows,places:places)}.value
                     info=report;events=await Task.detached {Atlas.events(near:p)}.value;loading=false
                 }
@@ -198,6 +199,10 @@ struct ExploreView:View {
     }
     var rules:some View {
         Form {
+            Section("Home") {
+                NavigationLink("Home") {HomeView(reference:reference,latest:log.latest)}
+                Text(log.home==nil ? "Set a private home location." : "Home saved on this device.").font(.footnote)
+            }
             Section("Use a selected or latest point") {
                 TextField("Name",text:$label)
                 if let p=reference {
@@ -231,5 +236,78 @@ struct ExploreView:View {
                 ForEach(log.gates){g in Text(g.name)}.onDelete{log.gates.remove(atOffsets:$0)}
             }
         }.navigationTitle("Places & lines")
+    }
+}
+
+struct HomeView:View {
+    @EnvironmentObject var log:Recorder
+    @Environment(\.dismiss) private var done
+    let reference:Point?
+    let latest:Point?
+    @State private var address=""
+    @State private var latitude=""
+    @State private var longitude=""
+    @State private var radius=100.0
+    @State private var privacy=1
+    @State private var initialized=false
+    @State private var removing=false
+    @State private var error=""
+    private var value:HomePlace? {
+        guard let lat=Double(latitude.trimmingCharacters(in:.whitespacesAndNewlines)),
+              let lon=Double(longitude.trimmingCharacters(in:.whitespacesAndNewlines)) else {return nil}
+        let entry=HomePlace(address:address.trimmingCharacters(in:.whitespacesAndNewlines),
+                            latitude:lat,longitude:lon,radius:radius,privacy:privacy)
+        return entry.valid ? entry : nil
+    }
+    private func use(_ point:Point) {
+        latitude=String(point.latitude);longitude=String(point.longitude)
+    }
+    var body:some View {
+        Form {
+            Section("Address · local to this device") {
+                TextField("Street address (optional)",text:$address)
+                    .autocorrectionDisabled().accessibilityIdentifier("homeAddress")
+                Text("No online address lookup. Home details are excluded from exports and backups.").font(.footnote)
+            }
+            Section("Location") {
+                TextField("Latitude",text:$latitude).keyboardType(.numbersAndPunctuation).accessibilityIdentifier("homeLatitude")
+                TextField("Longitude",text:$longitude).keyboardType(.numbersAndPunctuation).accessibilityIdentifier("homeLongitude")
+                if let reference {Button("Use selected route point"){use(reference)}}
+                if let latest {Button("Use current GPS fix"){use(latest)}}
+                Text("Enter coordinates or choose a recorded point.").font(.footnote)
+            }
+            Section("Privacy zone") {
+                Stepper("Radius \(Int(radius)) m",value:$radius,in:25...5000,step:25)
+                Picker("Privacy",selection:$privacy) {
+                    Text("Normal").tag(0)
+                    Text("Hide on export").tag(1)
+                    Text("Do not record").tag(2)
+                }
+                Text("Home details always stay local. Hide on export omits GPS points inside the radius. Do not record also pauses recording inside it. Nearby points may reveal the area.").font(.footnote)
+            }
+            Button("Save Home") {
+                guard let value else {return}
+                do {try log.setHome(value);done()} catch {error="Unable to save Home."}
+            }.disabled(value==nil)
+            if log.home != nil || log.homeUnavailable {
+                Button("Remove Home",role:.destructive){removing=true}
+            }
+            if !error.isEmpty {Text(error).foregroundStyle(.red)}
+        }
+        .navigationTitle("Home")
+        .scrollDismissesKeyboard(.interactively)
+        .onAppear {
+            guard !initialized else {return}
+            initialized=true
+            if let existing=log.home {
+                address=existing.address;latitude=String(existing.latitude);longitude=String(existing.longitude)
+                radius=existing.radius;privacy=existing.privacy
+            }
+        }
+        .confirmationDialog("Remove Home and its export restrictions?",isPresented:$removing,titleVisibility:.visible) {
+            Button("Remove Home",role:.destructive) {
+                do {try log.setHome(nil);done()} catch {error="Unable to remove Home."}
+            }
+        }
     }
 }

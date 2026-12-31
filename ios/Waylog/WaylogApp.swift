@@ -318,7 +318,7 @@ struct RouteView:View {
         working=true
         Task {
             defer{working=false}
-            do {file=JSONFile(data:try await log.database.export(period,places:log.places));saving=true}
+            do {file=JSONFile(data:try await log.database.export(period,places:try log.exportPlaces()));saving=true}
             catch {log.problem="Unable to prepare the export."}
         }
     }
