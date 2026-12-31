@@ -5,7 +5,10 @@ final class FitnessPackets {
     static int heart(byte[] p) {
         if(p==null||p.length<2) return -1;
         if((p[0]&4)!=0&&(p[0]&2)==0)return -1; // Supported contact detection reports no contact.
-        int rate=(p[0]&1)==0?u8(p,1):p.length>=3?u16(p,1):-1;
+        int flags=u8(p,0),end=(flags&1)==0?2:3;
+        if((flags&8)!=0)end+=2;
+        if((flags&0xe0)!=0||p.length<end||((flags&16)==0?p.length!=end:p.length-end<2||(p.length-end)%2!=0))return -1;
+        int rate=(flags&1)==0?u8(p,1):u16(p,1);
         return rate>=20&&rate<=250?rate:-1;
     }
     static int u8(byte[] p,int at){return p[at]&255;}
