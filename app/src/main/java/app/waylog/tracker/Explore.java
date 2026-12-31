@@ -301,7 +301,9 @@ final class Explore {
         }
         view.map.setUseDataConnection(!local && !prefs.getBoolean("offline",false));
         ITileSource source=sat ? new XYTileSource("EOX2016",0,14,256,".jpg",new String[]{
-                "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/"}) {
+                "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/"},
+                "© EOX · Copernicus 2016 · CC BY 4.0",
+                new TileSourcePolicy(2, TileSourcePolicy.FLAG_NO_BULK | TileSourcePolicy.FLAG_NO_PREVENTIVE)) {
             @Override public String getTileURLString(long index) {
                 return getBaseUrl()+MapTileIndex.getZoom(index)+"/"+MapTileIndex.getY(index)+"/"+MapTileIndex.getX(index)+".jpg";
             }

@@ -125,6 +125,8 @@ public class CloseupMapDeviceTest {
                 assertEquals(17,m.getZoomLevelDouble(),0);
                 assertEquals(14,m.getTileProvider().getTileSource().getMaximumZoomLevel());
                 assertFalse(m.useDataConnection());
+                assertFalse(((org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase)
+                        m.getTileProvider().getTileSource()).getTileSourcePolicy().acceptsPreventive());
                 assertNativeDraw(m,14);
             });
             scene.onActivity(a->click(a,"Zoom out"));
