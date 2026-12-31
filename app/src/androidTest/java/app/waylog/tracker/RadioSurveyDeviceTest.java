@@ -30,6 +30,28 @@ public class RadioSurveyDeviceTest {
             });
         }
     }
+    @Test public void deniedPrecisePermissionCannotStartMeasurements(){
+        Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        org.junit.Assume.assumeTrue(context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED);
+        var instrumentation=InstrumentationRegistry.getInstrumentation();
+        try(ActivityScenario<RadioSurveyActivity> activity=ActivityScenario.launch(
+                new Intent(context,RadioSurveyActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))){
+            // Exercise the real permission-result handler without initiating a
+            // radio scan or asking a user to grant location.
+            activity.onActivity(a->{
+                CheckBox authorized=(CheckBox)find(a.getWindow().getDecorView(),"I am authorized to survey this fixed device");
+                authorized.setChecked(true);
+                a.onRequestPermissionsResult(190,new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION},
+                        new int[]{android.content.pm.PackageManager.PERMISSION_DENIED});
+                assertNotNull(find(a.getWindow().getDecorView(),"Permission denied or approximate only. No scans or measurements."));
+                assertFalse(find(a.getWindow().getDecorView(),"Measure at this station").isEnabled());
+                assertFalse(find(a.getWindow().getDecorView(),"Save pseudonymous survey JSON").isEnabled());
+            });
+            activity.moveToState(androidx.lifecycle.Lifecycle.State.CREATED);
+            activity.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
+            activity.onActivity(a->assertFalse(find(a.getWindow().getDecorView(),"Measure at this station").isEnabled()));
+        }
+    }
     @Test public void exportContainsOnlyPseudonymousLocalCoordinates() throws Exception {
         RadioSurvey r=new RadioSurvey(RadioSurvey.Method.WIFI_RSSI,5000);
         assertTrue(r.record(1,2,-55,0,5001,5000,5001));

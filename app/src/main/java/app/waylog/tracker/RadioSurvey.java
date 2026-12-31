@@ -60,6 +60,15 @@ final class RadioSurvey {
     }
     static boolean coordinate(double value){return Double.isFinite(value)&&Math.abs(value)<=500;}
     static boolean validRange(double d,double sigma){return Double.isFinite(d)&&d>=.1&&d<=100&&Double.isFinite(sigma)&&sigma>0&&sigma<=100;}
+    boolean canMeasure(double x,double y){
+        if(!coordinate(x)||!coordinate(y))return false;
+        for(Station s:stations){
+            double separation=Math.hypot(s.x-x,s.y-y);
+            if(separation<.05)return s.samples.size()<MAX_SAMPLES;
+            if(separation<.75)return false;
+        }
+        return stations.size()<MAX_STATIONS;
+    }
     boolean record(double x,double y,double value,double sigma,long observed,long requested,long now){
         if(expired(now)||!coordinate(x)||!coordinate(y)||!fresh(observed,requested,now)||observed<=newest)return false;
         if(method==Method.WIFI_RTT?!validRange(value,sigma):!Double.isFinite(value)||value< -120||value> -1)return false;

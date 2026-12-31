@@ -61,6 +61,14 @@ public final class RadioSurveyActivity extends Activity {
         Appearance.applyTheme(this);super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE|WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         ScrollView scroll=new ScrollView(this);
+        if(Build.VERSION.SDK_INT>=30){
+            getWindow().setDecorFitsSystemWindows(false);
+            scroll.setOnApplyWindowInsetsListener((v,insets)->{
+                android.graphics.Insets bars=insets.getInsets(android.view.WindowInsets.Type.systemBars());
+                v.setPadding(bars.left,bars.top,bars.right,bars.bottom);
+                return insets;
+            });
+        }
         LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);
         int pad=dp(20);body.setPadding(pad,pad,pad,pad);scroll.addView(body);
         line(body,"Radio Survey · beta",23);
@@ -249,11 +257,13 @@ public final class RadioSurveyActivity extends Activity {
         }catch(RuntimeException e){stopOperation();message("Unable to scan Wi-Fi. Check permissions.");refresh();}
     }
     private boolean supportsRtt(ScanResult r){
-        if(Build.VERSION.SDK_INT<28||!getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI_RTT))return false;
-        WifiRttManager manager=getSystemService(WifiRttManager.class);
-        if(manager==null||!manager.isAvailable())return false;
-        if(r.is80211mcResponder())return true;
-        return Build.VERSION.SDK_INT>=35&&r.is80211azNtbResponder()&&manager.getRttCharacteristics().getBoolean(WifiRttManager.CHARACTERISTICS_KEY_BOOLEAN_NTB_INITIATOR,false);
+        try{
+            if(Build.VERSION.SDK_INT<28||!getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI_RTT))return false;
+            WifiRttManager manager=getSystemService(WifiRttManager.class);
+            if(manager==null||!manager.isAvailable())return false;
+            if(r.is80211mcResponder())return true;
+            return Build.VERSION.SDK_INT>=35&&r.is80211azNtbResponder()&&manager.getRttCharacteristics().getBoolean(WifiRttManager.CHARACTERISTICS_KEY_BOOLEAN_NTB_INITIATOR,false);
+        }catch(RuntimeException unavailable){return false;}
     }
     private void chooseWifi(){
         ArrayList<ScanResult> entries=new ArrayList<>(wifiChoices.values());
@@ -312,6 +322,7 @@ public final class RadioSurveyActivity extends Activity {
         try{
             double x=Double.parseDouble(stationX.getText().toString().trim()),y=Double.parseDouble(stationY.getText().toString().trim());
             if(!RadioSurvey.coordinate(x)||!RadioSurvey.coordinate(y))throw new NumberFormatException();
+            if(!survey.canMeasure(x,y)){message("Station too close to another, full, or survey station limit reached.");return;}
             if(survey.method==RadioSurvey.Method.WIFI_RSSI)scanWifi(false,x,y);
             else if(survey.method==RadioSurvey.Method.BLE_RSSI)scanBle(targetAddress,false,x,y);
             else measureRtt(x,y);
