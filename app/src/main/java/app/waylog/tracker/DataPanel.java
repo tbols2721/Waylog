@@ -119,7 +119,7 @@ final class DataPanel {
         app.exports.execute(()->{
             String result;
             try (InputStream in=app.getContentResolver().openInputStream(uri);
-                 Reader input=pass==null?new BufferedReader(new InputStreamReader(in,StandardCharsets.UTF_8)):code==DAILY?DailyCipher.reader(in,pass):Vault.decrypt(in,pass)) {
+                 Reader input=pass==null?new BufferedReader(new InputStreamReader(code==GOOGLE?TimelineJsonBudget.bounded(in,TimelineJsonBudget.MAX_BYTES):in,StandardCharsets.UTF_8)):code==DAILY?DailyCipher.reader(in,pass):Vault.decrypt(in,pass)) {
                 if(code!=VERIFY&&!HistoryEdit.drainMetadata(app.store,prefs))throw new IOException();
                 long count=code==GOOGLE?TimelineImport.merge(app.store,input):code==VERIFY?HistoryArchive.verify(input):Exchange.merge(app.store,input,
                         code==RESTORE?new HistoryArchive.Recovery(prefs):null);

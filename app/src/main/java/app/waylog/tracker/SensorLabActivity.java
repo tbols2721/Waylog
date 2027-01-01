@@ -16,7 +16,7 @@ import java.util.*;
 import java.text.DateFormat;
 
 /** Explicit visible-only own-device sensor capture, separate from Waylog GPS history. */
-public final class SensorLabActivity extends Activity {
+public final class SensorLabActivity extends ProtectedSurveyActivity {
     private static final int MOTION=71, SAVE=72;
     private SensorManager sensors;
     private SensorLabStore store;
@@ -207,6 +207,9 @@ public final class SensorLabActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int request,String[] names,int[] results){
         super.onRequestPermissionsResult(request,names,results);
+        if(request==MOTION)afterSurveyReturn(()->completePermissionResult(request,names,results));
+    }
+    private void completePermissionResult(int request,String[] names,int[] results){
         if(request==MOTION){permissionPrompt=false;notice(motionAllowed()?"Motion permission granted. Tap Start again.":"Motion denied. Deselect steps or change permissions.");refresh();}
     }
     private void stopRecording(String why){if(capture!=null){capture.stop(why);status.setText("Stopping · finalizing encrypted file…");}}
@@ -216,7 +219,7 @@ public final class SensorLabActivity extends Activity {
     @Override protected void onStop(){
         super.onStop();
         // Protected history should not remain exposed on another task after lock.
-        if(Prefs.prefs(this).getBoolean("lock",false)&&!filePicker&&!permissionPrompt)finish();
+        if(Prefs.prefs(this).getBoolean("lock",false)&&!filePicker&&!permissionPrompt&&!surveyAuthPending())finish();
     }
     @Override protected void onDestroy(){if(capture!=null)capture.stop("Activity destroyed");super.onDestroy();}
     private void reviewSession(File file){
@@ -250,6 +253,9 @@ public final class SensorLabActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if(request==SAVE)afterSurveyReturn(()->completeExportResult(request,result,data));
+    }
+    private void completeExportResult(int request,int result,Intent data){
         if(request!=SAVE)return;
         filePicker=false;File source=selectedFile;selectedFile=null;
         if(result!=RESULT_OK||data==null||data.getData()==null||source==null){

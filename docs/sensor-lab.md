@@ -53,3 +53,5 @@ would consume about 90 kB/s before encryption overhead. Actual volume varies. Re
 sensor cadence and fidelity need physical-phone testing. This is an own-device
 research data stream, not a calibrated instrument, map or validated fusion
 system.
+
+If **App lock** is on, tap **Unlock Waylog** after selecting an export destination or returning from a permission prompt. Cancelling authentication does not write the export.

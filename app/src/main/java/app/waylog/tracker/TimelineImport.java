@@ -16,7 +16,10 @@ final class TimelineImport {
     private long valid,added;
     private TimelineImport(Exchange.Inserter inserter) { this.inserter = inserter; }
     static long merge(TrackStore store,Reader input) throws Exception {
-        JsonReader r=new JsonReader(input);
+        return merge(store,input,TimelineJsonBudget.MAX_CHARS,TimelineJsonBudget.TOKEN_LIMIT);
+    }
+    static long merge(TrackStore store,Reader input,long maxChars,int maxToken)throws Exception {
+        JsonReader r=new JsonReader(new TimelineJsonBudget(input,maxChars,maxToken));
         SQLiteDatabase db=store.getWritableDatabase();
         db.beginTransactionNonExclusive();
         try (Exchange.Inserter inserter = new Exchange.Inserter(db)) {
@@ -40,27 +43,47 @@ final class TimelineImport {
     private void array(JsonReader r) throws Exception {
         r.beginArray();
         while(r.hasNext()) {
-            Object value=value(r,0);
+            Object value=value(r,0,new SegmentBudget());
             if (value instanceof JSONObject) segment((JSONObject)value);
         }
         r.endArray();
     }
-    private static Object value(JsonReader r,int depth) throws Exception {
+    private static final class SegmentBudget {
+        int nodes,chars;
+        void node()throws IOException{if(++nodes>64_000)throw TimelineJsonBudget.limit();}
+        void text(int size)throws IOException{if((chars+=size)>2*1024*1024)throw TimelineJsonBudget.limit();}
+    }
+    private static boolean used(String key){
+        return switch(key){
+            case "placeVisit","activitySegment","position","latitudeE7","latE7","longitudeE7","lngE7",
+                 "timestamp","timestampMs","time","duration","startTime","endTime","startTimestamp",
+                 "startTimestampMs","endTimestamp","endTimestampMs","timelinePath","simplifiedRawPath",
+                 "points","durationMinutesOffsetFromStartTime","point","visit","topCandidate","location",
+                 "placeLocation","activity","start","end","startLocation","endLocation","latLng" -> true;
+            default -> false;
+        };
+    }
+    private static Object value(JsonReader r,int depth,SegmentBudget budget) throws Exception {
+        budget.node();
         if (depth>32) throw new IOException();
         return switch (r.peek()) {
             case BEGIN_OBJECT -> {
                 JSONObject item=new JSONObject();
                 r.beginObject();
-                while (r.hasNext()) item.put(r.nextName(),value(r,depth+1));
+                while (r.hasNext()) {
+                    String key=r.nextName();
+                    if(!used(key)){r.skipValue();continue;}
+                    budget.text(key.length());item.put(key,value(r,depth+1,budget));
+                }
                 r.endObject();yield item;
             }
             case BEGIN_ARRAY -> {
                 JSONArray items=new JSONArray();
                 r.beginArray();
-                while(r.hasNext()) items.put(value(r,depth+1));
+                while(r.hasNext()) items.put(value(r,depth+1,budget));
                 r.endArray();yield items;
             }
-            case STRING,NUMBER -> r.nextString();
+            case STRING,NUMBER -> {String text=r.nextString();budget.text(text.length());yield text;}
             default -> {r.skipValue(); yield JSONObject.NULL;}
         };
     }

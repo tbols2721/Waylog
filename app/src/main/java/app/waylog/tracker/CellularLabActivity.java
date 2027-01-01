@@ -15,7 +15,7 @@ import java.text.DateFormat;
 import java.util.*;
 
 /** Explicit own-phone cellular observation collector; no GPS, traffic or telephony control. */
-public final class CellularLabActivity extends Activity {
+public final class CellularLabActivity extends ProtectedSurveyActivity {
     private static final int PRECISE=193, EXPORT=194;
     private Ui ui;
     private CellularStore store;
@@ -149,6 +149,9 @@ public final class CellularLabActivity extends Activity {
     private void stop(String why){pendingStart=false;if(capture!=null){capture.stop(why);status.setText("Stopping · finalizing encrypted observations…");}}
     @Override public void onRequestPermissionsResult(int request,String[] names,int[] results){
         super.onRequestPermissionsResult(request,names,results);
+        if(request==PRECISE)afterSurveyReturn(()->completePermissionResult(request,names,results));
+    }
+    private void completePermissionResult(int request,String[] names,int[] results){
         if(request==PRECISE){permissionPrompt=false;status.setText(precise()?"Precise permission granted. Tap Start again.":"Precise location denied or approximate only. No observations collected.");updateButtons();}
     }
     @Override public void onWindowFocusChanged(boolean hasFocus){
@@ -158,7 +161,7 @@ public final class CellularLabActivity extends Activity {
     }
     @Override protected void onResume(){super.onResume();visible=true;updateButtons();}
     @Override protected void onPause(){visible=false;pendingStart=false;stop("Screen paused");super.onPause();}
-    @Override protected void onStop(){super.onStop();if(Prefs.prefs(this).getBoolean("lock",false)&&!filePicker&&!permissionPrompt)finish();}
+    @Override protected void onStop(){super.onStop();if(Prefs.prefs(this).getBoolean("lock",false)&&!filePicker&&!permissionPrompt&&!surveyAuthPending())finish();}
     @Override protected void onDestroy(){stop("Activity destroyed");super.onDestroy();}
     private void chooseExport(File file){
         if(!visible||capture!=null||busy||CellularCapture.occupied())return;
@@ -172,7 +175,10 @@ public final class CellularLabActivity extends Activity {
                 }).show();
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
-        super.onActivityResult(request,result,data);if(request!=EXPORT)return;
+        super.onActivityResult(request,result,data);
+        if(request==EXPORT)afterSurveyReturn(()->completeExportResult(request,result,data));
+    }
+    private void completeExportResult(int request,int result,Intent data){if(request!=EXPORT)return;
         filePicker=false;File source=selected;selected=null;
         if(result!=RESULT_OK||data==null||data.getData()==null||source==null){busy=false;updateButtons();if(Prefs.prefs(this).getBoolean("lock",false))finish();return;}
         final android.net.Uri uri=data.getData();status.setText("Verifying and exporting encrypted session…");

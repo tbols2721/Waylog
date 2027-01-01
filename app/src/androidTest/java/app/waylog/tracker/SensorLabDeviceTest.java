@@ -135,4 +135,51 @@ public class SensorLabDeviceTest {
             String recovery=store.preview(partial);assertTrue(recovery.contains("Interrupted archive"));assertTrue(recovery.contains("Duration unavailable"));
         }finally{capture.stop("Fixture cleanup");done.await(15,TimeUnit.SECONDS);for(File f:store.sessions())store.delete(f);fixture.delete();}
     }
+    private static void selectFixture(SensorLabActivity a,File f){
+        try{
+            java.lang.reflect.Field field=SensorLabActivity.class.getDeclaredField("selectedFile");
+            field.setAccessible(true);field.set(a,f);
+        }catch(ReflectiveOperationException e){throw new AssertionError(e);}
+    }
+    @Test public void externalReturnCannotWriteWithAppLockButNormalPickerCan() throws Exception {
+        Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        android.content.SharedPreferences prefs=Prefs.prefs(c);
+        boolean existed=prefs.contains("lock"), original=prefs.getBoolean("lock",false);
+        File folder=java.nio.file.Files.createTempDirectory(c.getCacheDir().toPath(),"survey-picker-test").toFile();
+        SensorLabStore store=new SensorLabStore(folder);
+        File f=store.create();
+        try(SensorArchive.Writer w=new SensorArchive.Writer(new FileOutputStream(f),SensorLabStore.key(true),SensorLabStore.id(f),SensorArchive.SESSION_LIMIT)){
+            assertTrue(w.line("safe test session",false));assertTrue(w.line("safe test end",true));
+        }
+        final File source=store.complete(f), target=new File(folder,"chosen.jsonl");
+        java.nio.file.Files.write(target.toPath(),new byte[]{42});
+        Intent result=new Intent().setData(android.net.Uri.fromFile(target));
+        try{
+            prefs.edit().putBoolean("lock",false).commit();
+            try(ActivityScenario<SensorLabActivity> scenario=ActivityScenario.launch(new Intent(c,SensorLabActivity.class))){
+                scenario.onActivity(a->{
+                    prefs.edit().putBoolean("lock",true).commit();selectFixture(a,source);
+                    a.onActivityResult(72,android.app.Activity.RESULT_OK,result);
+                    assertTrue(text(a.getWindow().getDecorView(),"Unlock Waylog").isShown());
+                    assertFalse(text(a.getWindow().getDecorView(),"Start recording").isShown());
+                });
+            } // cancelling/destroying cannot consume the selected URI
+            assertArrayEquals(new byte[]{42},java.nio.file.Files.readAllBytes(target.toPath()));
+            prefs.edit().putBoolean("lock",false).commit();
+            try(ActivityScenario<SensorLabActivity> scenario=ActivityScenario.launch(new Intent(c,SensorLabActivity.class))){
+                scenario.onActivity(a->{selectFixture(a,source);a.onActivityResult(72,android.app.Activity.RESULT_OK,result);});
+                long until=android.os.SystemClock.elapsedRealtime()+8000;
+                String contents="";
+                do{
+                    contents=new String(java.nio.file.Files.readAllBytes(target.toPath()),java.nio.charset.StandardCharsets.UTF_8);
+                    if(contents.equals("safe test session\nsafe test end\n"))break;
+                    Thread.sleep(40);
+                }while(android.os.SystemClock.elapsedRealtime()<until);
+                assertEquals("safe test session\nsafe test end\n",contents);
+            }
+        }finally{
+            if(existed)prefs.edit().putBoolean("lock",original).commit();else prefs.edit().remove("lock").commit();
+            target.delete();source.delete();folder.delete();
+        }
+    }
 }

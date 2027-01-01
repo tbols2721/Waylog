@@ -442,6 +442,21 @@ public class ExchangeTest {
         assertEquals(-87,result.last().lon,.0001);
     }
 
+    @Test public void timelineBudgetRollsBackAndSkipsUnknownFields() throws Exception {
+        String row="{\"timestampMs\":\"1800000000000\",\"latitudeE7\":420000000,\"longitudeE7\":-870000000}";
+        String row2=row.replace("1800000000000","1800000001000");
+        String good="{\"locations\":["+row+","+row2+"]}";
+        try {TimelineImport.merge(store,new StringReader(good),good.length()-1,128);fail();}
+        catch(IOException expected) {assertEquals(0,store.load(all,null).count);}
+        String extra="{\"locations\":["+row+",{\"unknown\":\""+"x".repeat(100)+"\"}]}";
+        try {TimelineImport.merge(store,new StringReader(extra),1000,64);fail();}
+        catch(IOException expected) {assertEquals(0,store.load(all,null).count);}
+        assertEquals(2,TimelineImport.merge(store,new StringReader(good),good.length(),128));
+        String future="{\"locations\":[{\"notSupportedYet\":[1,2,3],"+row.substring(1)+"]}";
+        assertEquals(0,TimelineImport.merge(store,new StringReader(future)));
+        assertEquals(2,store.load(all,null).count);
+    }
+
     @Test public void dailyCipherAuthenticatesAndroidPayload() throws Exception {
         String password="synthetic daily pass";
         ByteArrayOutputStream bytes=new ByteArrayOutputStream();
