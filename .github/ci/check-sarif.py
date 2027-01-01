@@ -29,7 +29,7 @@ def index_value(value):
     return None if value == -1 else value
 
 
-def rule_for(tool,result):
+def rule_for(tool,result,collection='rules'):
     # SARIF 2.1.0 §§3.27.7, 3.52 and 3.54: default to the driver unless
     # an explicit toolComponent index/GUID identifies a query-pack extension.
     driver=tool["driver"]
@@ -53,7 +53,7 @@ def rule_for(tool,result):
     ref_index=index_value(ref.get("index",result.get("ruleIndex",-1)))
     require(result_index is None or result_index==ref_index, "inconsistent SARIF rule index")
     guid=ref.get("guid")
-    rules=component.get("rules",[])
+    rules=component.get(collection,[])
     if ref_index is not None or guid is not None:
         rule=resolve(rules,ref_index,"guid",guid)
         if ref_id is not None and rule["id"]!=ref_id:
@@ -125,13 +125,58 @@ def effective_level(run, result, rule):
     return level
 
 
+def unique_object(pairs):
+    """Do not permit a later duplicate JSON key to conceal earlier results."""
+    result={}
+    for key,value in pairs:
+        require(key not in result,"Duplicate SARIF object key")
+        result[key]=value
+    return result
+
+
+def reject_constant(_):
+    raise ValueError("Invalid SARIF JSON numeric constant")
+
+
+def notification_level(run, inv, notification):
+    # SARIF 2.1.0 §§3.58.6, 3.27.10: explicit level, then containing
+    # invocation's matching notification override, then descriptor default.
+    require(isinstance(notification,dict),"Invalid SARIF notification")
+    if "level" in notification:
+        return checked_level(notification["level"])
+    if "descriptor" not in notification:
+        # No descriptor means the standard warning default; overrides cannot
+        # identify this notification. Reject an ambiguous override instead.
+        require(not inv.get("notificationConfigurationOverrides",[]),
+                "Unresolved SARIF notification configuration")
+        return "warning"
+    target=rule_for(run["tool"],{"rule":notification["descriptor"]},"notifications")
+    overrides=inv.get("notificationConfigurationOverrides",[])
+    require(isinstance(overrides,list),"Invalid SARIF notification overrides")
+    matches=[]
+    for override in overrides:
+        desc=rule_for(run["tool"],{"rule":override["descriptor"]},"notifications")
+        config=override["configuration"]
+        require(isinstance(config,dict),"Invalid SARIF notification configuration")
+        if "level" in config:
+            checked_level(config["level"])
+        if desc is target:
+            matches.append(config)
+    require(len(matches)<=1,"Ambiguous SARIF notification override")
+    if matches and "level" in matches[0]:
+        return checked_level(matches[0]["level"])
+    default=target.get("defaultConfiguration",{})
+    require(isinstance(default,dict),"Invalid SARIF notification default")
+    return checked_level(default.get("level","warning"))
+
+
 def check(root):
     paths=sorted(Path(root).rglob("*.sarif"))
     require(bool(paths),"No SARIF output")
     count=0
     blocked=set()
     for path in paths:
-        doc=json.loads(path.read_text())
+        doc=json.loads(path.read_text(encoding="utf-8"),object_pairs_hook=unique_object,parse_constant=reject_constant)
         require(doc.get("version")=="2.1.0","Invalid SARIF version")
         runs=doc.get("runs")
         require(isinstance(runs,list) and bool(runs),"No analysis runs")
@@ -142,10 +187,16 @@ def check(root):
                          for rule in component.get("rules",[])]
             scores=[severity_for(rule) for rule in descriptors]
             require(any(score is not None for score in scores),"Missing security rule metadata")
-            for inv in run.get("invocations",[]):
-                require(inv.get("executionSuccessful",True),"Analysis failed")
+            invocations=run.get("invocations",[])
+            require(isinstance(invocations,list),"Invalid SARIF invocations")
+            for inv in invocations:
+                require(isinstance(inv,dict) and inv.get("executionSuccessful") is True,
+                        "Analysis failed or missing boolean success")
                 for field in ("toolExecutionNotifications","toolConfigurationNotifications"):
-                    require(not any(n.get("level")=="error" for n in inv.get(field,[])),"Scanner error")
+                    notifications=inv.get(field,[])
+                    require(isinstance(notifications,list),"Invalid SARIF notification list")
+                    for notification in notifications:
+                        require(notification_level(run,inv,notification)!="error","Scanner error")
             results=run.get("results")
             require(isinstance(results,list),"No result collection")
             for result in results:

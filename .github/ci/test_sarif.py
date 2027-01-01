@@ -94,7 +94,7 @@ class SarifTests(unittest.TestCase):
         run=doc["runs"][0]
         self.assertEqual(self.scan(doc),(1,[("sample/rule","error")]))
         result["provenance"]={"invocationIndex":0}
-        run["invocations"]=[{"ruleConfigurationOverrides":[
+        run["invocations"]=[{"executionSuccessful":True,"ruleConfigurationOverrides":[
             {"descriptor":{"index":0},"configuration":{"level":"error"}},
             {"descriptor":{"index":0,"toolComponent":{"index":0}},"configuration":{"level":"note"}}
         ]}]
@@ -112,7 +112,7 @@ class SarifTests(unittest.TestCase):
         run=doc["runs"][0]
         result["provenance"]={"invocationIndex":0}
         override={"descriptor":{"index":0,"toolComponent":{"index":0}},"configuration":{"enabled":True}}
-        run["invocations"]=[{"ruleConfigurationOverrides":[override]}]
+        run["invocations"]=[{"executionSuccessful":True,"ruleConfigurationOverrides":[override]}]
         self.assertEqual(self.scan(doc),(1,[("sample/rule","error")]))
         rule["defaultConfiguration"]={"level":"note"}
         self.assertEqual(self.scan(doc),(1,[]))
@@ -122,7 +122,7 @@ class SarifTests(unittest.TestCase):
     def test_error_notification_and_incomplete_scan_fail(self):
         doc, rule, result=self.extension_result()
         run=doc["runs"][0]
-        run["invocations"]=[{"toolConfigurationNotifications":[{"level":"error"}]}]
+        run["invocations"]=[{"executionSuccessful":True,"toolConfigurationNotifications":[{"level":"error"}]}]
         with self.assertRaises(ValueError): self.scan(doc)
         run["invocations"]=[]
         del run["results"]
@@ -136,4 +136,75 @@ class SarifTests(unittest.TestCase):
         # Invalid descriptor default and malformed metadata never become a clean result.
         result["kind"]="fail"
         rule["defaultConfiguration"]={"level":"no-such-level"}
+        with self.assertRaises(ValueError): self.scan(doc)
+
+    def test_duplicate_keys_and_nonfinite_json_rejected(self):
+        doc, _, _=self.extension_result()
+        raw=json.dumps(doc)
+        path=self.root/"scan.sarif"
+        self.assertIn('"results": [',raw)
+        malformed=raw.replace('"results": [','"results": [], "results": [',1)
+        path.write_text(malformed)
+        with self.assertRaises(ValueError): m.check(self.root)
+        # A failing result followed by a second empty collection must also fail.
+        concealed=raw[:-3]+', "results": []}]}'
+        self.assertEqual(json.loads(concealed)["runs"][0]["results"],[])
+        path.write_text(concealed)
+        with self.assertRaises(ValueError): m.check(self.root)
+        path.write_text(raw.replace('"version": "2.1.0"','"version": NaN'))
+        with self.assertRaises(ValueError): m.check(self.root)
+
+    def test_invocation_requires_explicit_boolean_success(self):
+        doc, rule, result=self.extension_result()
+        rule["defaultConfiguration"]={"level":"warning"}
+        run=doc["runs"][0]
+        for invalid in ({}, {"executionSuccessful":"false"}, {"executionSuccessful":1},
+                        {"executionSuccessful":False}, {"executionSuccessful":None}):
+            run["invocations"]=[invalid]
+            with self.assertRaises(ValueError): self.scan(doc)
+        run["invocations"]=[{"executionSuccessful":True}]
+        self.assertEqual(self.scan(doc),(1,[]))
+
+    def test_notification_levels_and_descriptor_defaults(self):
+        doc, rule, result=self.extension_result()
+        rule["defaultConfiguration"]={"level":"warning"}
+        run=doc["runs"][0]
+        tool=run["tool"]
+        tool["driver"]["notifications"]=[{"id":"sample/notice","defaultConfiguration":{"level":"note"}}]
+        tool["extensions"][0]["notifications"]=[{"id":"sample/notice","defaultConfiguration":{"level":"error"}}]
+        notice={"descriptor":{"index":0,"toolComponent":{"index":0}}}
+        inv={"executionSuccessful":True,"toolExecutionNotifications":[notice]}
+        run["invocations"]=[inv]
+        with self.assertRaises(ValueError): self.scan(doc)
+        for invalid in ("invalid",None,1,"error"):
+            notice["level"]=invalid
+            with self.assertRaises(ValueError): self.scan(doc)
+        notice["level"]="note"
+        self.assertEqual(self.scan(doc),(1,[]))
+        del notice["level"]
+        notice["descriptor"]={"index":0}
+        self.assertEqual(self.scan(doc),(1,[]))
+        notice["descriptor"]={"id":"unresolved"}
+        with self.assertRaises(ValueError): self.scan(doc)
+
+    def test_notification_override_identity_and_ambiguity(self):
+        doc, rule, result=self.extension_result()
+        rule["defaultConfiguration"]={"level":"warning"}
+        run=doc["runs"][0]
+        tool=run["tool"]
+        tool["driver"]["notifications"]=[{"id":"sample/notice","defaultConfiguration":{"level":"note"}}]
+        tool["extensions"][0]["notifications"]=[{"id":"sample/notice","defaultConfiguration":{"level":"note"}}]
+        notice={"descriptor":{"index":0,"toolComponent":{"index":0}}}
+        other={"descriptor":{"index":0},"configuration":{"level":"error"}}
+        match={"descriptor":{"index":0,"toolComponent":{"index":0}},"configuration":{"level":"note"}}
+        inv={"executionSuccessful":True,"toolConfigurationNotifications":[notice],
+             "notificationConfigurationOverrides":[other,match]}
+        run["invocations"]=[inv]
+        self.assertEqual(self.scan(doc),(1,[]))
+        match["configuration"]["level"]="error"
+        with self.assertRaises(ValueError): self.scan(doc)
+        match["configuration"]["level"]="warning"
+        inv["notificationConfigurationOverrides"].append(match)
+        with self.assertRaises(ValueError): self.scan(doc)
+        inv["toolConfigurationNotifications"]={"level":"note"}
         with self.assertRaises(ValueError): self.scan(doc)
