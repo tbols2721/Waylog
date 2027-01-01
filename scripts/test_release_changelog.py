@@ -41,7 +41,16 @@ class ChangelogTest(unittest.TestCase):
         self.reject(lambda d:d["releases"][0]["changes"][0].update(platforms=["ios","ios"]))
         self.reject(lambda d:d["releases"][0]["changes"][0].update(platforms=["future-platform"]))
         self.reject(lambda d:d["releases"][0]["changes"][0].update(text="<script>bad</script>"))
-        self.reject(lambda d:d["releases"][0]["changes"][0].update(text="https://example.invalid"))
+        for invalid in ("https://example.invalid","HTTPS://example.invalid","www.example.invalid",
+                        "**bold**","_italic_","[link](file)","@somebody","text\u202espoof",
+                        "text\u007f","text\u0085","text\ud800","text\u2028new row",
+                        "text\u200b","mailto:sample@example.invalid"):
+            with self.subTest(invalid=repr(invalid)):
+                self.reject(lambda d:d["releases"][0]["changes"][0].update(text=invalid))
+        valid=copy.deepcopy(self.payload)
+        valid["releases"][0]["changes"][0]["text"]="What's new in Data & privacy."
+        (self.root/changelog.CATALOG).write_text(json.dumps(valid))
+        self.assertEqual(changelog.load(self.root)[0]["changes"][0]["text"],"What's new in Data & privacy.")
         self.reject(lambda d:d["releases"][0].update(changes=[]))
         self.reject(lambda d:d["releases"][0]["changes"][0].update(text="x"*501))
 
@@ -61,6 +70,8 @@ class ChangelogTest(unittest.TestCase):
         self.assertEqual(result.returncode,0,result.stderr)
         self.assertTrue(result.stdout.startswith(changelog.markdown(rows[:1])))
         self.assertIn("not a signed installable app",result.stdout)
+        self.assertIn("precise locations",result.stdout)
+        self.assertIn("map-tile requests reveal the viewed area",result.stdout)
         self.assertNotIn("## 2.3.2",result.stdout)
         self.assertNotEqual(run("--release-notes","0.0.0").returncode,0)
         self.assertIn('path = "Help/changelog.json"',(ROOT/"ios/Waylog.xcodeproj/project.pbxproj").read_text())

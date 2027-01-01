@@ -5,6 +5,7 @@ import datetime
 import html
 import json
 import re
+import unicodedata
 import runpy
 from pathlib import Path
 
@@ -58,7 +59,9 @@ def load(root=ROOT):
             if type(targets) is not list or not targets or len(targets) != len(set(targets)) or not set(targets) <= PLATFORMS.keys():
                 raise ValueError("Invalid platform scope")
             text = change["text"]
-            if type(text) is not str or not 1 <= len(text) <= 500 or text.strip() != text or any(ord(c)<32 for c in text) or re.search(r"[<>`\[\]\\]|https?://",text):
+            if (type(text) is not str or not 1 <= len(text) <= 500 or text.strip() != text
+                    or any(unicodedata.category(c) in {"Cc", "Cf", "Cs", "Zl", "Zp"} for c in text)
+                    or re.search(r"[<>`\[\]\\*_~#@|]|[a-z][a-z0-9+.-]*://|www\.|mailto:", text, re.I)):
                 raise ValueError("Changes must be bounded plain text, not markup or URLs")
     metadata = runpy.run_path(str(root / "scripts/release-metadata.py"))["metadata"]
     if rows[0]["version"] != metadata(root)[0]:
@@ -109,7 +112,7 @@ def main():
             if args.release_notes != rows[0]["version"]:
                 raise SystemExit("Release request does not match current source")
             print(markdown(rows[:1]),end="")
-            print("\nAndroid: update over your previous signed installation to retain history. The iPhone ZIP is Xcode source, not a signed installable app. The desktop ZIP contains the local viewer. Verify the accompanying SHA-256 checksums.")
+            print("\nAndroid: update over your previous signed installation to retain history. The iPhone ZIP is Xcode source, not a signed installable app. The desktop ZIP contains the local viewer. Verify the accompanying SHA-256 checksums. Protect exports: they can contain precise locations. Optional desktop map-tile requests reveal the viewed area to the map provider.")
             print(f"\n[Complete changelog](https://github.com/tbols2721/Waylog/blob/v{rows[0]['version']}/CHANGELOG.md)")
 if __name__ == "__main__":
     main()
