@@ -41,7 +41,9 @@ class ChangelogTest(unittest.TestCase):
         self.reject(lambda d:d["releases"][0]["changes"][0].update(platforms=["ios","ios"]))
         self.reject(lambda d:d["releases"][0]["changes"][0].update(platforms=["future-platform"]))
         self.reject(lambda d:d["releases"][0]["changes"][0].update(text="<script>bad</script>"))
-        for invalid in ("https://example.invalid","HTTPS://example.invalid","www.example.invalid",
+        for invalid in ("https://example.invalid","HTTPS://example.invalid","HTTPS:example.invalid","http:example.invalid",
+                        "javascript:example","JavaScript:example","data:text/plain,example","file:example",
+                        "ftp:example","sftp:example","tel:5550100","sms:5550100","vbscript:example","www.example.invalid",
                         "**bold**","_italic_","[link](file)","@somebody","text\u202espoof",
                         "text\u007f","text\u0085","text\ud800","text\u2028new row",
                         "text\u200b","mailto:sample@example.invalid"):

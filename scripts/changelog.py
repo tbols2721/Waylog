@@ -61,7 +61,7 @@ def load(root=ROOT):
             text = change["text"]
             if (type(text) is not str or not 1 <= len(text) <= 500 or text.strip() != text
                     or any(unicodedata.category(c) in {"Cc", "Cf", "Cs", "Zl", "Zp"} for c in text)
-                    or re.search(r"[<>`\[\]\\*_~#@|]|[a-z][a-z0-9+.-]*://|www\.|mailto:", text, re.I)):
+                    or re.search(r"[<>`\[\]\\*_~#@|]|[a-z][a-z0-9+.-]*://|(?:https?|ftp|sftp|file|data|mailto|javascript|vbscript|tel|sms):|www\.", text, re.I)):
                 raise ValueError("Changes must be bounded plain text, not markup or URLs")
     metadata = runpy.run_path(str(root / "scripts/release-metadata.py"))["metadata"]
     if rows[0]["version"] != metadata(root)[0]:
