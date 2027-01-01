@@ -160,7 +160,8 @@ final class AppearanceUITest: XCTestCase {
             settings.tap()
             let choice=app.descendants(matching:.any).matching(identifier:option).firstMatch
             XCTAssertTrue(choice.waitForExistence(timeout:10))
-            choice.tap()
+            for _ in 0..<4 where !choice.isHittable { app.swipeUp() }
+            XCTAssertTrue(choice.isHittable); choice.tap()
             let done=app.buttons["Done"]
             if done.exists { done.tap() }
         }
@@ -173,7 +174,16 @@ final class AppearanceUITest: XCTestCase {
         app.terminate()
         app.launch()
         assertAppearance("Dark")
-        choose("Light")
+        choose("Flight Deck")
+        assertAppearance("Flight Deck")
+        let preview=XCTAttachment(screenshot:app.screenshot());preview.name="iPhone Flight Deck";preview.lifetime = .keepAlways;add(preview)
+        app.terminate();app.launch();assertAppearance("Flight Deck")
+        app.terminate()
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName","UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch();assertAppearance("Flight Deck")
+        let large=XCTAttachment(screenshot:app.screenshot());large.name="iPhone Flight Deck large text";large.lifetime = .keepAlways;add(large)
+        choose("Light");assertAppearance("Light")
+        app.terminate();app.launchArguments=[];app.launch()
         assertAppearance("Light")
         choose("System")
         assertAppearance("Light")

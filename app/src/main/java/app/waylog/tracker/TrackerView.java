@@ -105,8 +105,8 @@ final class TrackerView {
         ImageView logo = new ImageView(a);
         logo.setImageDrawable(ui.drawable(R.drawable.ic_route, 30, BLUE));
         bar.addView(logo, ui.dp(30), ui.dp(30));
-        TextView brand = ui.text(ui.retro?"WAYLOG ’85":"Waylog", 28, ui.retro?RED:INK, true);
-        brand.setTypeface(ui.retro?Typeface.create(Typeface.MONOSPACE,Typeface.BOLD_ITALIC):Typeface.DEFAULT_BOLD);
+        TextView brand = ui.text(ui.retro?"WAYLOG ’85":"Waylog", 28, ui.retro?RED:ui.flightDeck?BLUE:INK, true);
+        brand.setTypeface(ui.retro?Typeface.create(Typeface.MONOSPACE,Typeface.BOLD_ITALIC):ui.flightDeck?Typeface.create(Typeface.MONOSPACE,Typeface.BOLD):Typeface.DEFAULT_BOLD);
         brand.setLetterSpacing(-.045f);
         brand.setPadding(ui.dp(10), 0, ui.dp(6), 0);
         ui.singleLine(brand, 15, 28);

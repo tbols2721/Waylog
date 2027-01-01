@@ -294,7 +294,7 @@ final class Explore {
         boolean local="Offline".equals(prefs.getString("style",""));
         view.overlay.mode=prefs.getString("line","Route");
         if (a.offline.apply(local)) {
-            if (ui.retro) neon(); else if (ui.dark) darkMap(false);
+            if (ui.retro) neon(); else if (ui.flightDeck) flightDeckMap(false); else if (ui.dark) darkMap(false);
             else view.map.getMapOverlay().setColorFilter(null);
             view.applyZoomLimit();
             view.map.invalidate();return;
@@ -313,10 +313,21 @@ final class Explore {
         ColorMatrix style=new ColorMatrix();
         style.setSaturation(sat ? 1 : "Monochrome".equals(prefs.getString("style","")) ? 0 : .72f);
         view.map.getMapOverlay().setColorFilter(new ColorMatrixColorFilter(style));
-        if (ui.retro) neon(); else if (ui.dark) darkMap(sat);
+        if (ui.retro) neon(); else if (ui.flightDeck) flightDeckMap(sat); else if (ui.dark) darkMap(sat);
         view.attribution.setText(sat?"© EOX · Copernicus 2016 · CC BY 4.0":"© OpenStreetMap contributors");
         view.overlay.mode=prefs.getString("line","Route");
         view.map.invalidate();
+    }
+    private void flightDeckMap(boolean satellite) {
+        // Keep satellite images natural (no color inversion); use the existing
+        // dark imagery treatment. Street/offline basemap only gets the palette.
+        if (satellite) { darkMap(true); return; }
+        ColorMatrix style=new ColorMatrix();
+        style.setSaturation(0);
+        style.postConcat(new ColorMatrix(FlightDeckPalette.streets()));
+        view.map.getMapOverlay().setColorFilter(new ColorMatrixColorFilter(style));
+        view.map.getMapOverlay().setLoadingBackgroundColor(0xfff5f5f5);
+        view.map.getMapOverlay().setLoadingLineColor(0xffc4c4c4);
     }
     private void darkMap(boolean satellite) {
         // Only filter the tile layer: overlays, controls and route colors stay legible.

@@ -6,12 +6,25 @@ import CoreMotion
 import Charts
 
 enum Appearance: String, CaseIterable, Hashable {
-    case system, light, dark
-    var title: String { rawValue.capitalized }
+    case system, light, dark, flightDeck = "flightDeck"
+    var title: String { self == .flightDeck ? "Flight Deck" : rawValue.capitalized }
     func scheme(neon: Bool) -> ColorScheme? {
         if neon { return .dark }
-        switch self { case .system: return nil; case .light: return .light; case .dark: return .dark }
+        switch self { case .system: return nil; case .light: return .light; case .dark, .flightDeck: return .dark }
     }
+}
+
+// Original Flight Deck display palette shared with the Android values.
+// MapKit retains its own native dark cartography and labels; no overlay tint on imagery.
+enum FlightDeckPalette {
+    static func active(_ appearance: Appearance, neon: Bool) -> Bool { appearance == .flightDeck && !neon }
+    static let ink = Color(red:236.0/255.0, green:246.0/255.0, blue:232.0/255.0)
+    static let accent = Color(red:169.0/255.0, green:244.0/255.0, blue:124.0/255.0)
+    static let muted = Color(red:181.0/255.0, green:201.0/255.0, blue:173.0/255.0)
+    static let surface = Color(red:21.0/255.0, green:27.0/255.0, blue:22.0/255.0)
+    static let background = Color(red:12.0/255.0, green:17.0/255.0, blue:14.0/255.0)
+    static let statusGreen = Color(red:123.0/255.0, green:224.0/255.0, blue:191.0/255.0)
+    static let red = Color(red:255.0/255.0, green:156.0/255.0, blue:155.0/255.0)
 }
 
 // Apply appearance at the native window so all sheets and system controls
@@ -49,6 +62,7 @@ struct WaylogApp: App {
     var body: some Scene {
         WindowGroup {
             RouteView().environmentObject(log)
+                .tint(FlightDeckPalette.active(appearance,neon:neon) ? FlightDeckPalette.accent : nil)
                 .background(WindowAppearance(scheme:appearance.scheme(neon:neon))
                     .frame(width:0,height:0).allowsHitTesting(false).accessibilityHidden(true))
                 .onChange(of:phase) { _,next in
@@ -82,6 +96,8 @@ struct Line:Identifiable {
 struct RouteView:View {
     @EnvironmentObject var log:Recorder
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @AppStorage("appearance") private var appearance=Appearance.system
     @AppStorage("fog") var fog=false
     @AppStorage("neon") var neon=false
     @AppStorage("imagery") var imagery=false
@@ -100,19 +116,12 @@ struct RouteView:View {
     @State var gateStart:Point?
     @State var focus:Point?
     @State var tilt=false
-    var ink:Color {neon ? .cyan : colorScheme == .dark ? Color(red:0.46,green:0.72,blue:1) : .blue}
+    var flightDeck:Bool {FlightDeckPalette.active(appearance,neon:neon)}
+    var ink:Color {flightDeck ? FlightDeckPalette.accent : neon ? .cyan : colorScheme == .dark ? Color(red:0.46,green:0.72,blue:1) : .blue}
     var body:some View {
         NavigationStack {
             VStack(spacing:0) {
-                HStack {
-                    Label(neon ? "WAYLOG ’85" : "Waylog",systemImage:"point.topleft.down.to.point.bottomright.curvepath")
-                        .font(.title.bold()).foregroundStyle(neon ? Color.pink:Color.primary)
-                        .accessibilityIdentifier("waylogTitle")
-                        .accessibilityValue(colorScheme == .dark ? "Dark":"Light")
-                    Spacer()
-                    Text(log.status).font(.caption.bold()).foregroundStyle(log.recording ? Color.green:Color.secondary)
-                    Button {panel = .settings} label:{Image(systemName:"gearshape").padding(8)}.accessibilityLabel("Settings")
-                }.padding(.horizontal).padding(.vertical,6)
+                header.padding(.horizontal).padding(.vertical,6)
                 HStack(spacing:12) {
                     Button {panel = .range} label:{
                         Label(log.range.title,systemImage:"calendar").lineLimit(1).minimumScaleFactor(0.75)
@@ -129,6 +138,7 @@ struct RouteView:View {
                 Divider()
                 footer
             }
+            .background(flightDeck ? FlightDeckPalette.surface : Color.clear)
             .toolbar(.hidden,for:.navigationBar)
             .sheet(item:$panel) { value in
                 switch value {
@@ -187,12 +197,35 @@ struct RouteView:View {
             if !Task.isCancelled {playback=false}
         }
     }
+    private var routeTitle:some View {
+        Label(neon ? "WAYLOG ’85" : "Waylog",systemImage:"point.topleft.down.to.point.bottomright.curvepath")
+            .font(.system(.title,design:flightDeck ? .monospaced : .default).bold())
+            .foregroundStyle(flightDeck ? FlightDeckPalette.accent : neon ? Color.pink:Color.primary)
+            .accessibilityIdentifier("waylogTitle")
+            .accessibilityValue(flightDeck ? "Flight Deck" : colorScheme == .dark ? "Dark":"Light")
+    }
+    private var routeStatus:some View {
+        Text(log.status).font(.caption.bold()).foregroundStyle(log.recording ? (flightDeck ? FlightDeckPalette.statusGreen : Color.green) : (flightDeck ? FlightDeckPalette.muted : Color.secondary))
+    }
+    private var settingsButton:some View {
+        Button {panel = .settings} label:{Image(systemName:"gearshape").padding(8)}.accessibilityLabel("Settings")
+    }
+    @ViewBuilder private var header:some View {
+        if flightDeck && dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment:.leading,spacing:6) {
+                routeTitle
+                HStack {routeStatus; Spacer(); settingsButton}
+            }
+        } else {
+            HStack {routeTitle; Spacer(); routeStatus; settingsButton}
+        }
+    }
     var map:some View {
         MapReader { proxy in
             Map(position:$camera) {
                 ForEach(history.lines){line in MapPolyline(coordinates:line.coords).stroke(.orange,lineWidth:1.5)}
                 ForEach(lines) {line in
-                    MapPolyline(coordinates:line.coords).stroke(neon ? Color.pink : colorScheme == .dark ? Color.black : Color.white,lineWidth:8)
+                    MapPolyline(coordinates:line.coords).stroke(flightDeck ? FlightDeckPalette.background : neon ? Color.pink : colorScheme == .dark ? Color.black : Color.white,lineWidth:8)
                     MapPolyline(coordinates:line.coords).stroke(ink,lineWidth:4)
                 }
                 ForEach(log.gates){g in MapPolyline(coordinates:[g.a.coordinate,g.b.coordinate]).stroke(.orange,lineWidth:4)}
@@ -291,7 +324,7 @@ struct RouteView:View {
                 Button {playback=false;if log.recording {log.stop()} else {log.start()}} label:{
                     Label(log.recording ? "Stop tracking":"Start tracking",systemImage:log.recording ? "stop.circle":"record.circle").frame(maxWidth:.infinity)
                         .foregroundStyle(colorScheme == .dark ? Color.black : Color.white)
-                }.buttonStyle(.borderedProminent).tint(log.recording ? .red:ink)
+                }.buttonStyle(.borderedProminent).tint(log.recording ? (flightDeck ? FlightDeckPalette.red : .red):ink)
                 Button {exportOptions=true} label:{Label("Data",systemImage:"square.and.arrow.up")}.buttonStyle(.bordered).disabled(working)
             }.controlSize(.large).fontWeight(.semibold)
         }.padding(.horizontal).padding(.vertical,12)

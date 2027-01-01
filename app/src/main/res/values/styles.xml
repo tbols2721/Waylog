@@ -21,4 +21,12 @@
         <item name="android:windowActionModeOverlay">true</item>
     </style>
     <style name="DarkTheme" parent="DarkBaseTheme"/>
+    <style name="FlightDeckTheme" parent="DarkBaseTheme">
+        <item name="android:colorAccent">#A9F47C</item>
+        <item name="android:windowBackground">#151B16</item>
+        <item name="android:statusBarColor">#151B16</item>
+        <item name="android:navigationBarColor">#151B16</item>
+        <item name="android:textColorPrimary">#ECF6E8</item>
+        <item name="android:textColorSecondary">#B5C9AD</item>
+    </style>
 </resources>

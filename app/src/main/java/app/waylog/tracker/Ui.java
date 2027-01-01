@@ -26,7 +26,7 @@ import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 final class Ui {
     static int INK=0xff17191f,MUTED=0xff60646f,BLUE=0xff0864d3,CLOUD=0xfff2f3f7,SKY=0xffeaf3ff;
     static int RULE=0xffd9dbe2, RED=0xffca3035,GREEN=0xff269657,WHITE=Color.WHITE;
-    final boolean retro, dark;
+    final boolean retro, dark, flightDeck;
     final Activity activity;
     final float density;
 
@@ -35,6 +35,7 @@ final class Ui {
         density = activity.getResources().getDisplayMetrics().density;
         retro=Prefs.prefs(activity).getBoolean("retro",false);
         dark=Appearance.dark(activity);
+        flightDeck=Appearance.flightDeck(activity);
         INK=retro?0xfffff0fd:dark?0xffeef3fa:0xff17191f;
         MUTED=retro?0xffbab4db:dark?0xffb6c2d2:0xff60646f;
         BLUE=retro?0xff53f3f4:dark?0xff75b6ff:0xff0864d3;
@@ -44,6 +45,11 @@ final class Ui {
         RED=retro?0xffff5995:dark?0xffff8794:0xffca3035;
         GREEN=retro?0xff69ffb7:dark?0xff76d7a1:0xff269657;
         WHITE=retro?0xff201939:dark?0xff1c2430:Color.WHITE;
+        if (flightDeck) {
+            INK=FlightDeckPalette.INK; MUTED=FlightDeckPalette.MUTED; BLUE=FlightDeckPalette.ACCENT;
+            CLOUD=FlightDeckPalette.BACKGROUND; SKY=FlightDeckPalette.RAISED; RULE=FlightDeckPalette.RULE;
+            RED=FlightDeckPalette.RED; GREEN=FlightDeckPalette.STATUS_GREEN; WHITE=FlightDeckPalette.SURFACE;
+        }
     }
 
     int dp(float value) { return Math.round(value * density); }
@@ -103,7 +109,7 @@ final class Ui {
     }
 
     void clickable(View view, int color, int radius) {
-        view.setBackground(new RippleDrawable(ColorStateList.valueOf(dark?0x3375b6ff:0x230864d3),
+        view.setBackground(new RippleDrawable(ColorStateList.valueOf(flightDeck?0x33a9f47c:dark?0x3375b6ff:0x230864d3),
                 box(color, radius), box(WHITE, radius)));
         view.setFocusable(true);
     }

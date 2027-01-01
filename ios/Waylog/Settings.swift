@@ -23,7 +23,7 @@ struct SettingsView:View {
                     Text(log.units.title).accessibilityIdentifier("measurementUnitsValue")
                     Text("Display only. GPS fixes, saved places, privacy zones and exports keep their original units. Weather has separate units.").font(.footnote)
                     if neon {Button("Turn off ’80s mode"){neon=false}}
-                    Text("System follows your iPhone. Satellite imagery retains its natural colors.").font(.footnote)
+                    Text("System follows your iPhone. Flight Deck uses charcoal and green; recording and map sources stay unchanged. Satellite imagery retains its natural colors.").font(.footnote)
                 }
                 Section("Precise GPS") {
                     Stepper("Target · \(log.interval) seconds",value:$log.interval,in:1...300)
@@ -71,7 +71,9 @@ struct SettingsView:View {
                     Button("Erase recorded history",role:.destructive){erase=true}.disabled(log.recording)
                     Text("Clears GPS fixes and local steps. Saved places, checkpoints and existing files remain.").font(.footnote)
                 }
-            }.navigationTitle("Settings").toolbar{Button("Done"){done()}}
+            }.scrollContentBackground(FlightDeckPalette.active(appearance,neon:neon) ? .hidden : .automatic)
+                .background(FlightDeckPalette.active(appearance,neon:neon) ? FlightDeckPalette.background : Color.clear)
+                .navigationTitle("Settings").toolbar{Button("Done"){done()}}
                 .onAppear {UIDevice.current.isBatteryMonitoringEnabled=true}
                 .onDisappear {if !log.recording {UIDevice.current.isBatteryMonitoringEnabled=false}}
                 .confirmationDialog("Permanently delete all local GPS history?",isPresented:$erase,titleVisibility:.visible) {
