@@ -9,7 +9,7 @@ This is **not** a GPS recorder, a room scanner, a calibrated measurement instrum
 1. Open Waylog. Stop GPS or smart recording if it is running.
 2. Open **More options → Spatial & safety → Sensor Lab**.
 3. Under **1 · Choose a quick start**, choose **Motion** (the default, with accelerometer and gyroscope where available). Under **2 · Choose a sample rate**, keep **25 Hz · balanced**.
-4. Tap **Start recording** in **Recording status**, read the privacy warning and tap **Start**.
+4. Tap **Start recording** in **Recording**, read the privacy warning and tap **Start**.
 5. Keep the screen open. Leave the phone flat and still for 10 seconds. Lift it, gently rotate it once, and put it down. Wait for the remainder of 30 seconds.
 6. Tap **Stop recording**. Wait for Waylog to finish saving the encrypted session.
 7. Tap **Go to saved sessions**. Find your new entry under **3 · Saved sessions**. Choose **Export JSONL**, confirm, and use the Android file picker to save the file to a folder you control.
@@ -67,7 +67,7 @@ See Android's [sensor overview and coordinate system](https://developer.android.
 
 Motion and environmental readings do not need location access for Sensor Lab. Step sensors require the Android Physical activity permission on Android 10 or later. If you select steps, grant the permission when prompted and start recording again. If you decline, deselect the step sensors or change the permission in Android settings.
 
-Recording starts only after you select sensors, tap Start and confirm. Check the top Recording status during capture. It shows elapsed time, samples, reporting sensor count, last reading age, unavailable sensors, rejected callbacks and estimated gaps. A count is not a reading of every sensor: it is the total number of accepted samples. An unavailable sensor cannot supply samples; a sensor that reports on changes or on events can be registered successfully yet remain quiet. Wait for the final saved status after Stop. If the list remains empty, check whether any selected sensors registered, whether GPS is still active, and whether the relevant permission was granted.
+Recording starts only after you select sensors, tap Start and confirm. Check the top **Recording** status during capture. It shows elapsed time, samples, the number of sensors that have reported at least one accepted reading, the age of the most recent reading, unavailable sensors, rejected callbacks and estimated gaps. It also estimates the archive size in KiB, including data still being finalized. A count is not a reading of every sensor: it is the total number of accepted samples. An unavailable sensor cannot supply samples; a sensor that reports on changes or on events can be registered successfully yet remain quiet. Wait for the final saved status after Stop. If the list remains empty, check whether any selected sensors registered, whether GPS is still active, and whether the relevant permission was granted.
 
 Leaving or locking the screen, or losing focus, stops the foreground recording; it never starts again automatically after reopening or reboot. Start another session explicitly. Saved sessions stay separate from GPS history, Home privacy zones, mileage and backups. They contain raw readings, not a computed walk, room map or location estimate.
 
