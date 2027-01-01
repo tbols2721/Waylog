@@ -120,23 +120,34 @@ struct RouteView:View {
     var ink:Color {flightDeck ? FlightDeckPalette.accent : neon ? .cyan : colorScheme == .dark ? Color(red:0.46,green:0.72,blue:1) : .blue}
     var body:some View {
         NavigationStack {
-            VStack(spacing:0) {
-                header.padding(.horizontal).padding(.vertical,6)
-                HStack(spacing:12) {
-                    Button {panel = .range} label:{
-                        Label(log.range.title,systemImage:"calendar").lineLimit(1).minimumScaleFactor(0.75)
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    ScrollViewReader { scroll in
+                        ScrollView {
+                            VStack(spacing:0) {
+                                header.padding(.horizontal).padding(.vertical,6).id("routeTop")
+                                routeControls
+                                Button("Tracking controls") { scroll.scrollTo("routeActions",anchor:.bottom) }
+                                    .buttonStyle(.bordered).padding()
+                                Divider()
+                                map.frame(height:340)
+                                Divider()
+                                footer
+                                Button("Map and navigation") { scroll.scrollTo("routeTop",anchor:.top) }
+                                    .buttonStyle(.bordered).padding().id("routeActions")
+                            }
+                        }
                     }
-                    Spacer(minLength:0)
-                    Button {panel = .explore} label:{Label("Explore",systemImage:"safari")}
-                    Button {log.follow=true;if let p=log.points.last {move(p)}} label:{
-                        Image(systemName:"location.fill").frame(minWidth:22)
-                    }.accessibilityLabel("Follow latest point").disabled(log.points.isEmpty)
-                }.font(.subheadline.bold()).buttonStyle(.bordered).buttonBorderShape(.capsule)
-                    .padding(.horizontal).padding(.bottom,10)
-                Divider()
-                map
-                Divider()
-                footer
+                } else {
+                    VStack(spacing:0) {
+                        header.padding(.horizontal).padding(.vertical,6)
+                        routeControls
+                        Divider()
+                        map
+                        Divider()
+                        footer
+                    }
+                }
             }
             .background(flightDeck ? FlightDeckPalette.surface : Color.clear)
             .toolbar(.hidden,for:.navigationBar)
@@ -211,7 +222,7 @@ struct RouteView:View {
         Button {panel = .settings} label:{Image(systemName:"gearshape").padding(8)}.accessibilityLabel("Settings")
     }
     @ViewBuilder private var header:some View {
-        if flightDeck && dynamicTypeSize.isAccessibilitySize {
+        if dynamicTypeSize.isAccessibilitySize {
             VStack(alignment:.leading,spacing:6) {
                 routeTitle
                 HStack {routeStatus; Spacer(); settingsButton}
@@ -219,6 +230,23 @@ struct RouteView:View {
         } else {
             HStack {routeTitle; Spacer(); routeStatus; settingsButton}
         }
+    }
+    private var routeControls:some View {
+        let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing:8)) : AnyLayout(HStackLayout(spacing:12))
+        return layout {
+            Button {panel = .range} label:{
+                Label(log.range.title,systemImage:"calendar")
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                    .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.75)
+                    .fixedSize(horizontal:false,vertical:true)
+            }
+            if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength:0) }
+            Button {panel = .explore} label:{Label("Explore",systemImage:"safari").fixedSize(horizontal:false,vertical:true)}
+            Button {log.follow=true;if let p=log.points.last {move(p)}} label:{
+                Image(systemName:"location.fill").frame(minWidth:22)
+            }.accessibilityLabel("Follow latest point").disabled(log.points.isEmpty)
+        }.font(.subheadline.bold()).buttonStyle(.bordered).buttonBorderShape(.capsule)
+            .padding(.horizontal).padding(.bottom,10)
     }
     var map:some View {
         MapReader { proxy in
@@ -301,16 +329,18 @@ struct RouteView:View {
                 }
             } else if log.points.isEmpty {
                 Text(log.recording ? "Waiting for GPS" : "Ready to track").font(.headline)
-                Text("Precise location · \(log.interval) s target").font(.footnote).foregroundStyle(.secondary)
+                Text("Precise location · \(log.interval) s target").font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
             } else {
-                HStack {
+                let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing:8)) : AnyLayout(HStackLayout())
+                layout {
                     metric(distanceText(log.stats.distance,units:log.units),"Distance")
                     Divider();metric(elapsedText(log.stats.seconds),"Tracked time")
                     Divider();metric(log.stats.stepSamples>0 ? "\(log.stats.steps)" : "\(log.points.count)",log.stats.stepSamples>0 ? "Steps":"GPS points")
-                }.frame(height:43)
+                }.frame(height:dynamicTypeSize.isAccessibilitySize ? nil : 43)
             }
             if log.points.count>1 {
-                HStack {
+                let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing:8)) : AnyLayout(HStackLayout())
+                layout {
                     Button {
                         if playback {playback=false}
                         else {if Int(index)>=log.points.count-1 || log.selected==nil {select(0)};playback=true}
@@ -318,19 +348,20 @@ struct RouteView:View {
                     Slider(value:Binding(get:{min(index,Double(log.points.count-1))},set:{playback=false;select(Int($0))}),in:0...Double(max(1,log.points.count-1)),step:1)
                     Text("30×").font(.caption.bold())
                     Button(tilt ? "2D":"3D"){tilt.toggle()}.bold()
-                }.frame(height:26)
+                }.frame(height:dynamicTypeSize.isAccessibilitySize ? nil : 26)
             }
-            HStack {
+            let actions = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing:8)) : AnyLayout(HStackLayout())
+            actions {
                 Button {playback=false;if log.recording {log.stop()} else {log.start()}} label:{
-                    Label(log.recording ? "Stop tracking":"Start tracking",systemImage:log.recording ? "stop.circle":"record.circle").frame(maxWidth:.infinity)
+                    Label(log.recording ? "Stop tracking":"Start tracking",systemImage:log.recording ? "stop.circle":"record.circle").fixedSize(horizontal:false,vertical:true).frame(maxWidth:.infinity)
                         .foregroundStyle(colorScheme == .dark ? Color.black : Color.white)
                 }.buttonStyle(.borderedProminent).tint(log.recording ? (flightDeck ? FlightDeckPalette.red : .red):ink)
-                Button {exportOptions=true} label:{Label("Data",systemImage:"square.and.arrow.up")}.buttonStyle(.bordered).disabled(working)
+                Button {exportOptions=true} label:{Label("Data",systemImage:"square.and.arrow.up").fixedSize(horizontal:false,vertical:true)}.buttonStyle(.bordered).disabled(working)
             }.controlSize(.large).fontWeight(.semibold)
         }.padding(.horizontal).padding(.vertical,12)
     }
     func metric(_ value:String,_ title:String)->some View {
-        VStack(spacing:3){Text(value).font(.headline).lineLimit(1).minimumScaleFactor(0.6).accessibilityIdentifier("waylogMetric-"+title);Text(title).font(.caption).foregroundStyle(.secondary)}.frame(maxWidth:.infinity)
+        VStack(spacing:3){Text(value).font(.headline).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.6).fixedSize(horizontal:false,vertical:true).accessibilityIdentifier("waylogMetric-"+title);Text(title).font(.caption).foregroundStyle(.secondary)}.frame(maxWidth:.infinity)
     }
     func select(_ i:Int){guard log.points.indices.contains(i) else {return};index=Double(i);log.selected=log.points[i];log.follow=false}
     func move(_ p:Point) {
