@@ -161,15 +161,47 @@ struct RouteFile: Codable {
         requestedIntervalSeconds=points.first?.intervalSeconds ?? 5
         exportedAtUtc=ISO8601DateFormatter().string(from:Date())
     }
-    static func read(_ data: Data) throws -> [Point] {
-        let file=try JSONDecoder().decode(RouteFile.self,from:data)
-        guard file.schemaVersion==1, file.pointCount==nil || file.pointCount==file.points.count else {throw LogError.invalid}
-        return try file.points.map { p in
-            guard CLLocationCoordinate2DIsValid(p.coordinate),p.timestampMs>=0,p.timestampMs<=253402300799000,
-                  (1...300).contains(p.intervalSeconds ?? 5) else {throw LogError.invalid}
-            var safe=p;safe.localSteps=nil
-            return safe
+    static let maxImportBytes=32*1024*1024, maxImportPoints=100_000
+    private static let rowLimitKey=CodingUserInfoKey(rawValue:"Waylog.importRows")!
+    private struct Imported: Decodable {
+        enum Keys:String,CodingKey {case schemaVersion,points,pointCount}
+        let points:[Point]
+        init(from decoder:Decoder)throws {
+            let box=try decoder.container(keyedBy:Keys.self)
+            let maxRows=decoder.userInfo[RouteFile.rowLimitKey] as? Int ?? RouteFile.maxImportPoints
+            let declared=try box.decodeIfPresent(Int.self,forKey:.pointCount)
+            guard try box.decode(Int.self,forKey:.schemaVersion)==1,
+                  declared.map({(0...maxRows).contains($0)}) ?? true else {throw LogError.invalid}
+            var list=try box.nestedUnkeyedContainer(forKey:.points)
+            guard list.count.map({$0<=maxRows}) ?? true else {throw LogError.invalid}
+            var result=[Point]()
+            while !list.isAtEnd {
+                guard result.count<maxRows else {throw LogError.invalid}
+                var p=try list.decode(Point.self)
+                guard CLLocationCoordinate2DIsValid(p.coordinate),p.timestampMs>=0,p.timestampMs<=253402300799000,
+                      (1...300).contains(p.intervalSeconds ?? 5) else {throw LogError.invalid}
+                p.localSteps=nil;result.append(p)
+            }
+            guard declared.map({$0==result.count}) ?? true else {throw LogError.invalid}
+            points=result
         }
+    }
+    static func read(_ data:Data,maxBytes:Int=maxImportBytes,maxPoints:Int=maxImportPoints)throws->[Point] {
+        guard maxPoints>=0,data.count<=maxBytes else {throw LogError.invalid}
+        let decoder=JSONDecoder();decoder.userInfo[rowLimitKey]=maxPoints
+        return try decoder.decode(Imported.self,from:data).points
+    }
+    static func open(_ url:URL,maxBytes:Int=maxImportBytes,maxPoints:Int=maxImportPoints)throws->[Point] {
+        guard url.isFileURL,maxBytes>=0 else {throw LogError.invalid}
+        let info=try url.resourceValues(forKeys:[.isRegularFileKey,.fileSizeKey])
+        guard info.isRegularFile==true,info.fileSize.map({$0<=maxBytes}) ?? true else {throw LogError.invalid}
+        let handle=try FileHandle(forReadingFrom:url);defer{try? handle.close()}
+        var data=Data()
+        while let chunk=try handle.read(upToCount:64*1024),!chunk.isEmpty {
+            guard chunk.count<=maxBytes-data.count else {throw LogError.invalid}
+            data.append(chunk)
+        }
+        return try read(data,maxBytes:maxBytes,maxPoints:maxPoints)
     }
 }
 struct Period: Equatable {

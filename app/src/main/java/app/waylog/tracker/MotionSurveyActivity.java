@@ -27,7 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 /** Deliberately separate, in-memory-only indoor survey. Never starts a service or requests GPS. */
-public final class MotionSurveyActivity extends Activity implements SensorEventListener {
+public final class MotionSurveyActivity extends ProtectedSurveyActivity implements SensorEventListener {
     private static final int MOTION=41, EXPORT=42;
     private final MotionSurvey survey=new MotionSurvey();
     private SensorManager sensors;
@@ -125,6 +125,9 @@ public final class MotionSurveyActivity extends Activity implements SensorEventL
     }
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results) {
         super.onRequestPermissionsResult(request,permissions,results);
+        if(request==MOTION)afterSurveyReturn(()->completePermissionResult(request,permissions,results));
+    }
+    private void completePermissionResult(int request,String[] permissions,int[] results){
         if(request==MOTION) {notice(allowed()?"Motion permitted. Tap Prepare survey again.":"Motion permission denied. No survey started.");refresh();}
     }
     private boolean fresh(long now) {return Double.isFinite(raw)&&headingTime>0&&now>=headingTime&&now-headingTime<=1_500_000_000L;}
@@ -137,7 +140,7 @@ public final class MotionSurveyActivity extends Activity implements SensorEventL
     @Override public void onPause() {visible=false;stopCapture();super.onPause();}
     @Override public void onStop() {
         super.onStop();
-        if (!exporting) {survey.clear();finish();}
+        if (!exporting&&!surveyAuthPending()) {survey.clear();finish();}
     }
     @Override public void onDestroy() {stopCapture();survey.clear();super.onDestroy();}
     @Override public void onSensorChanged(SensorEvent e) {
@@ -189,6 +192,9 @@ public final class MotionSurveyActivity extends Activity implements SensorEventL
     }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
+        if(request==EXPORT)afterSurveyReturn(()->completeExportResult(request,result,data));
+    }
+    private void completeExportResult(int request,int result,Intent data){
         if(request!=EXPORT || !exporting)return;
         try {
             if(result==RESULT_OK&&data!=null&&data.getData()!=null&&survey.latest()!=null){

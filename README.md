@@ -311,7 +311,7 @@ Open **More options → Spatial & safety**. The six modes operate independently,
 - **Camera scan:** [local ARCore point cloud and PLY export](docs/spatial-beta.md).
 - **Indoor motion:** [relative walking path and height estimates](docs/spatial-motion-beta.md).
 - **Radio survey:** [view measured 2D/3D local radio observation stations for selected fixed Wi-Fi and Bluetooth devices](docs/radio-survey.md), export JSON or a station-only PLY cloud, and optionally estimate a fixed RTT anchor from noncoplanar stations. No wall geometry or GPS recording.
-- **Sensor Lab:** [capture and retain raw motion/orientation/environment data](docs/sensor-lab.md) in encrypted local archives, with explicit JSONL export.
+- **Sensor Lab:** start with a 30-second motion experiment. Stop GPS tracking, open **More options → Spatial & safety → Sensor Lab**, choose **Motion**, keep **25 Hz · balanced**, tap **Start recording**, confirm, then tap **Stop recording**. Your encrypted session appears under **3 · Saved sessions**. Tap **Review session** for its counts and duration. Use **Export JSONL** to analyze it locally. See the [Sensor Lab quick start, sensor reference and Python analysis guide](docs/sensor-lab.md).
 - **Cellular Lab:** [retain cell observations reported by this phone](docs/cellular-lab.md) in encrypted local archives, with explicit JSONL export. No tower-position inference or GPS capture.
 - **Privacy monitor:** short or continuous optional observation; see below.
 

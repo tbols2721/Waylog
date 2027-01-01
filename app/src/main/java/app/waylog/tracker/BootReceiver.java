@@ -1,7 +1,10 @@
 package app.waylog.tracker;
 
 import android.Manifest;
-import android.content.*;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.location.LocationManager;
 import android.os.Build;
@@ -10,8 +13,11 @@ public final class BootReceiver extends BroadcastReceiver {
     static int boot(Context c) {
         return android.provider.Settings.Global.getInt(c.getContentResolver(),android.provider.Settings.Global.BOOT_COUNT,-1);
     }
-    @Override public void onReceive(Context c, Intent i) {
-        if (!Intent.ACTION_BOOT_COMPLETED.equals(i.getAction())) return;
+    @Override public void onReceive(Context c, Intent intent) {
+        // The receiver is non-exported; also validate the protected system action
+        // before touching the persisted resume state or starting the service.
+        if (intent == null || intent.getAction() == null) return;
+        if (!intent.getAction().equals(Intent.ACTION_BOOT_COMPLETED)) return;
         SharedPreferences p = Prefs.prefs(c);
         int prior=p.getInt("resumeFromBoot",-1),current=boot(c);
         // Android 15+ can send BOOT_COMPLETED when a force-stopped app is opened.

@@ -44,6 +44,26 @@ async function test() {
     });
     await page.goto(url);
     assert.equal(await loc('points').innerText(), '17');
+    // Small synthetic budgets verify exact/off-by-one limits without stressing the browser.
+    const bounds=await page.evaluate(async()=>{
+      const reject=f=>{try{f();return false}catch{return true}};
+      const rejectAsync=async f=>{try{await f();return false}catch{return true}};
+      checkFileSelection([{size:2},{size:3}],5,2);
+      const rows={schemaVersion:1,pointCount:2,points:[{},{}]};
+      const timeline={locations:[1,2].map(n=>({timestampMs:1000*n,latitudeE7:100,longitudeE7:100}))};
+      const response=()=>new Response(new Uint8Array([1,2,3]));
+      return [
+        reject(()=>checkFileSelection([{size:2},{size:4}],5,2)),
+        reject(()=>checkFileSelection([{size:0},{size:0}],1,1)),
+        normalizeFile(rows,2).points.length===2,reject(()=>normalizeFile(rows,1)),
+        normalizeFile(timeline,2).points.length===2,reject(()=>normalizeFile(timeline,1)),
+        (await boundedBody(response(),3)).byteLength===3,
+        await rejectAsync(()=>boundedBody(response(),2)),
+        await rejectAsync(()=>boundedBody(new Response('ab',{headers:{'Content-Length':'1'}}),1))
+      ];
+    });
+    assert(bounds.every(Boolean),'Import boundaries must reject before replacing the journal');
+
     await loc('maps').click();
     assert.equal(await page.locator('#tiles img').count(), 0);
     await loc('expedition').click();

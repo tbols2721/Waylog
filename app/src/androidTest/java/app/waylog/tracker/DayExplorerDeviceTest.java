@@ -46,11 +46,12 @@ public class DayExplorerDeviceTest {
     }
     @Test public void dayRibbonPickerAndHistoricalSearchWorkOffline() {
         Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
-        var prefs=Prefs.prefs(c);String key="journal.trip.723."+START+".name";
-        String old=prefs.getString(key,null);boolean offline=prefs.getBoolean("offline",false);
-        prefs.edit().putBoolean("offline",true).putString(key,"Synthetic Quartz Walk").commit();
+        var prefs=Prefs.prefs(c);
         WaylogApp app=(WaylogApp)c.getApplicationContext();
         Track.Fix inserted=app.store.save(723,fix(START,11));
+        String key=Journal.key(new Journey.Leg(inserted,false),"name");
+        String old=prefs.getString(key,null);boolean offline=prefs.getBoolean("offline",false);
+        prefs.edit().putBoolean("offline",true).putString(key,"Synthetic Quartz Walk").commit();
         try {
             try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(
                     new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) {

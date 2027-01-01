@@ -1,5 +1,32 @@
 'use strict';
 
+const IMPORT_BYTES=96*1024*1024, IMPORT_ROWS=250000, IMPORT_FILES=512;
+function checkFileSelection(files,maxBytes=IMPORT_BYTES,maxFiles=IMPORT_FILES){
+  if(files.length>maxFiles) throw Error('Too many files');
+  let left=maxBytes;
+  for(const file of files){
+    if(!Number.isSafeInteger(file.size)||file.size<0||file.size>left) throw Error('Files too large');
+    left-=file.size;
+  }
+}
+// Bound actual bytes as well as metadata. Used for archive network responses.
+async function boundedBody(response,limit){
+  const hint=response.headers.get('content-length');
+  if(hint!==null && Number(hint)>limit){await response.body?.cancel();throw Error('Archive too large')}
+  if(!response.body) throw Error('Missing data');
+  const reader=response.body.getReader(),chunks=[];let n=0;
+  try{
+    while(true){
+      const {done,value}=await reader.read();if(done)break;
+      if(value.byteLength>limit-n){await reader.cancel();throw Error('Archive too large')}
+      chunks.push(value);n+=value.byteLength;
+    }
+  }finally{reader.releaseLock()}
+  const data=new Uint8Array(n);let off=0;
+  for(const chunk of chunks){data.set(chunk,off);off+=chunk.byteLength}
+  return data.buffer;
+}
+
 // Keep the passphrase separate from GitHub credentials. Only Web Crypto receives it.
 async function readDaily(buffer,password){
   const text=new TextDecoder(),bytes=new Uint8Array(buffer);
@@ -11,7 +38,7 @@ async function readDaily(buffer,password){
   return JSON.parse(text.decode(plain));
 }
 
-function timelineImport(doc){
+function timelineImport(doc,maxRows=IMPORT_ROWS){
   const rows=[];
   const stamp=x=>typeof x==='number'||/^\d+$/.test(x)?Number(x):Date.parse(x);
   function record(loc,t,session){
@@ -30,6 +57,7 @@ function timelineImport(doc){
     }
     if(!(Math.abs(latitude)<=90&&Math.abs(longitude)<=180)) return;
     const iso=new Date(t).toISOString();
+    if(rows.length>=maxRows)throw Error('Too many points');
     rows.push({timestampMs:t,timestampUtc:iso,timestampLocal:iso,latitude,longitude,sessionId:session,
       accuracyMeters:Number.isFinite(loc.accuracy)?loc.accuracy:null,intervalSeconds:60,
       speedMetersPerSecond:Number.isFinite(loc.velocity)?loc.velocity:null});
@@ -64,10 +92,13 @@ function timelineImport(doc){
   return {schemaVersion:1,pointCount:rows.length,points:rows,google:true};
 }
 
-function normalizeFile(file){
-  if(file.schemaVersion===1&&Array.isArray(file.points)&&file.pointCount===file.points.length) return file;
+function normalizeFile(file,maxRows=IMPORT_ROWS){
+  if(file.schemaVersion===1&&Array.isArray(file.points)&&file.pointCount===file.points.length){
+    if(file.points.length>maxRows)throw Error('Too many points');
+    return file;
+  }
   if('schemaVersion' in file) throw Error('Invalid Waylog file');
-  return timelineImport(file);
+  return timelineImport(file,maxRows);
 }
 function cleanPoint(p,index){
   const r=p.raw;

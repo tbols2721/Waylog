@@ -47,6 +47,47 @@ final class SensorCatalog {
             default:return "platform raw values";
         }
     }
+    /** Labels are display-only; the exported catalog and raw value meanings remain unchanged. */
+    static String label(int t){
+        switch(t){
+            case Sensor.TYPE_ACCELEROMETER:return "Accelerometer";
+            case Sensor.TYPE_ACCELEROMETER_UNCALIBRATED:return "Accelerometer (uncalibrated)";
+            case Sensor.TYPE_GYROSCOPE:return "Gyroscope";
+            case Sensor.TYPE_GYROSCOPE_UNCALIBRATED:return "Gyroscope (uncalibrated)";
+            case Sensor.TYPE_MAGNETIC_FIELD:return "Magnetic field";
+            case Sensor.TYPE_MAGNETIC_FIELD_UNCALIBRATED:return "Magnetic field (uncalibrated)";
+            case Sensor.TYPE_ROTATION_VECTOR:return "Orientation";
+            case Sensor.TYPE_GAME_ROTATION_VECTOR:return "Relative orientation";
+            case Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR:return "Magnetic orientation";
+            case Sensor.TYPE_GRAVITY:return "Gravity";
+            case Sensor.TYPE_LINEAR_ACCELERATION:return "Linear acceleration";
+            case Sensor.TYPE_PRESSURE:return "Air pressure";
+            case Sensor.TYPE_LIGHT:return "Ambient light";
+            case Sensor.TYPE_PROXIMITY:return "Proximity";
+            case Sensor.TYPE_AMBIENT_TEMPERATURE:return "Air temperature";
+            case Sensor.TYPE_RELATIVE_HUMIDITY:return "Humidity";
+            case Sensor.TYPE_STEP_COUNTER:return "Step count";
+            case Sensor.TYPE_STEP_DETECTOR:return "Step events";
+            default:return "Sensor";
+        }
+    }
+    static String purpose(int t){
+        switch(t){
+            case Sensor.TYPE_ACCELEROMETER:case Sensor.TYPE_ACCELEROMETER_UNCALIBRATED:return "Motion and gravity along three phone axes";
+            case Sensor.TYPE_GYROSCOPE:case Sensor.TYPE_GYROSCOPE_UNCALIBRATED:return "How fast the phone turns around its axes";
+            case Sensor.TYPE_MAGNETIC_FIELD:case Sensor.TYPE_MAGNETIC_FIELD_UNCALIBRATED:return "Local magnetic field, affected by nearby metal";
+            case Sensor.TYPE_ROTATION_VECTOR:case Sensor.TYPE_GAME_ROTATION_VECTOR:case Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR:return "Estimated phone orientation, not position";
+            case Sensor.TYPE_GRAVITY:return "Estimated direction and strength of gravity";
+            case Sensor.TYPE_LINEAR_ACCELERATION:return "Estimated motion without gravity";
+            case Sensor.TYPE_PRESSURE:return "Atmospheric pressure, not altitude";
+            case Sensor.TYPE_LIGHT:return "Light level at the sensor";
+            case Sensor.TYPE_PROXIMITY:return "Near or far from the front of the phone";
+            case Sensor.TYPE_AMBIENT_TEMPERATURE:return "Ambient temperature if exposed by hardware";
+            case Sensor.TYPE_RELATIVE_HUMIDITY:return "Ambient humidity if exposed by hardware";
+            case Sensor.TYPE_STEP_COUNTER:case Sensor.TYPE_STEP_DETECTOR:return "Android step sensor; requires Motion permission";
+            default:return "Platform reading";
+        }
+    }
     static JSONObject describe(Sensor s,int id,int rate)throws JSONException {
         return new JSONObject().put("sensorId",id).put("type",s.getType()).put("stringType",s.getStringType())
             .put("name",s.getName()).put("vendor",s.getVendor()).put("version",s.getVersion())

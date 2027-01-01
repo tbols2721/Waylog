@@ -30,7 +30,7 @@ import java.util.List;
 import java.util.Collections;
 
 /** Separate, private, opt-in depth scanning activity. It never starts or joins GPS history. */
-public final class SpatialActivity extends Activity {
+public final class SpatialActivity extends ProtectedSurveyActivity {
     static final int CAMERA_REQUEST=412;
     private static final int EXPORT_REQUEST=413;
     private Button start, stop, export, discard, viewMode;
@@ -107,6 +107,9 @@ public final class SpatialActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] grants){
         super.onRequestPermissionsResult(request,permissions,grants);
+        if(request==CAMERA_REQUEST)afterSurveyReturn(()->completePermissionResult(request,permissions,grants));
+    }
+    private void completePermissionResult(int request,String[] permissions,int[] grants){
         if(request==CAMERA_REQUEST) status.setText(grants.length>0&&grants[0]==PackageManager.PERMISSION_GRANTED
                 ?"Camera permission granted. Tap Start camera scan again to explicitly activate it.":"Camera permission denied. Camera remains off; use motion mapping instead.");
     }
@@ -138,7 +141,10 @@ public final class SpatialActivity extends Activity {
                 }).show();
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
-        super.onActivityResult(request,result,data);if(request!=EXPORT_REQUEST)return;
+        super.onActivityResult(request,result,data);
+        if(request==EXPORT_REQUEST)afterSurveyReturn(()->completeExportResult(request,result,data));
+    }
+    private void completeExportResult(int request,int result,Intent data){if(request!=EXPORT_REQUEST)return;
         List<SpatialCloud.Point> chosen=pendingExport;pendingExport=Collections.emptyList();exporting=false;refresh();
         if(result!=RESULT_OK||data==null||data.getData()==null||chosen.isEmpty()){status.setText("Export cancelled. No scan retained.");return;}
         Uri uri=data.getData();

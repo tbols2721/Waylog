@@ -64,6 +64,7 @@ struct ExploreView:View {
     @State var loading=true
     @State var loadingMap=false
     @State var label=""
+    @State private var resetUnreadable=false
     var reference:Point? {log.selected ?? log.points.last}
     var segment:[Point] {
         guard let p=reference else {return []}
@@ -209,6 +210,12 @@ struct ExploreView:View {
                 NavigationLink("Home") {HomeView(reference:reference,latest:log.latest)}
                 Text(log.home==nil ? "Set a private home location." : "Home saved on this device.").font(.footnote)
             }
+            if log.placesUnavailable {
+                Section("Saved places unavailable") {
+                    Text("Recording, GPS exports and weather requests are paused. Reopen Waylog to retry. Reset only if you are ready to recreate these zones.")
+                    Button("Reset unreadable saved places",role:.destructive){resetUnreadable=true}
+                }
+            }
             Section("Use a selected or latest point") {
                 TextField("Name",text:$label)
                 if let p=reference {
@@ -216,7 +223,7 @@ struct ExploreView:View {
                     Button("Save this place"){
                         var copy=p;copy.localSteps=nil
                         log.places.append(Place(name:label.isEmpty ? "Place":label,point:copy,radius:100,privacy:0,reminder:0));label=""
-                    }
+                    }.disabled(log.placesUnavailable)
                     if let start=gateStart {
                         Button("Finish checkpoint line") {
                             log.gates.append(Gate(name:label.isEmpty ? "Checkpoint":label,a:start,b:p))
@@ -242,6 +249,10 @@ struct ExploreView:View {
                 ForEach(log.gates){g in Text(g.name)}.onDelete{log.gates.remove(atOffsets:$0)}
             }
         }.navigationTitle("Places & lines")
+        .confirmationDialog("Discard saved places and their privacy restrictions?",isPresented:$resetUnreadable,titleVisibility:.visible) {
+            Button("Discard unreadable places",role:.destructive){log.resetUnreadablePlaces()}
+            Button("Cancel",role:.cancel){}
+        } message:{Text("Home, checkpoints and GPS history stay unchanged. Recreate other private zones before recording or exporting.")}
     }
 }
 
