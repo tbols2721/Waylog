@@ -6,7 +6,9 @@ import CryptoKit
 final class WaylogTests:XCTestCase {
     func testBundledHelpSearchIsPlatformSpecific() throws {
         let entries = try HelpCatalog.load()
-        XCTAssertGreaterThanOrEqual(entries.count, 12)
+        XCTAssertEqual(entries.count, 16)
+        let shared = ["start","history","trouble","reference","places","checkpoints","day-search","appearance","privacy","viewer","github","health"]
+        XCTAssertTrue(Set(shared).isSubset(of:Set(entries.map(\.id))))
         XCTAssertTrue(entries.contains { $0.id == "gps-ios" && $0.matches("GPS battery") })
         XCTAssertFalse(entries.contains { $0.id == "sensor" || $0.id == "gps-android" })
         XCTAssertFalse(entries.contains { $0.matches("zzzznoresults") })

@@ -17,7 +17,9 @@ public class HelpGuideDeviceTest {
     @Test public void bundledCatalogIsSearchableAndPlatformSpecific() throws Exception {
         Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
         var entries=HelpGuide.load(context);
-        assertTrue(entries.size()>=20);
+        assertEquals(29,entries.size());
+        for (String shared:new String[]{"start","history","trouble","reference","places","checkpoints","day-search","appearance","privacy","viewer","github","health"})
+            assertTrue(shared,entries.stream().anyMatch(a->a.id().equals(shared)));
         assertTrue(entries.stream().anyMatch(a->a.id().equals("sensor") && a.matches("SENSOR jsonl")));
         assertTrue(entries.stream().anyMatch(a->a.id().equals("smart")));
         assertFalse(entries.stream().anyMatch(a->a.id().equals("gps-ios")));
