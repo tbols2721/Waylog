@@ -50,7 +50,7 @@ final class TrackerView {
     private final TextView summaryLine, emptyTitle, emptyText, coord, stamp;
     private final TextView[] values = new TextView[3];
     private final ImageView previous, next, dismiss;
-    private final boolean split;
+    private final boolean split, largeText;
     private final boolean hour24;
     private final IntConsumer select;
     private int index;
@@ -61,7 +61,8 @@ final class TrackerView {
         this.select = select;
         Activity a = ui.activity;
         hour24 = android.text.format.DateFormat.is24HourFormat(a);
-        split = a.getResources().getConfiguration().screenWidthDp >= 580 &&
+        largeText = a.getResources().getConfiguration().fontScale >= 1.3f;
+        split = !largeText && a.getResources().getConfiguration().screenWidthDp >= 580 &&
                 a.getResources().getConfiguration().screenHeightDp < 510;
         root = ui.stack(true);
         root.setBackgroundColor(WHITE);
@@ -100,6 +101,14 @@ final class TrackerView {
                 return WindowInsets.CONSUMED;
             });
         }
+        LinearLayout content = root;
+        if (largeText) {
+            // Keep map, status, and actions reachable without shrinking the user's font.
+            android.widget.ScrollView scroll = new android.widget.ScrollView(a);
+            content = ui.stack(true);
+            scroll.addView(content, MATCH_PARENT, WRAP_CONTENT);
+            root.addView(scroll, MATCH_PARENT, MATCH_PARENT);
+        }
         LinearLayout bar = ui.stack(false);
         bar.setPadding(ui.dp(20), 0, ui.dp(5), 0);
         ImageView logo = new ImageView(a);
@@ -109,8 +118,8 @@ final class TrackerView {
         brand.setTypeface(ui.retro?Typeface.create(Typeface.MONOSPACE,Typeface.BOLD_ITALIC):ui.flightDeck?Typeface.create(Typeface.MONOSPACE,Typeface.BOLD):Typeface.DEFAULT_BOLD);
         brand.setLetterSpacing(-.045f);
         brand.setPadding(ui.dp(10), 0, ui.dp(6), 0);
-        ui.singleLine(brand, 15, 28);
-        bar.addView(brand, ui.flex(48));
+        if (largeText) reflow(brand); else ui.singleLine(brand, 15, 28);
+        bar.addView(brand, ui.flex(largeText ? WRAP_CONTENT : 48));
         LinearLayout badge = ui.stack(false);
         badge.setPadding(ui.dp(11), ui.dp(7), ui.dp(11), ui.dp(7));
         dot = new View(a);
@@ -118,26 +127,29 @@ final class TrackerView {
         status = ui.text("", 13, MUTED, true);
         status.setPadding(ui.dp(7), 0, 0, 0);
         badge.addView(status);
-        bar.addView(badge);
+        if (!largeText) bar.addView(badge);
         more = ui.icon(R.drawable.ic_more, "More options", 48);
         more.setImageDrawable(ui.drawable(R.drawable.ic_more, 23, BLUE));
         bar.addView(more);
-        root.addView(bar, ui.row(split ? 48 : 58));
+        content.addView(bar, ui.row(largeText ? WRAP_CONTENT : split ? 48 : 58));
+        if (largeText) content.addView(badge, ui.row(WRAP_CONTENT));
 
         LinearLayout nav = ui.stack(false);
         nav.setPadding(ui.dp(6),0,ui.dp(6),ui.dp(5));
         timeline=tab(nav,ui.text("Timeline",14,BLUE,true), R.drawable.ic_timeline);
         replay=tab(nav,ui.text("Replay",14,BLUE,true), R.drawable.ic_playback);
-        insights=tab(nav,ui.text("Insights",14,BLUE,true), R.drawable.ic_insights);
+        LinearLayout second = largeText ? ui.stack(false) : nav;
+        insights=tab(second,ui.text("Insights",14,BLUE,true), R.drawable.ic_insights);
         intervalLabel = ui.text("",14,BLUE,true);
-        battery=tab(nav,intervalLabel, R.drawable.ic_energy);
-        root.addView(nav,ui.row(split ? 46 : 53));
-        ui.rule(root,0);
+        battery=tab(second,intervalLabel, R.drawable.ic_energy);
+        content.addView(nav,ui.row(largeText ? WRAP_CONTENT : split ? 46 : 53));
+        if (largeText) content.addView(second,ui.row(WRAP_CONTENT));
+        ui.rule(content,0);
 
         LinearLayout body = ui.stack(!split);
-        root.addView(body, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
+        content.addView(body, largeText ? ui.row(WRAP_CONTENT) : new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
         FrameLayout panel = new FrameLayout(a);
-        body.addView(panel, split ? ui.flex(MATCH_PARENT) : new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
+        body.addView(panel, largeText ? ui.row(265) : split ? ui.flex(MATCH_PARENT) : new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
         map = new MapView(a, new CloseupTileProvider(a));
         map.setContentDescription("Route map");
         map.setMultiTouchControls(true);
@@ -159,6 +171,12 @@ final class TrackerView {
         overlay = new RouteOverlay(ui, select, stopFollowing);
         map.getOverlays().add(overlay);
         panel.addView(map, MATCH_PARENT, MATCH_PARENT);
+        if (largeText) map.setOnTouchListener((v,event) -> {
+            int action=event.getActionMasked();
+            v.getParent().requestDisallowInterceptTouchEvent(
+                    action!=android.view.MotionEvent.ACTION_UP && action!=android.view.MotionEvent.ACTION_CANCEL);
+            return false; // keep native map pan/zoom handling
+        });
 
         period = ui.button("Today", 0, WHITE, INK);
         ui.adorn(period, R.drawable.ic_calendar, R.drawable.ic_chevron, BLUE);
@@ -232,18 +250,18 @@ final class TrackerView {
         sheet.setElevation(ui.dp(4));
         LinearLayout.LayoutParams card = split ?
                 new LinearLayout.LayoutParams(ui.dp(310), MATCH_PARENT) : ui.row(WRAP_CONTENT);
-        if (!split) card.topMargin = ui.dp(-20);
+        if (!split && !largeText) card.topMargin = ui.dp(-20);
         body.addView(sheet, card);
         guidance=ui.button("",0,SKY,BLUE);
         guidance.setVisibility(View.GONE);
         sheet.addView(guidance,ui.row(44));
         summary = ui.stack(true);
-        sheet.addView(summary, ui.row(108));
+        sheet.addView(summary, ui.row(largeText ? WRAP_CONTENT : 108));
         overview = ui.stack(true);
-        LinearLayout stats = ui.stack(false);
+        LinearLayout stats = ui.stack(largeText);
         String[] labels = {"Distance", "Tracked time", "GPS points"};
         for (int i = 0; i < 3; i++) {
-            if (i != 0) {
+            if (i != 0 && !largeText) {
                 View rule = new View(a);
                 rule.setBackgroundColor(RULE);
                 stats.addView(rule, ui.hairline(), ui.dp(35));
@@ -251,24 +269,24 @@ final class TrackerView {
             LinearLayout column = ui.stack(true);
             column.setGravity(Gravity.CENTER);
             TextView label = ui.text(labels[i], 13, MUTED, false);
-            ui.singleLine(label, 10, 13);
+            if (largeText) reflow(label); else ui.singleLine(label, 10, 13);
             label.setGravity(Gravity.CENTER);
             TextView value = values[i] = ui.text("", 24, INK, true);
             value.setTypeface(Typeface.DEFAULT_BOLD);
             value.setLetterSpacing(-.025f);
-            ui.singleLine(value, 12, 24);
+            if (largeText) reflow(value); else ui.singleLine(value, 12, 24);
             value.setGravity(Gravity.CENTER);
             value.setPadding(ui.dp(4), 0, ui.dp(4), 0);
-            column.addView(value, ui.row(33));
-            column.addView(label, ui.row(21));
-            stats.addView(column, ui.flex(60));
+            column.addView(value, ui.row(largeText ? WRAP_CONTENT : 33));
+            column.addView(label, ui.row(largeText ? WRAP_CONTENT : 21));
+            stats.addView(column, largeText ? ui.row(WRAP_CONTENT) : ui.flex(60));
         }
-        overview.addView(stats, ui.row(62));
+        overview.addView(stats, ui.row(largeText ? WRAP_CONTENT : 62));
         summaryLine = ui.text("", 14, BLUE, false);
         summaryLine.setGravity(Gravity.CENTER);
-        ui.singleLine(summaryLine, 11, 14);
-        overview.addView(summaryLine, ui.row(32));
-        summary.addView(overview, ui.row(MATCH_PARENT));
+        if (largeText) reflow(summaryLine); else ui.singleLine(summaryLine, 11, 14);
+        overview.addView(summaryLine, ui.row(largeText ? WRAP_CONTENT : 32));
+        summary.addView(overview, ui.row(largeText ? WRAP_CONTENT : MATCH_PARENT));
 
         empty = ui.stack(false);
         ImageView route = new ImageView(a);
@@ -280,30 +298,30 @@ final class TrackerView {
         intro.setPadding(ui.dp(14), 0, 0, 0);
         emptyTitle = ui.text("", 20, INK, true);
         emptyTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        ui.singleLine(emptyTitle, 14, 20);
-        intro.addView(emptyTitle, ui.row(29));
+        if (largeText) reflow(emptyTitle); else ui.singleLine(emptyTitle, 14, 20);
+        intro.addView(emptyTitle, ui.row(largeText ? WRAP_CONTENT : 29));
         emptyText = ui.text("", 14, MUTED, false);
         emptyText.setLineSpacing(ui.dp(2), 1.05f);
-        emptyText.setAutoSizeTextTypeUniformWithConfiguration(11, 14, 1,
+        if (!largeText) emptyText.setAutoSizeTextTypeUniformWithConfiguration(11, 14, 1,
                 android.util.TypedValue.COMPLEX_UNIT_SP);
-        intro.addView(emptyText, ui.row(46));
+        intro.addView(emptyText, ui.row(largeText ? WRAP_CONTENT : 46));
         empty.addView(intro, ui.flex(WRAP_CONTENT));
-        summary.addView(empty, ui.row(MATCH_PARENT));
+        summary.addView(empty, ui.row(largeText ? WRAP_CONTENT : MATCH_PARENT));
 
         selection = ui.stack(true);
         LinearLayout info = ui.stack(false);
         stamp = ui.text("", 19, INK, true);
         stamp.setTypeface(Typeface.DEFAULT_BOLD);
-        ui.singleLine(stamp, 11, 20);
-        info.addView(stamp, ui.flex(44));
+        if (largeText) reflow(stamp); else ui.singleLine(stamp, 11, 20);
+        info.addView(stamp, ui.flex(largeText ? WRAP_CONTENT : 44));
         previous = step(info, R.drawable.ic_back, "Previous point", -1);
         next = step(info, R.drawable.ic_forward, "Next point", 1);
         dismiss = step(info, R.drawable.ic_close, "Close point", 0);
-        selection.addView(info, ui.row(48));
+        selection.addView(info, ui.row(largeText ? WRAP_CONTENT : 48));
         coord = ui.text("", 14, MUTED, false);
         coord.setLineSpacing(ui.dp(3), 1.1f);
-        selection.addView(coord, ui.row(52));
-        summary.addView(selection, ui.row(MATCH_PARENT));
+        selection.addView(coord, ui.row(largeText ? WRAP_CONTENT : 52));
+        summary.addView(selection, ui.row(largeText ? WRAP_CONTENT : MATCH_PARENT));
 
         playback=ui.stack(false);
         play=ui.button("Play",0,BLUE,WHITE);
@@ -318,9 +336,10 @@ final class TrackerView {
         playback.setVisibility(View.GONE);
         sheet.addView(playback,ui.row(56));
 
-        LinearLayout buttons = ui.stack(false);
+        LinearLayout buttons = ui.stack(largeText);
         record = ui.button("", R.drawable.ic_record, BLUE, WHITE);
-        buttons.addView(record, ui.flex(56));
+        if (largeText) { reflow(record); record.setMinHeight(ui.dp(56)); }
+        buttons.addView(record, largeText ? ui.row(WRAP_CONTENT) : ui.flex(56));
         export = ui.button("Export", R.drawable.ic_export, SKY, BLUE);
         boolean compact = split || a.getResources().getConfiguration().screenWidthDp < 360;
         LinearLayout.LayoutParams save = new LinearLayout.LayoutParams(ui.dp(compact ? 106 : 123), ui.dp(56));
@@ -328,9 +347,12 @@ final class TrackerView {
             export.setPadding(ui.dp(9),0,ui.dp(9),0);
             record.setPadding(ui.dp(10),0,ui.dp(10),0);
         }
-        save.setMarginStart(ui.dp(12));
+        if (largeText) {
+            reflow(export); export.setMinHeight(ui.dp(56));
+            save = ui.row(WRAP_CONTENT); save.topMargin = ui.dp(8);
+        } else save.setMarginStart(ui.dp(12));
         buttons.addView(export, save);
-        sheet.addView(buttons, ui.row(62));
+        sheet.addView(buttons, ui.row(largeText ? WRAP_CONTENT : 62));
     }
 
     void applyZoomLimit() {
@@ -355,17 +377,25 @@ final class TrackerView {
         cell.setGravity(Gravity.CENTER);
         cell.setPadding(ui.dp(4),0,ui.dp(4),0);
         ui.clickable(cell, WHITE, 12);
-        if (ui.activity.getResources().getConfiguration().screenWidthDp >= 384) {
+        if (!largeText && ui.activity.getResources().getConfiguration().screenWidthDp >= 384) {
             ImageView mark = new ImageView(ui.activity);
             mark.setImageDrawable(ui.drawable(icon,18,BLUE));
             LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(ui.dp(18), ui.dp(18));
             size.setMarginEnd(ui.dp(5));
             cell.addView(mark, size);
         }
-        ui.singleLine(label,10,14);
-        cell.addView(label,WRAP_CONTENT,MATCH_PARENT);
-        nav.addView(cell,ui.flex(MATCH_PARENT));
+        if (largeText) { reflow(label); label.setGravity(Gravity.CENTER); cell.setMinimumHeight(ui.dp(48)); }
+        else ui.singleLine(label,10,14);
+        cell.addView(label,largeText ? MATCH_PARENT : WRAP_CONTENT,largeText ? WRAP_CONTENT : MATCH_PARENT);
+        nav.addView(cell,ui.flex(largeText ? WRAP_CONTENT : MATCH_PARENT));
         return cell;
+    }
+
+    private void reflow(TextView text) {
+        text.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
+        text.setSingleLine(false);
+        text.setEllipsize(null);
+        text.setIncludeFontPadding(true);
     }
 
     private ImageView step(LinearLayout parent, int image, String description, int offset) {

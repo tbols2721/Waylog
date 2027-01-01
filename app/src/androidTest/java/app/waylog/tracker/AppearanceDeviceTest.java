@@ -37,6 +37,66 @@ public class AppearanceDeviceTest {
         }
     }
 
+    @Test public void largeTextCoreLabelsHaveNoEllipsisOrVerticalClipping() throws Exception {
+        var inst=InstrumentationRegistry.getInstrumentation();
+        Context context=inst.getTargetContext();
+        // The CI emulator only. Do not mutate a physical phone's font setting.
+        org.junit.Assume.assumeTrue(shell("getprop ro.kernel.qemu").trim().equals("1"));
+        String font=shell("settings get system font_scale").trim();
+        var prefs=Prefs.prefs(context);
+        String old=prefs.getString("appearance",null);
+        boolean retro=prefs.getBoolean("retro",false), offline=prefs.getBoolean("offline",false);
+        try {
+            prefs.edit().putBoolean("retro",false).putBoolean("offline",true)
+                    .putString("appearance","FLIGHT_DECK").commit();
+            shell("settings put system font_scale 2.0");
+            SystemClock.sleep(1500);
+            try (ActivityScenario<MainActivity> scenario=ActivityScenario.launch(new Intent(context,MainActivity.class))) {
+                inst.waitForIdleSync();
+                SystemClock.sleep(1500);
+                scenario.onActivity(a -> {
+                    assertTrue(a.getResources().getConfiguration().fontScale>=1.9f);
+                    for (String label : new String[]{"Waylog","Stopped","Timeline","Replay","Insights","Start tracking","Export"}) {
+                        android.widget.TextView t=find(a.screen.root,label);
+                        assertNotNull(label,t);
+                        assertTextLayout(t);
+                    }
+                    android.widget.TextView ready=find(a.screen.root,"Ready to track");
+                    // Existing synthetic device tests may leave history; when the empty
+                    // summary is visible, inspect its complete actual layout too.
+                    if(ready!=null && ready.isShown()) assertTextLayout(ready);
+                });
+            }
+        } finally {
+            shell(font.matches("[0-9]+(\\.[0-9]+)?") ? "settings put system font_scale "+font : "settings delete system font_scale");
+            prefs.edit().putString("appearance",old).putBoolean("retro",retro).putBoolean("offline",offline).commit();
+            SystemClock.sleep(1000);
+        }
+    }
+
+    private static String shell(String command) throws Exception {
+        try (var fd=InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(command);
+             var in=new java.io.FileInputStream(fd.getFileDescriptor())) {
+            return new String(in.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
+        }
+    }
+
+    private static android.widget.TextView find(android.view.View v,String text) {
+        if(v instanceof android.widget.TextView t && text.contentEquals(t.getText()))return t;
+        if(v instanceof android.view.ViewGroup group)for(int i=0;i<group.getChildCount();i++){
+            var t=find(group.getChildAt(i),text); if(t!=null)return t;
+        }
+        return null;
+    }
+
+    private static void assertTextLayout(android.widget.TextView t) {
+        var layout=t.getLayout();
+        assertNotNull(t.getText().toString(),layout);
+        for(int i=0;i<layout.getLineCount();i++)assertEquals(t.getText().toString(),0,layout.getEllipsisCount(i));
+        assertEquals(t.getText().toString(),t.length(),layout.getLineEnd(layout.getLineCount()-1));
+        assertTrue(t.getText().toString(),layout.getHeight()<=t.getHeight()-t.getCompoundPaddingTop()-t.getCompoundPaddingBottom());
+    }
+
     private void check(Context context,boolean dark) {
         try (ActivityScenario<MainActivity> scenario=ActivityScenario.launch(
                 new Intent(context,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) {

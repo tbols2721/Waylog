@@ -149,6 +149,11 @@ try:
         select("Flight Deck",scroll=True)
         verify_pref("Flight Deck")
         (OUTPUT/"android-flight-deck-large-text.png").write_bytes(adb("exec-out","screencap","-p"))
+        # Capture lower controls after scrolling from a non-map area.
+        width,height,_=struct.unpack_from("<III",adb("exec-out","screencap"))
+        adb("shell","input","swipe",str(width//2),str(int(height*.92)),str(width//2),str(int(height*.3)),"450")
+        time.sleep(1)
+        (OUTPUT/"android-flight-deck-large-text-actions.png").write_bytes(adb("exec-out","screencap","-p"))
     finally:
         adb("shell","settings","put","system","font_scale","1.0")
         restart()
