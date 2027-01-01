@@ -164,6 +164,22 @@
       "keywords": "commute parking ghost breadcrumbs atlas terrain satellite history planner"
     },
     {
+      "id": "advanced",
+      "group": "Maps & exploration",
+      "title": "Terrain, satellites and arrival estimates",
+      "platforms": [
+        "android"
+      ],
+      "path": "Explore → Elevation & 3D replay / Satellite dashboard / Trip planner",
+      "steps": [
+        "Select a route segment and open Elevation & 3D replay. Rotate or play the recorded elevation path. Optional Load terrain from AWS requests nearby elevation tiles.",
+        "Open Satellite dashboard while recording to see Android-reported signal strength, satellite constellation and sky plot.",
+        "In Trip planner, enter Minutes until arrival and Calculate. After collecting unplugged battery measurements, optionally select Warn me before arrival; allow notifications. Cancel alert if no longer needed."
+      ],
+      "limits": "Recorded GPS altitude can differ from terrain. AWS terrain requests identify the area to the provider. The satellite view reflects only readings Android supplies; no reading is not proof of absence. Arrival forecasts use whole-phone measurements and estimate a 10% reserve; they do not change GPS settings.",
+      "keywords": "terrain elevation 3d satellite sky plot arrival estimate trip planner battery alert"
+    },
+    {
       "id": "reference",
       "group": "Maps & exploration",
       "title": "Offline reference routes",
@@ -196,6 +212,23 @@
       ],
       "limits": "A visit is based on delivered samples; a lone sample has zero measured dwell. Home stays local and is hidden from shared exports by default. Existing files and nearby points may still reveal the location.",
       "keywords": "home address geofence visit radius private zones checkpoint"
+    },
+    {
+      "id": "checkpoints",
+      "group": "Maps & exploration",
+      "title": "Create a checkpoint or place reminder",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "path": "Android: Explore → Checkpoints & reminders; iPhone: Explore → Checkpoints & places",
+      "steps": [
+        "Android: select a saved point or use the map center; choose Start line here. Pan to the other endpoint and choose Finish line, enter a name and Save checkpoint.",
+        "iPhone: select the first point, choose Start checkpoint line, then select a second point on the map and return to Finish checkpoint line. Endpoints must be 5 m to 10 km apart.",
+        "For place reminders, save a named place first. Choose arrival, departure or both, and enable notifications. On Android use Review crossings to check current rules against saved history."
+      ],
+      "limits": "Live reminders require recording and notifications. Crossings are approximate; uncertain fixes, gaps and private no-record zones can hide events. Notification contents may expose the names you choose. Remove rules separately from GPS history.",
+      "keywords": "checkpoint line crossing arrival departure notification reminder geofence"
     },
     {
       "id": "insights",
@@ -281,6 +314,22 @@
       "keywords": "json gpx csv geojson sharing desktop transfer"
     },
     {
+      "id": "report",
+      "group": "Privacy & data",
+      "title": "Print a trip report or map poster",
+      "platforms": [
+        "android"
+      ],
+      "path": "Main map → Export → Selected period or All history → Trip report & map poster",
+      "steps": [
+        "Select your dates, choose Trip report & map poster, then review the offline privacy-masked preview.",
+        "Check the route shape and visible-only totals. Home and private zones are hidden; at least 250 m is removed near each recorded segment's endpoints, or your larger sharing-privacy setting.",
+        "Check I reviewed this masked preview, then choose Save PDF report or Save PNG poster. Choose a local folder. If the preview has no visible fixes, saving is unavailable."
+      ],
+      "limits": "The one-page file has no raw coordinates, absolute timestamps, place labels or photos. Distance and time count only displayed connected fixes. The unencrypted shape can still identify your location; review before sharing.",
+      "keywords": "pdf png print printable poster mask report privacy"
+    },
+    {
       "id": "export-ios",
       "group": "Privacy & data",
       "title": "Export route history",
@@ -295,6 +344,24 @@
       ],
       "limits": "Plain JSON contains precise location and time outside excluded zones. Step counts and Health data are omitted. Existing files remain after deletion. iPhone does not generate Android's GPX/mileage formats.",
       "keywords": "json sharing desktop transfer"
+    },
+    {
+      "id": "viewer",
+      "group": "Privacy & data",
+      "title": "Open a route in the local desktop viewer",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "path": "Main map → Android Export / iPhone Data → Waylog JSON; desktop: Waylog viewer",
+      "steps": [
+        "Export only the period you want, with private zones checked. Copy the local Waylog JSON file to your computer.",
+        "Download the Waylog-viewer ZIP from the project's Releases page and extract the entire folder. Open Waylog.html in a recent browser, or use the bundled local launcher.",
+        "Turn Map tiles off before opening a private file if you do not want tile requests. Choose Open files, then browse trips, replay, insights or Find. Save journal explicitly if you want to keep viewer edits.",
+        "For a printable file on either phone's exported route, choose Report on a trip or Explore → Trip report & map poster in the desktop viewer; review the masked preview before downloading PDF or PNG."
+      ],
+      "limits": "The viewer works locally. Exported files are precise, unencrypted, and separate from your phone's data. Phone-only privacy/Home definitions do not transfer; start with redacted files and add matching report masks if needed. Visible photos and route shapes can identify places.",
+      "keywords": "desktop browser viewer report poster pdf png offline transfer"
     },
     {
       "id": "imports-android",

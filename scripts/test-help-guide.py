@@ -34,6 +34,14 @@ class HelpGuideTest(unittest.TestCase):
         for limit in ("64 MiB","512 MiB","256 sessions"):
             self.assertIn(limit,rows["sensor"]["limits"])
         self.assertIn("30 saved aggregate reports",rows["monitor"]["limits"])
+        self.assertEqual(rows["report"]["platforms"],["android"])
+        self.assertIn("250 m",rows["report"]["steps"][1])
+        self.assertIn("I reviewed this masked preview",rows["report"]["steps"][2])
+        self.assertIn("unencrypted",rows["report"]["limits"])
+        self.assertEqual(rows["viewer"]["platforms"],["android","ios"])
+        self.assertIn("Phone-only privacy/Home definitions do not transfer",rows["viewer"]["limits"])
+        self.assertIn("requests identify the area",rows["advanced"]["limits"])
+        self.assertIn("5 m to 10 km",rows["checkpoints"]["steps"][1])
     def test_actual_bundle_paths(self):
         self.assertIn("sourceSets.main.assets.srcDir '../ios/Waylog/Help'",(ROOT/"app/build.gradle").read_text())
         project=(ROOT/"ios/Waylog.xcodeproj/project.pbxproj").read_text()
@@ -41,6 +49,6 @@ class HelpGuideTest(unittest.TestCase):
         self.assertIn('BEE100000000000000000003 /* help-guide.json in Resources */,',project)
         self.assertIn('BEE100000000000000000001 /* HelpGuide.swift in Sources */,',project)
         self.assertEqual(list(ASSET.parent.iterdir()),[ASSET])
-        self.assertEqual(sum("android" in a["platforms"] for a in json.loads(ASSET.read_bytes())["articles"]),25)
-        self.assertEqual(sum("ios" in a["platforms"] for a in json.loads(ASSET.read_bytes())["articles"]),14)
+        self.assertEqual(sum("android" in a["platforms"] for a in json.loads(ASSET.read_bytes())["articles"]),29)
+        self.assertEqual(sum("ios" in a["platforms"] for a in json.loads(ASSET.read_bytes())["articles"]),16)
 if __name__=="__main__": unittest.main()
