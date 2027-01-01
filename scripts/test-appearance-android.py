@@ -54,8 +54,8 @@ def select(label, scroll=False):
 
 def choose(mode):
     select("More options")
-    select("Appearance")
-    select(mode)
+    select("Appearance",scroll=True)
+    select(mode,scroll=True)
     # Changing a selection recreates the main activity. Its XML preference
     # persists on disk, not only in the reconstructed view.
     time.sleep(2)
@@ -64,15 +64,15 @@ def choose(mode):
 def verify_pref(mode):
     raw = adb("shell", "-T", "run-as", PACKAGE, "cat", PREFS)
     actual = ET.fromstring(raw).find("./string[@name='appearance']")
-    assert actual is not None and actual.text == mode.upper(), raw
+    assert actual is not None and actual.text == mode.upper().replace(" ", "_"), raw
 
 
-def assert_surface(dark, filename, system_dark=None):
+def assert_surface(dark, filename, system_dark=None, flight=False):
     # screencap raw RGBA: header contains width, height, format and optional
     # color space, followed by pixels. Sample app header near its left edge
     # rather than the provider-dependent map. The overlay occupies the center.
-    expected = bytes((28, 36, 48) if dark else (255, 255, 255))
-    expected_nav = bytes((28, 36, 48) if (dark if system_dark is None else system_dark) else (255, 255, 255))
+    expected = bytes((21,27,22) if flight else (28, 36, 48) if dark else (255, 255, 255))
+    expected_nav = expected if flight and (system_dark is None or system_dark == dark) else bytes((28, 36, 48) if (dark if system_dark is None else system_dark) else (255, 255, 255))
     for _ in range(15):
         raw = adb("exec-out", "screencap")
         width, height, fmt = struct.unpack_from("<III", raw)
@@ -136,6 +136,26 @@ try:
     assert_surface(True, "android-dark.png", system_dark=False)
     restart()
     assert_surface(True, "android-dark-relaunch.png", system_dark=False)
+    choose("Flight Deck")
+    verify_pref("Flight Deck")
+    assert_surface(True, "android-flight-deck.png", system_dark=False, flight=True)
+    restart()
+    assert_surface(True, "android-flight-deck-relaunch.png", system_dark=False, flight=True)
+    adb("shell","settings","put","system","font_scale","2.0")
+    try:
+        restart()
+        select("More options")
+        select("Appearance",scroll=True)
+        select("Flight Deck",scroll=True)
+        verify_pref("Flight Deck")
+        (OUTPUT/"android-flight-deck-large-text.png").write_bytes(adb("exec-out","screencap","-p"))
+        # Explicit jump avoids panning the map when the page needs scrolling.
+        select("Tracking controls")
+        time.sleep(1)
+        (OUTPUT/"android-flight-deck-large-text-actions.png").write_bytes(adb("exec-out","screencap","-p"))
+    finally:
+        adb("shell","settings","put","system","font_scale","1.0")
+        restart()
     choose("Light")
     verify_pref("Light")
     system("yes")

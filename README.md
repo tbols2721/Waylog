@@ -223,12 +223,15 @@ The viewer atlas can be rebuilt with `python3 scripts/build-atlas.py /path/to/ge
 ## Appearance
 
 Open **More options → Appearance** on Android, or **Settings → Display → Appearance** on iPhone.
-Choose **System** (default), **Light** or **Dark**.
+Choose **System** (default), **Light**, **Dark** or **Flight Deck**.
+Flight Deck uses charcoal, olive and green accents with readable status text and route symbols.
 The setting stays on this device across restarts. The existing ’80s neon mode retains its own dark
-palette; choosing a standard appearance turns it off. Android’s dark map filter changes only the tile
-display; satellite imagery is dimmed without inverting it. Apple’s standard map
-follows its native appearance; satellite imagery retains its colors. Recording, precision, permissions,
-privacy zones and export data are unchanged.
+palette; choosing an appearance turns it off. Android’s street and offline map filters change only the
+tile display; satellite imagery is dimmed without inverting it. Apple’s standard map follows its
+native appearance; satellite imagery retains its colors. At large accessibility text sizes, use
+**Tracking controls** to reach the recording and data actions, and **Map and navigation** to return.
+Recording, precision, permissions, privacy zones and export data are unchanged.
+See the [Flight Deck appearance guide](docs/flight-deck.md) for palette, accessibility and test details.
 
 ## Measurement units
 

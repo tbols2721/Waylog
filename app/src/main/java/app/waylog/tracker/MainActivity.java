@@ -579,7 +579,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
     private void appearance() {
         Ui.Sheet sheet=ui.new Sheet("Appearance", this::menu);
         Appearance current=Appearance.selected(this);
-        sheet.line("Choose the app colors. System follows your phone's light or dark appearance.", false);
+        sheet.line("Choose app colors. System follows your phone. Flight Deck uses charcoal and green; recording and map sources stay unchanged.", false);
         if (ui.retro) sheet.line("Choosing a standard appearance turns off ’80s neon mode.", false);
         for (Appearance mode:Appearance.values()) {
             sheet.option(mode.title, null, 0, !ui.retro && mode==current, () -> {

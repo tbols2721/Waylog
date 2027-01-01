@@ -53,7 +53,7 @@ final class RouteOverlay extends Overlay {
 
     RouteOverlay(Ui ui, IntConsumer select, Runnable stopFollowing) {
         this.dp = ui.density;
-        COLORS=ui.dark?new int[]{Ui.GREEN,BLUE,0xffffa85c}:new int[]{0xff06885a,BLUE,0xffe45c0b};
+        COLORS=ui.flightDeck?new int[]{FlightDeckPalette.STATUS_GREEN,FlightDeckPalette.SPEED_BLUE,FlightDeckPalette.AMBER}:ui.dark?new int[]{Ui.GREEN,BLUE,0xffffa85c}:new int[]{0xff06885a,BLUE,0xffe45c0b};
         this.select = select;
         this.stopFollowing = stopFollowing;
         paint.setStrokeCap(Paint.Cap.ROUND);
@@ -169,7 +169,7 @@ final class RouteOverlay extends Overlay {
     private void drawRoute(Canvas canvas, int n) {
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(7.5f * dp);
-        paint.setColor(field!=null && field.a.ui.retro?Ui.RED:field!=null && field.a.ui.dark?0xff101720:0xeeffffff);
+        paint.setColor(field!=null && field.a.ui.retro?Ui.RED:field!=null && field.a.ui.flightDeck?FlightDeckPalette.BACKGROUND:field!=null && field.a.ui.dark?0xff101720:0xeeffffff);
         canvas.drawPath(line, paint);
         paint.setStrokeWidth(4.5f * dp);
         if ("Speed".equals(mode)) {
@@ -206,7 +206,7 @@ final class RouteOverlay extends Overlay {
                 circle(canvas, i, 4.5f, BLUE);
             }
         }
-        circle(canvas, n - 1, 18, 0x321866e5);
+        circle(canvas, n - 1, 18, field!=null && field.a.ui.flightDeck?0x32a9f47c:0x321866e5);
         circle(canvas, n - 1, 10, Color.WHITE);
         circle(canvas, n - 1, 7, BLUE);
     }

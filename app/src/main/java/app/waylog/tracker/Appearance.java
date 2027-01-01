@@ -10,13 +10,17 @@ import android.view.Window;
 
 /** Local appearance only. It does not change recording, storage or map requests. */
 enum Appearance {
-    SYSTEM("System"), LIGHT("Light"), DARK("Dark");
+    SYSTEM("System"), LIGHT("Light"), DARK("Dark"), FLIGHT_DECK("Flight Deck");
     final String title;
     Appearance(String title) { this.title=title; }
 
     static Appearance selected(Context context) {
         String saved=Prefs.prefs(context).getString("appearance", SYSTEM.name());
         try { return valueOf(saved); } catch (IllegalArgumentException | NullPointerException ignored) { return SYSTEM; }
+    }
+
+    static boolean flightDeck(Context context) {
+        return selected(context)==FLIGHT_DECK && !Prefs.prefs(context).getBoolean("retro",false);
     }
 
     static boolean dark(Context context) {
@@ -29,15 +33,16 @@ enum Appearance {
     }
 
     static boolean resolve(Appearance appearance, boolean retro, boolean systemDark) {
-        return retro || appearance == DARK || (appearance == SYSTEM && systemDark);
+        return retro || appearance == DARK || appearance == FLIGHT_DECK || (appearance == SYSTEM && systemDark);
     }
 
     /** Resolve before onCreate so Android widgets and native dialogs use the same theme. */
     static void applyTheme(Activity activity) {
-        activity.setTheme(dark(activity) ? R.style.DarkTheme : R.style.AppTheme);
+        activity.setTheme(flightDeck(activity) ? R.style.FlightDeckTheme : dark(activity) ? R.style.DarkTheme : R.style.AppTheme);
     }
 
     static void bars(Activity activity, boolean dark, int surface) {
+        if (flightDeck(activity)) surface=FlightDeckPalette.SURFACE;
         Window window=activity.getWindow();
         window.setStatusBarColor(surface);
         window.setNavigationBarColor(surface);
