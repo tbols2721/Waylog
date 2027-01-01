@@ -2,6 +2,62 @@
 import json, sys
 from pathlib import Path
 
+def resolve(items, index, field, value):
+    """Resolve a unique SARIF reference, and check its redundant identifier."""
+    if not isinstance(items,list):
+        raise ValueError("Invalid SARIF descriptor collection")
+    if index is not None and index != -1:
+        if type(index) is not int or not 0 <= index < len(items):
+            raise ValueError("Invalid SARIF reference index")
+        item=items[index]
+        if value is not None and item.get(field)!=value:
+            raise ValueError("Inconsistent SARIF descriptor reference")
+        return item
+    if not isinstance(value,str) or not value:
+        raise ValueError("Unidentified SARIF descriptor")
+    matches=[item for item in items if item.get(field)==value]
+    if len(matches)!=1:
+        raise ValueError("Unresolved or ambiguous SARIF descriptor")
+    return matches[0]
+
+def rule_for(tool,result):
+    # SARIF 2.1.0 §§3.27.7, 3.52, 3.54: rule references can identify
+    # a descriptor inside a query-pack extension instead of the driver.
+    driver=tool["driver"]
+    extensions=tool.get("extensions",[])
+    ref=result.get("rule",{})
+    component_ref=ref.get("toolComponent",{})
+    index=component_ref.get("index",-1)
+    guid=component_ref.get("guid")
+    if index!=-1:
+        component=resolve(extensions,index,"guid",guid)
+    elif guid is not None:
+        component=resolve([driver,*extensions],None,"guid",guid)
+    else:
+        component=driver
+    if "name" in component_ref and component_ref["name"]!=component.get("name"):
+        raise ValueError("Inconsistent SARIF component name")
+    result_id=result.get("ruleId")
+    ref_id=ref.get("id",result_id)
+    if result_id is not None and ref_id!=result_id:
+        raise ValueError("Inconsistent SARIF rule ID")
+    result_index=result.get("ruleIndex",-1)
+    ref_index=ref.get("index",result_index)
+    if result_index!=-1 and ref_index!=result_index:
+        raise ValueError("Inconsistent SARIF rule index")
+    rules=component.get("rules",[])
+    guid=ref.get("guid")
+    if ref_index!=-1 or guid is not None:
+        rule=resolve(rules,ref_index,"guid",guid)
+        if ref_id is not None and rule["id"]!=ref_id:
+            # The SARIF standard permits exactly one suffix for subrules.
+            base,sep,_=ref_id.rpartition("/")
+            if not sep or base!=rule["id"]:
+                raise ValueError("Inconsistent SARIF rule descriptor ID")
+    else:
+        rule=resolve(rules,None,"id",ref_id)
+    return rule
+
 def check(root):
     paths=sorted(Path(root).rglob("*.sarif"))
     if not paths:
@@ -16,14 +72,16 @@ def check(root):
         for run in runs:
             if any(i.get("executionSuccessful") is False for i in run.get("invocations",[])):
                 raise ValueError("Analysis failed")
-            rules={r["id"]:r for r in run["tool"]["driver"].get("rules",[])}
             results=run.get("results")
             if not isinstance(results,list):
                 raise ValueError("No result collection")
             for result in results:
                 count+=1
-                rule=rules.get(result.get("ruleId"))
-                if rule is None: raise ValueError("Unresolved result rule")
+                try:
+                    rule=rule_for(run["tool"],result)
+                except ValueError as exc:
+                    # Report descriptor ID, not messages or scanned source text.
+                    raise ValueError(f"{exc} for rule {result.get('ruleId','<no id>')!r}") from exc
                 props=rule.get("properties",{})
                 raw=props.get("security-severity")
                 tags=props.get("tags",[])
@@ -37,7 +95,7 @@ def check(root):
 if __name__=="__main__":
     try:
         count,blockers=check(sys.argv[1])
-    except (ValueError,KeyError,TypeError,OSError) as exc:
+    except (ValueError,KeyError,TypeError,AttributeError,OSError) as exc:
         raise SystemExit("Static scan incomplete: "+str(exc))
     for rule,score in blockers: print(f"Blocking CodeQL rule: {rule} (severity {score})")
     print(f"CodeQL returned {count} results; {len(blockers)} high-severity rule(s)")
