@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""Source-only integrity and packaging checks; no device or user data."""
+import json
+import pathlib
+import unittest
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+ASSET=ROOT/"ios/Waylog/Help/help-guide.json"
+class HelpGuideTest(unittest.TestCase):
+    def test_single_bounded_inventory(self):
+        raw=ASSET.read_bytes()
+        self.assertLess(len(raw),131072)
+        guide=json.loads(raw)
+        self.assertEqual(guide["schema"],1)
+        articles=guide["articles"]
+        self.assertTrue(1<=len(articles)<=80)
+        self.assertEqual(len({a["id"] for a in articles}),len(articles))
+        for row in articles:
+            self.assertEqual(set(row),{"id","group","title","platforms","path","steps","limits","keywords"})
+            self.assertTrue(row["platforms"])
+            self.assertEqual(set(row["platforms"])-{"android","ios"},set())
+            self.assertTrue(all(isinstance(row[k],str) and row[k].strip() for k in ("id","group","title","path","limits","keywords")))
+            self.assertTrue(1<=len(row["steps"])<=8)
+            self.assertTrue(all(isinstance(s,str) and 0<len(s)<=600 for s in row["steps"]))
+            self.assertNotIn("https://",json.dumps(row))
+        self.assertEqual({a["id"] for a in articles if "ios" in a["platforms"]}&{"sensor","monitor","smart","radio"},set())
+    def test_actual_bundle_paths(self):
+        self.assertIn("sourceSets.main.assets.srcDir '../ios/Waylog/Help'",(ROOT/"app/build.gradle").read_text())
+        project=(ROOT/"ios/Waylog.xcodeproj/project.pbxproj").read_text()
+        self.assertIn('path = "Help/help-guide.json"',project)
+        self.assertIn('BEE100000000000000000003 /* help-guide.json in Resources */,',project)
+        self.assertIn('BEE100000000000000000001 /* HelpGuide.swift in Sources */,',project)
+        self.assertEqual(list(ASSET.parent.iterdir()),[ASSET])
+        self.assertEqual(sum("android" in a["platforms"] for a in json.loads(ASSET.read_bytes())["articles"]),25)
+        self.assertEqual(sum("ios" in a["platforms"] for a in json.loads(ASSET.read_bytes())["articles"]),14)
+if __name__=="__main__": unittest.main()

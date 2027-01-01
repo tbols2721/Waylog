@@ -2,6 +2,35 @@ import XCTest
 import CoreLocation
 
 final class AppearanceUITest: XCTestCase {
+    func testHelpSearchAndBackWithoutTracking() {
+        continueAfterFailure=false
+        let app=XCUIApplication()
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName","UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let settings=app.buttons["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout:10))
+        settings.tap()
+        app.buttons["Help & guide"].tap()
+        let input=app.textFields["helpQuery"]
+        XCTAssertTrue(input.waitForExistence(timeout:10))
+        input.tap();input.typeText("home export")
+        // Dismiss keyboard through the list drag; preserve typed query.
+        app.swipeUp()
+        let privacy=app.buttons["help.privacy"]
+        for _ in 0..<5 where !privacy.isHittable { app.swipeUp() }
+        XCTAssertTrue(privacy.isHittable)
+        privacy.tap()
+        XCTAssertTrue(app.navigationBars["Private zones and Home"].waitForExistence(timeout:10))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(input.waitForExistence(timeout:10))
+        XCTAssertEqual(input.value as? String,"home export")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout:10))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Start tracking"].waitForExistence(timeout:10))
+    }
+
+
     func testRecordingProfileReuseDoesNotStartGPS() {
         continueAfterFailure=false
         let app=XCUIApplication()

@@ -9,6 +9,7 @@ android {
     namespace 'app.waylog.tracker'
     compileSdk 36
     sourceSets.main.assets.srcDir '../viewer/data'
+    sourceSets.main.assets.srcDir '../ios/Waylog/Help'
 
     defaultConfig {
         applicationId 'app.waylog.tracker'

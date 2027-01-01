@@ -1,0 +1,478 @@
+{
+  "schema": 1,
+  "articles": [
+    {
+      "id": "start",
+      "group": "Start here",
+      "title": "Record your first trip",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "path": "Main map → Start tracking",
+      "steps": [
+        "Turn on location. Tap Start tracking and allow Precise location while using the app.",
+        "Wait for a GPS fix. Lock the screen or leave the map if you wish. Android shows a tracking notification; iPhone shows a location indicator.",
+        "Return and tap Stop tracking. On Android you can also stop from the notification."
+      ],
+      "limits": "Actual GPS delivery depends on signal, permissions and operating system. Force-stop or losing authorization interrupts recording. Five seconds is a target, not a guarantee.",
+      "keywords": "gps location start stop background permission"
+    },
+    {
+      "id": "history",
+      "group": "Start here",
+      "title": "Review your recorded route",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "path": "Main map → date range",
+      "steps": [
+        "Choose Today, All time or a date range. Pinch or drag the map.",
+        "Tap a visible route to inspect a nearby saved point. Use adjacent-point controls to inspect overlapping paths.",
+        "Select a recorded period and use playback to review the route. Open Day explorer through Android More options or iPhone Explore for dates and observed visits."
+      ],
+      "limits": "Distance and time are estimates across connected fixes only; gaps and private breaks do not count as travel or dwell. Current display time zone can differ from recorded offset.",
+      "keywords": "calendar date replay trip timeline point accuracy"
+    },
+    {
+      "id": "trouble",
+      "group": "Start here",
+      "title": "Troubleshoot common problems",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "path": "Main map and system Settings",
+      "steps": [
+        "No GPS: check location is enabled, precise permission is granted, and your view has open sky. Start again after a force-stop.",
+        "Blank map: cached or unavailable imagery does not mean GPS history was deleted. Try a saved period or Android offline region.",
+        "No imported points: use All time, check format and timestamps, and split large files. Do not uninstall to troubleshoot."
+      ],
+      "limits": "GPS, network imagery and sensing are different systems. Never assume a missing reading means absence. Back up important history before changing or removing the app.",
+      "keywords": "help problems blank map missing points gps error"
+    },
+    {
+      "id": "gps-android",
+      "group": "Recording",
+      "title": "GPS intervals and battery",
+      "platforms": [
+        "android"
+      ],
+      "path": "More options → GPS & battery",
+      "steps": [
+        "Choose 5 s (default), another fixed interval or Custom interval (1–300 s). Fixed intervals disable Adaptive GPS and Battery saver.",
+        "Choose Adaptive GPS for motion-based intervals or Battery saver for slower fixes. Recording profiles can be applied when tracking is off.",
+        "Battery details shows estimates after at least 30 unplugged minutes and two percentage points of drain. Compare intervals or measure a baseline with tracking off."
+      ],
+      "limits": "Whole-phone drain is not direct per-app wattage. Signal, screen and other apps affect estimates; actual fixes may be delayed. Quality filter can reject weak fixes and rapid jumps.",
+      "keywords": "power interval sampling adaptive profiles charge quality"
+    },
+    {
+      "id": "gps-ios",
+      "group": "Recording",
+      "title": "GPS intervals and battery",
+      "platforms": [
+        "ios"
+      ],
+      "path": "Settings → Precise GPS",
+      "steps": [
+        "Set a fixed target of 1–300 seconds or Use five seconds.",
+        "Open Recording profiles to apply Walking, Driving or Travel while recording is stopped, or save the current interval into a slot.",
+        "Under Trip battery estimate, review unplugged measurements and adjust the planned trip duration."
+      ],
+      "limits": "iPhone uses fixed targets, not Android Adaptive GPS. Whole-phone battery estimates require at least 30 minutes and two percentage points of drain.",
+      "keywords": "power interval sampling profiles charge"
+    },
+    {
+      "id": "smart",
+      "group": "Recording",
+      "title": "Smart recording and restart",
+      "platforms": [
+        "android"
+      ],
+      "path": "More options → Smart recording",
+      "steps": [
+        "Stop ordinary tracking first. Tap Smart recording, then Arm. A visible notification stays on while armed.",
+        "Movement can start a trip; a rest of about two minutes returns to waiting. Stop from the app or notification.",
+        "For manual recording only, More options → Resume after restart offers optional recovery with the required background location permission."
+      ],
+      "limits": "Short trips may be missed. Smart mode does not re-arm after force-stop or restart. Manual reboot recovery is conditional; never assume it is running after an interruption.",
+      "keywords": "motion idle restart boot resume notification"
+    },
+    {
+      "id": "health-storage",
+      "group": "Recording",
+      "title": "GPS health and retention",
+      "platforms": [
+        "android"
+      ],
+      "path": "More options → GPS health & storage",
+      "steps": [
+        "Review missed updates, weak fixes, gaps, backup status and estimated database growth.",
+        "Automatic deletion starts off. Review the 30, 90, 180 or 365 day retention choice and confirm only if wanted."
+      ],
+      "limits": "Deletion can remove unbacked-up history. Existing exports are separate copies. GPS diagnostics are estimates, not a battery or signal guarantee.",
+      "keywords": "storage cleanup retention delete gps health"
+    },
+    {
+      "id": "maps-android",
+      "group": "Maps & exploration",
+      "title": "Map layers and offline regions",
+      "platforms": [
+        "android"
+      ],
+      "path": "Layers → Offline streets",
+      "steps": [
+        "Select street, monochrome, satellite, speed coloring or heatmap. Cached maps only prevents new imagery requests.",
+        "Download a regional Mapsforge .map file separately, then import it in Offline streets. Select the saved region or remove one.",
+        "Use the fit or follow controls and zoom in for closer inspection."
+      ],
+      "limits": "Up to 32 regions, 2 GiB per file. Enlarged map levels add no imagery detail or GPS precision. Map providers receive viewed tile areas and network address when online.",
+      "keywords": "offline mapsforge satellite cache heatmap zoom streets"
+    },
+    {
+      "id": "maps-ios",
+      "group": "Maps & exploration",
+      "title": "Map and historical exploration",
+      "platforms": [
+        "ios"
+      ],
+      "path": "Explore",
+      "steps": [
+        "Choose Fog of War, ’80s mode, Satellite imagery or Historical maps & events.",
+        "Select a route point, then open 3D terrain replay or Elevation profile. Use playback to review the route.",
+        "Choose Exploration atlas for approximate visits or Travel patterns for estimated activity."
+      ],
+      "limits": "Apple Maps receives map requests; imagery and terrain availability vary. iPhone cannot import Android Mapsforge regions. Saved GPS history remains local.",
+      "keywords": "offline satellite fog atlas elevation 3d zoom"
+    },
+    {
+      "id": "explore-android",
+      "group": "Maps & exploration",
+      "title": "Explore trips and advanced GPS",
+      "platforms": [
+        "android"
+      ],
+      "path": "More options → Explore",
+      "steps": [
+        "Choose Travel patterns for commutes, routines and stops, or Find my car for an estimated parking stop.",
+        "Select a reference route point before Ghost mode, Breadcrumbs, Elevation & 3D replay or Historical maps.",
+        "Open Exploration atlas for estimated visited areas, Satellite dashboard for live GPS observations, or Trip planner for battery estimates."
+      ],
+      "limits": "Movement and parking estimates can be wrong. Guidance is not obstacle-aware or turn-by-turn navigation. Historical borders are contextual approximations.",
+      "keywords": "commute parking ghost breadcrumbs atlas terrain satellite history planner"
+    },
+    {
+      "id": "reference",
+      "group": "Maps & exploration",
+      "title": "Offline reference routes",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "path": "Android: Explore → Reference route; iPhone: Explore → Offline reference route",
+      "steps": [
+        "Open one GPX route/track segment, choose a recorded continuous segment, or reopen a saved reference.",
+        "Preview the route before use. You may save a reusable private reference separately from your history.",
+        "If wanted, enable the off-route reminder. Start GPS separately; guidance does not start recording."
+      ],
+      "limits": "The corridor uses repeated accurate fixes, not street routing or a safety check. Signal gaps and private zones interrupt comparison. Reference coordinates are not added to GPS history.",
+      "keywords": "gpx off route navigation breadcrumb"
+    },
+    {
+      "id": "places",
+      "group": "Maps & exploration",
+      "title": "Saved places and reminders",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "path": "Android: More options → Saved places & visits; iPhone: Explore → Checkpoints & places",
+      "steps": [
+        "Choose a selected or current point, enter a name and radius, and choose a privacy level.",
+        "Review observed visits. Use checkpoint or arrival/departure reminders if wanted and allow notifications.",
+        "Set Home separately using manual coordinates, a selected point or current fix. A street address is optional; it is not an online address lookup."
+      ],
+      "limits": "A visit is based on delivered samples; a lone sample has zero measured dwell. Home stays local and is hidden from shared exports by default. Existing files and nearby points may still reveal the location.",
+      "keywords": "home address geofence visit radius private zones checkpoint"
+    },
+    {
+      "id": "insights",
+      "group": "Review & edit",
+      "title": "Travel insights and mileage",
+      "platforms": [
+        "android"
+      ],
+      "path": "Main map → Insights",
+      "steps": [
+        "Choose a period to see speeds, distance and activity estimates. Open Mileage inbox under Travel insights.",
+        "Review unclassified completed trips and explicitly save Business, Personal or Unclassified, purpose and vehicle if needed.",
+        "Open Timeline → a trip → Edit trip & notes to rename, correct activity, attach a reduced photo, split or merge."
+      ],
+      "limits": "Suggestions never automatically set tax tags. GPS cannot reliably distinguish transit from driving. Split/merge changes journal boundaries but preserves GPS fixes; a changed trip start can need review.",
+      "keywords": "mileage business tax journal notes activity photo split merge"
+    },
+    {
+      "id": "day-search",
+      "group": "Review & edit",
+      "title": "Find dates, trips and visits",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "path": "Android: More options → Day explorer; iPhone: Explore → Day explorer",
+      "steps": [
+        "Choose a date or navigate the week ribbon.",
+        "Search by saved place or activity. Android also searches trip names, notes and categories; iPhone does not have Android journal notes.",
+        "Open a recorded day's map or trip details. Compare connected time, unknown time and visits."
+      ],
+      "limits": "Search operates on recorded data only. Overlapping places can count the same time; private zones and missing intervals do not add dwell. No recording or upload is started.",
+      "keywords": "search history date visit dwell"
+    },
+    {
+      "id": "appearance",
+      "group": "Settings",
+      "title": "Appearance and units",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "path": "Android: More options; iPhone: Settings → Display",
+      "steps": [
+        "Choose Appearance: System, Light, Dark or Flight Deck. System follows the phone.",
+        "Choose Measurement units: Metric (km, km/h, m) or Standard (mi, mph, ft).",
+        "The separate ’80s mode is in Explore. Choose standard Appearance to turn it off."
+      ],
+      "limits": "Units change display values only. Stored GPS coordinates, exports and privacy rules retain their underlying units. Weather has separate units.",
+      "keywords": "dark light flight deck theme miles kilometers metric standard"
+    },
+    {
+      "id": "privacy",
+      "group": "Privacy & data",
+      "title": "Private zones and Home",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "path": "Android: More options → Saved places & visits; iPhone: Explore → Checkpoints & places",
+      "steps": [
+        "Create a named place with radius and privacy setting. Hide on export removes eligible points from shared files; Do not record prevents fresh accepted fixes inside the zone.",
+        "Set Home in its own screen. Select the privacy level you need. Check rules before recording or sharing.",
+        "Review existing exported files separately. On Android, Data & privacy → Sharing privacy also offers endpoint masking."
+      ],
+      "limits": "Hide on export is not recording suppression. A zone cannot stop an undelivered crossing. Portable recovery archives can retain raw history from private areas; Home definition is excluded. Keep backups private.",
+      "keywords": "privacy home redaction export masking do not record"
+    },
+    {
+      "id": "export-android",
+      "group": "Privacy & data",
+      "title": "Export route history",
+      "platforms": [
+        "android"
+      ],
+      "path": "Main map → Export",
+      "steps": [
+        "Choose Selected period or All history. Choose Waylog JSON, GPX, CSV, GeoJSON or mileage report.",
+        "Use the system file picker to save. Keep the app open until a large export completes.",
+        "Open the file locally in the desktop viewer if wanted."
+      ],
+      "limits": "Plain exports contain precise location and time outside excluded zones. They are snapshots and are not encrypted. Deleting history does not remove exported copies.",
+      "keywords": "json gpx csv geojson sharing desktop transfer"
+    },
+    {
+      "id": "export-ios",
+      "group": "Privacy & data",
+      "title": "Export route history",
+      "platforms": [
+        "ios"
+      ],
+      "path": "Main map → Data",
+      "steps": [
+        "Choose Export selected period or Export all history.",
+        "Save your Waylog JSON with the system file picker.",
+        "Open the file locally in the desktop viewer if wanted."
+      ],
+      "limits": "Plain JSON contains precise location and time outside excluded zones. Step counts and Health data are omitted. Existing files remain after deletion. iPhone does not generate Android's GPX/mileage formats.",
+      "keywords": "json sharing desktop transfer"
+    },
+    {
+      "id": "imports-android",
+      "group": "Privacy & data",
+      "title": "Import, undo and delete history",
+      "platforms": [
+        "android"
+      ],
+      "path": "More options → Data & privacy",
+      "steps": [
+        "Stop tracking. Choose Import Waylog JSON, Import Google Timeline, Import encrypted day, or Import GPX, KML/KMZ or CSV.",
+        "For route files, review the preview and merge. Import history & undo lets you review supported route-file batches.",
+        "Delete selected dates or a trip only after checking the preview. Use Delete history from More options to erase all GPS history."
+      ],
+      "limits": "Imports skip duplicates and do not change source files. Files without timestamped positions cannot reconstruct a route. Undo is scoped, not a general restore. Existing exports are not deleted.",
+      "keywords": "import takeout timeline gpx kml kmz csv deletion undo"
+    },
+    {
+      "id": "imports-ios",
+      "group": "Privacy & data",
+      "title": "Import and delete history",
+      "platforms": [
+        "ios"
+      ],
+      "path": "Main map → Data",
+      "steps": [
+        "Stop tracking. Choose Import Waylog JSON and select a local file.",
+        "Use All time to see older history. For removal, Settings → Delete selected dates or Explore → a continuous trip → Delete trip GPS points.",
+        "Review the preview and confirm only when correct. Settings → Erase recorded history removes all GPS history."
+      ],
+      "limits": "JSON imports are limited to 32 MiB and 100,000 points per file. Identical recording/time entries are merged. Existing exports and saved places remain. Android route-file undo is not available here.",
+      "keywords": "import json delete dates trip"
+    },
+    {
+      "id": "backup",
+      "group": "Privacy & data",
+      "title": "Encrypted recovery backups and App Lock",
+      "platforms": [
+        "android"
+      ],
+      "path": "More options → Data & privacy",
+      "steps": [
+        "Open Encrypted backups. Choose a folder and passphrase, enable if wanted, or Create full archive now.",
+        "Keep each full file with its following incremental files. Verify a backup checks without importing. Restore the full archive first, followed by changes in order.",
+        "Open App lock to protect access using Android device credentials or biometrics."
+      ],
+      "limits": "Recovery archives can contain precise private GPS history, journal data and photos. Store the passphrase separately; it cannot be recovered. Backups may be delayed. App Lock does not stop recording or erase files.",
+      "keywords": "backup restore archive waylog encrypted biometrics lock password"
+    },
+    {
+      "id": "github",
+      "group": "Privacy & data",
+      "title": "Optional encrypted daily GitHub export",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "path": "Android: Data & privacy → Daily GitHub export; iPhone: Settings → Encrypted daily GitHub export",
+      "steps": [
+        "Use a separate private repository and a fine-grained Contents read/write token scoped only to it.",
+        "Enter the repository, token and strong passphrase in the app and verify before enabling. Keep the passphrase separately.",
+        "Use Check missed days (Android) or Check now (iPhone). Turn off the schedule and revoke the token when finished."
+      ],
+      "limits": "Network use is explicit. Encrypted contents omit private export zones, but file dates, sizes and activity remain visible to GitHub. OS scheduling can delay uploads; disabling cannot retract files already sent.",
+      "keywords": "github cloud token encryption backup daily upload"
+    },
+    {
+      "id": "health",
+      "group": "Optional features",
+      "title": "Steps, health and weather",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "path": "Android: More options; iPhone: Explore",
+      "steps": [
+        "Open Steps & health (iPhone: Steps & Health) and choose permissions only for the readings you want.",
+        "Select a route point and open Weather (iPhone: Weather at this point). Request weather only when wanted.",
+        "Health readings remain separate from GPS activity estimates and exports."
+      ],
+      "limits": "Health availability depends on platform, permissions and iPhone HealthKit build. Weather requests send rounded coordinates, UTC date and network address to Open-Meteo; private zones disable requests. Steps and health are omitted from ordinary route exports.",
+      "keywords": "health connect apple health step fitness weather network"
+    },
+    {
+      "id": "progress",
+      "group": "Optional features",
+      "title": "Progress voice and Bluetooth fitness",
+      "platforms": [
+        "android"
+      ],
+      "path": "GPS & battery → Progress & fitness sensors",
+      "steps": [
+        "With recording stopped, set optional voice or vibration intervals; both default off.",
+        "Explicitly select a compatible Bluetooth LE heart-rate or cycling sensor if wanted. Grant Nearby devices permission when requested.",
+        "Start GPS separately. Turn the extras off when finished."
+      ],
+      "limits": "Voice uses a compatible installed offline voice only. Sensor compatibility and actual readings vary; unavailable/stale readings are not guessed. Live sensor telemetry stays in memory and is not exported.",
+      "keywords": "voice haptic ble cadence heart rate sensor wheel"
+    },
+    {
+      "id": "spatial",
+      "group": "Android beta labs",
+      "title": "Choose an indoor survey",
+      "platforms": [
+        "android"
+      ],
+      "path": "More options → Spatial & safety",
+      "steps": [
+        "Stop GPS or smart tracking. Choose Camera scan, Indoor motion, Radio survey, Sensor Lab or Cellular Lab.",
+        "Allow only the permissions requested for that mode, and start each survey explicitly.",
+        "Stop, review and save/export only as needed. Use beta tools only on authorized premises and equipment."
+      ],
+      "limits": "These are separate personal experiments, not a certified floor plan, emergency navigation or surveillance detector. Estimates can drift and sensors may be absent. No iPhone equivalent is shipped.",
+      "keywords": "spatial beta indoor 3d survey permission"
+    },
+    {
+      "id": "camera",
+      "group": "Android beta labs",
+      "title": "Camera scan and indoor motion",
+      "platforms": [
+        "android"
+      ],
+      "path": "More options → Spatial & safety",
+      "steps": [
+        "Camera scan: choose the camera mode, grant camera access and follow its on-screen capture controls. Review the local point cloud; export PLY only if wanted.",
+        "Indoor motion: choose the camera-free mode and follow its explicit start/stop controls to estimate a relative walking path.",
+        "Review coordinate frame and quality warnings before interpreting either result."
+      ],
+      "limits": "Camera depth needs compatible ARCore hardware/services and explicit consent. Motion is an estimate, not GPS; drift, uncertain scale and missing surfaces are possible.",
+      "keywords": "arcore depth ply point cloud motion path"
+    },
+    {
+      "id": "radio",
+      "group": "Android beta labs",
+      "title": "Authorized radio survey and Cellular Lab",
+      "platforms": [
+        "android"
+      ],
+      "path": "More options → Spatial & safety",
+      "steps": [
+        "Radio survey: choose authorized fixed equipment and record observation stations. Review local observations and export JSON or station-only PLY explicitly.",
+        "A supported fixed RTT anchor may yield an estimate with suitable stations; signal strength alone does not give reliable distance.",
+        "Cellular Lab: review cell observations reported by your phone, record explicitly, then review/export a saved session as needed."
+      ],
+      "limits": "No wall geometry, person identification, tower location inference or reliable device detection. Radio and cellular data depend on hardware and permissions. Do not survey nonconsenting people or devices.",
+      "keywords": "wifi bluetooth rtt cell tower radio observation"
+    },
+    {
+      "id": "sensor",
+      "group": "Android beta labs",
+      "title": "Sensor Lab quick start",
+      "platforms": [
+        "android"
+      ],
+      "path": "More options → Spatial & safety → Sensor Lab",
+      "steps": [
+        "Stop GPS. Choose Motion, keep 25 Hz · balanced, then tap Start recording and confirm.",
+        "After about 30 seconds tap Stop recording. Find the encrypted capture in 3 · Saved sessions.",
+        "Open Review session for counts/duration. Export JSONL explicitly for local analysis, or delete the session if no longer needed."
+      ],
+      "limits": "A requested rate is not a measured rate; unavailable sensors and dropped events are possible. Keep captures private. Plain JSONL is not encrypted, and can expose motion/environment information.",
+      "keywords": "accelerometer gyro pressure jsonl sensor recording sample"
+    },
+    {
+      "id": "monitor",
+      "group": "Android beta labs",
+      "title": "Privacy monitor",
+      "platforms": [
+        "android"
+      ],
+      "path": "More options → Spatial & safety → Privacy monitor",
+      "steps": [
+        "Choose a short or continuous session explicitly. Continuous use needs enabled notifications and a visible foreground service.",
+        "Review aggregate counts, source availability and freshness. Stop or clear to erase ephemeral observation keys.",
+        "Save aggregate report on this phone only if needed. Review or delete saved reports separately."
+      ],
+      "limits": "Counts are not evidence of surveillance; silence is not evidence of safety. No GPS coordinates or identifying device data are stored by this feature. Saved aggregate reports are app-private plain JSON, excluded from backups. Continuous mode does not resume after force-stop or reboot.",
+      "keywords": "nearby privacy passive aggregate radio safety unknown tracker"
+    }
+  ]
+}

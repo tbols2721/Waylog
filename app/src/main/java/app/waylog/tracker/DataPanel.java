@@ -22,6 +22,7 @@ final class DataPanel {
     }
     void options() {
         Ui.Sheet s=a.ui.new Sheet("Data & privacy");
+        s.option("Help for privacy & data","Understand imports, exports and protection",0,false,()->new HelpGuide(a,this::options).show("Privacy & data"));
         s.option("Daily GitHub export",prefs.contains(ArchiveJob.TOKEN)?(prefs.contains(ArchiveJob.DAILY_KEY)?"Encrypted · ":"Paused · set passphrase · ")+prefs.getString("repo",""):"Off · private repository only",0,false,this::github);
         s.option("Encrypted backups",prefs.contains(ArchiveJob.TREE)?"Daily backup enabled":"Choose a folder and passphrase",0,false,this::backup);
         s.option("Import Waylog JSON","Merge GPS history and skip duplicates",0,false,()->pick(IMPORT));

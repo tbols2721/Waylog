@@ -4,6 +4,15 @@ import CryptoKit
 @testable import Waylog
 
 final class WaylogTests:XCTestCase {
+    func testBundledHelpSearchIsPlatformSpecific() throws {
+        let entries = try HelpCatalog.load()
+        XCTAssertGreaterThanOrEqual(entries.count, 12)
+        XCTAssertTrue(entries.contains { $0.id == "gps-ios" && $0.matches("GPS battery") })
+        XCTAssertFalse(entries.contains { $0.id == "sensor" || $0.id == "gps-android" })
+        XCTAssertFalse(entries.contains { $0.matches("zzzznoresults") })
+        XCTAssertTrue(entries.contains { $0.id == "privacy" && $0.matches("home export") })
+    }
+
     func testBoundedRouteImportChecksBytesAndRowsBeforeAppend()throws {
         let pts=[Point(sessionId:1,timestampMs:1000,latitude:1,longitude:2),Point(sessionId:1,timestampMs:2000,latitude:1,longitude:3)]
         let data=try JSONEncoder().encode(RouteFile(pts,places:[]))

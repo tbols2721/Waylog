@@ -73,6 +73,7 @@ struct ExploreView:View {
     var body:some View {
         NavigationStack {
             List {
+                Section { NavigationLink("Help & guide"){HelpGuideView(query:"Maps & exploration")} }
                 Section {
                     Toggle("Fog of War",isOn:$fog)
                     Toggle("’80s mode",isOn:$neon)
