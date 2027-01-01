@@ -1,5 +1,5 @@
 # Flight Deck appearance
-Optional in More options → Appearance (Android) or Settings → Appearance
+Optional in More options → Appearance (Android) or Settings → Display → Appearance
 (iPhone). System, Light and Dark retain their existing values and behavior;
 Flight Deck is a new visual-only preference. Existing ’80s neon mode remains
 available and overrides Flight Deck while active; selecting an appearance
@@ -20,9 +20,11 @@ satellite imagery. The appearance is not a vehicle instrument or safety feature.
 
 Accessibility: native font scaling, no added animation, existing text/symbol
 status indicators; iPhone accessibility-sized title/status get a stacked
-header with Settings retained. Android settings rows are scrollable and
-wrap in native text size. Host palette assertions do not certify actual
-map tiles, physical display, TalkBack or VoiceOver.
+header with Settings retained. Large accessibility text sizes on both apps
+keep the map and tracking actions in a scrollable layout, with **Tracking
+controls** and **Map and navigation** jumps. Android settings rows wrap
+in native text size. Host palette assertions do not certify actual map tiles,
+physical display, TalkBack or VoiceOver.
 
 ## Verification
 `scripts/test-flight-deck-palette.sh` runs standalone Java contrast and
