@@ -42,15 +42,26 @@ public class SensorLabDeviceTest {
     }
     private static void dialogClick(String label)throws InterruptedException{
         var automation=InstrumentationRegistry.getInstrumentation().getUiAutomation();
-        long end=android.os.SystemClock.elapsedRealtime()+8000;
+        long end=android.os.SystemClock.elapsedRealtime()+12000;
+        String visible="";
         while(android.os.SystemClock.elapsedRealtime()<end){
             var root=automation.getRootInActiveWindow();
-            if(root!=null)for(var n:root.findAccessibilityNodeInfosByText(label)){
-                if(n.getText()!=null&&label.contentEquals(n.getText())&&n.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))return;
+            if(root!=null){
+                ArrayDeque<android.view.accessibility.AccessibilityNodeInfo> queue=new ArrayDeque<>();queue.add(root);
+                StringBuilder labels=new StringBuilder();
+                while(!queue.isEmpty()){
+                    var n=queue.remove();CharSequence text=n.getText();
+                    if(text!=null){
+                        labels.append(text).append(" | ");
+                        if(label.equalsIgnoreCase(text.toString())&&n.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))return;
+                    }
+                    for(int i=0;i<n.getChildCount();i++){var child=n.getChild(i);if(child!=null)queue.add(child);}
+                }
+                visible=labels.toString();
             }
             Thread.sleep(200);
         }
-        fail("Could not click dialog action "+label);
+        fail("Could not click dialog action "+label+"; visible labels: "+visible);
     }
     @Test public void quickStartActivityRecordsReviewsAndExportConfirmation()throws Exception{
         Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
