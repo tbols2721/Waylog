@@ -1,102 +1,178 @@
-"""Require complete CodeQL output and block high-severity security results."""
-import json, sys
+"""Require complete CodeQL output; block high security severity or effective error level."""
+import json
+import math
+import re
+import sys
 from pathlib import Path
 
+def require(value, message):
+    if not value:
+        raise ValueError(message)
+
+
 def resolve(items, index, field, value):
-    """Resolve a unique SARIF reference, and check its redundant identifier."""
-    if not isinstance(items,list):
-        raise ValueError("Invalid SARIF descriptor collection")
-    if index is not None and index != -1:
-        if type(index) is not int or not 0 <= index < len(items):
-            raise ValueError("Invalid SARIF reference index")
+    """Find one descriptor by explicit index or an unambiguous identifier."""
+    require(isinstance(items,list), "invalid SARIF descriptor list")
+    if index is not None:
+        require(type(index) is int and 0 <= index < len(items), "invalid SARIF reference index")
         item=items[index]
-        if value is not None and item.get(field)!=value:
-            raise ValueError("Inconsistent SARIF descriptor reference")
+        require(value is None or item.get(field)==value, "inconsistent SARIF reference")
         return item
-    if not isinstance(value,str) or not value:
-        raise ValueError("Unidentified SARIF descriptor")
+    require(isinstance(value,str) and bool(value), "missing SARIF descriptor identifier")
     matches=[item for item in items if item.get(field)==value]
-    if len(matches)!=1:
-        raise ValueError("Unresolved or ambiguous SARIF descriptor")
+    require(len(matches)==1, "unknown or ambiguous SARIF reference")
     return matches[0]
 
+
+def index_value(value):
+    require(type(value) is int and value >= -1, "invalid SARIF reference index")
+    return None if value == -1 else value
+
+
 def rule_for(tool,result):
-    # SARIF 2.1.0 §§3.27.7, 3.52, 3.54: rule references can identify
-    # a descriptor inside a query-pack extension instead of the driver.
+    # SARIF 2.1.0 §§3.27.7, 3.52 and 3.54: default to the driver unless
+    # an explicit toolComponent index/GUID identifies a query-pack extension.
     driver=tool["driver"]
     extensions=tool.get("extensions",[])
     ref=result.get("rule",{})
     component_ref=ref.get("toolComponent",{})
-    index=component_ref.get("index",-1)
-    guid=component_ref.get("guid")
-    if index!=-1:
-        component=resolve(extensions,index,"guid",guid)
-    elif guid is not None:
-        component=resolve([driver,*extensions],None,"guid",guid)
+    component_index=index_value(component_ref.get("index",-1))
+    component_guid=component_ref.get("guid")
+    if component_index is not None:
+        component=resolve(extensions,component_index,"guid",component_guid)
+    elif component_guid is not None:
+        component=resolve([driver,*extensions],None,"guid",component_guid)
     else:
         component=driver
-    if "name" in component_ref and component_ref["name"]!=component.get("name"):
-        raise ValueError("Inconsistent SARIF component name")
+    require("name" not in component_ref or component_ref["name"]==component.get("name"),
+            "inconsistent SARIF component name")
     result_id=result.get("ruleId")
     ref_id=ref.get("id",result_id)
-    if result_id is not None and ref_id!=result_id:
-        raise ValueError("Inconsistent SARIF rule ID")
-    result_index=result.get("ruleIndex",-1)
-    ref_index=ref.get("index",result_index)
-    if result_index!=-1 and ref_index!=result_index:
-        raise ValueError("Inconsistent SARIF rule index")
-    rules=component.get("rules",[])
+    require(result_id is None or result_id==ref_id, "inconsistent SARIF rule ID")
+    result_index=index_value(result.get("ruleIndex",-1))
+    ref_index=index_value(ref.get("index",result.get("ruleIndex",-1)))
+    require(result_index is None or result_index==ref_index, "inconsistent SARIF rule index")
     guid=ref.get("guid")
-    if ref_index!=-1 or guid is not None:
+    rules=component.get("rules",[])
+    if ref_index is not None or guid is not None:
         rule=resolve(rules,ref_index,"guid",guid)
         if ref_id is not None and rule["id"]!=ref_id:
-            # The SARIF standard permits exactly one suffix for subrules.
-            base,sep,_=ref_id.rpartition("/")
-            if not sep or base!=rule["id"]:
-                raise ValueError("Inconsistent SARIF rule descriptor ID")
+            require(isinstance(ref_id,str) and ref_id.rpartition("/")[0]==rule["id"],
+                    "inconsistent SARIF rule descriptor ID")
     else:
         rule=resolve(rules,None,"id",ref_id)
     return rule
 
+
+def severity_for(rule):
+    props=rule.get("properties",{})
+    if "security-severity" not in props:
+        return None
+    raw=props["security-severity"]
+    require(not isinstance(raw,bool), "invalid severity")
+    severity=float(raw)
+    require(math.isfinite(severity) and 0 <= severity <= 10, "invalid severity")
+    return severity
+
+
+def checked_level(level):
+    require(isinstance(level,str) and level in {"none","note","warning","error"},
+            "invalid SARIF level")
+    return level
+
+
+def effective_level(run, result, rule):
+    """SARIF 2.1.0 §3.27.10: explicit, invocation override, descriptor default, warning."""
+    kind=result.get("kind","fail")
+    require(isinstance(kind,str) and kind in {"fail","pass","open","informational","notApplicable","review"},
+            "invalid SARIF result kind")
+    if "level" in result:
+        level=checked_level(result["level"])
+        # Incorrect kind/level combinations are malformed; never let an error
+        # masquerade as a successful or inapplicable result.
+        require((kind=="fail" and level!="none") or (kind!="fail" and level=="none"),
+                "inconsistent SARIF result kind and level")
+        return level
+    if kind!="fail":
+        return "none"
+    # A provenance index explicitly ties this result to its invocation.
+    invocation_index=index_value(result.get("provenance",{}).get("invocationIndex",-1))
+    if invocation_index is not None:
+        invocations=run.get("invocations",[])
+        require(isinstance(invocations,list) and invocation_index<len(invocations),
+                "invalid SARIF invocation index")
+        inv=invocations[invocation_index]
+        overrides=inv.get("ruleConfigurationOverrides",[])
+        require(isinstance(overrides,list),"invalid SARIF configuration overrides")
+        matched=[]
+        for override in overrides:
+            target=rule_for(run["tool"],{"rule":override["descriptor"]})
+            config=override["configuration"]
+            require(isinstance(config,dict),"invalid SARIF rule configuration")
+            if "level" in config:
+                checked_level(config["level"])
+            if target is rule:
+                matched.append(config)
+        require(len(matched)<=1,"ambiguous SARIF configuration override")
+        if matched and "level" in matched[0]:
+            level=checked_level(matched[0]["level"])
+            require(level!="none","invalid failing-result override level")
+            return level
+    default=rule.get("defaultConfiguration",{})
+    require(isinstance(default,dict),"invalid SARIF default configuration")
+    level=checked_level(default.get("level","warning"))
+    require(level!="none","invalid failing-result default level")
+    return level
+
+
 def check(root):
     paths=sorted(Path(root).rglob("*.sarif"))
-    if not paths:
-        raise ValueError("No SARIF output")
+    require(bool(paths),"No SARIF output")
     count=0
     blocked=set()
     for path in paths:
         doc=json.loads(path.read_text())
+        require(doc.get("version")=="2.1.0","Invalid SARIF version")
         runs=doc.get("runs")
-        if not isinstance(runs,list) or not runs:
-            raise ValueError("No analysis runs")
+        require(isinstance(runs,list) and bool(runs),"No analysis runs")
         for run in runs:
-            if any(i.get("executionSuccessful") is False for i in run.get("invocations",[])):
-                raise ValueError("Analysis failed")
+            tool=run["tool"]
+            require(tool["driver"]["name"]=="CodeQL","Unexpected analysis tool")
+            descriptors=[rule for component in [tool["driver"],*tool.get("extensions",[])]
+                         for rule in component.get("rules",[])]
+            scores=[severity_for(rule) for rule in descriptors]
+            require(any(score is not None for score in scores),"Missing security rule metadata")
+            for inv in run.get("invocations",[]):
+                require(inv.get("executionSuccessful",True),"Analysis failed")
+                for field in ("toolExecutionNotifications","toolConfigurationNotifications"):
+                    require(not any(n.get("level")=="error" for n in inv.get(field,[])),"Scanner error")
             results=run.get("results")
-            if not isinstance(results,list):
-                raise ValueError("No result collection")
+            require(isinstance(results,list),"No result collection")
             for result in results:
                 count+=1
-                try:
-                    rule=rule_for(run["tool"],result)
-                except ValueError as exc:
-                    # Report descriptor ID, not messages or scanned source text.
-                    raise ValueError(f"{exc} for rule {result.get('ruleId','<no id>')!r}") from exc
+                rule=rule_for(tool,result)
                 props=rule.get("properties",{})
-                raw=props.get("security-severity")
-                tags=props.get("tags",[])
-                if raw is None:
-                    if "security" in tags: raise ValueError("Unscored security finding")
-                    continue
-                score=float(raw)
-                if not 0 <= score <= 10: raise ValueError("Invalid security severity")
-                if score>=7: blocked.add((rule["id"],score))
-    return count,sorted(blocked)
+                score=severity_for(rule)
+                require(score is not None or "security" not in props.get("tags",[]),
+                        "Unscored security finding")
+                level=effective_level(run,result,rule)
+                # Preserve the original severity gate for every reported result.
+                # An ordinary rule with a lower/no score is still blocking at error level.
+                if (score is not None and score>=7) or level=="error":
+                    reason=score if score is not None and score>=7 else "error"
+                    rule_id=rule["id"]
+                    require(re.fullmatch(r"[A-Za-z0-9._/-]+",rule_id),"Invalid rule identifier")
+                    blocked.add((rule_id,reason))
+    return count,sorted(blocked,key=lambda entry:(entry[0],str(entry[1])))
+
 if __name__=="__main__":
     try:
         count,blockers=check(sys.argv[1])
     except (ValueError,KeyError,TypeError,AttributeError,OSError) as exc:
-        raise SystemExit("Static scan incomplete: "+str(exc))
-    for rule,score in blockers: print(f"Blocking CodeQL rule: {rule} (severity {score})")
-    print(f"CodeQL returned {count} results; {len(blockers)} high-severity rule(s)")
+        # Do not print result messages or the rejected raw document.
+        raise SystemExit("Static scan incomplete: "+(str(exc) if type(exc) is ValueError else type(exc).__name__))
+    for rule,reason in blockers:
+        detail="effective level error" if reason=="error" else f"severity {reason}"
+        print(f"Blocking CodeQL rule: {rule} ({detail})")
+    print(f"CodeQL returned {count} results; {len(blockers)} blocking rule(s)")
     raise SystemExit(bool(blockers))
