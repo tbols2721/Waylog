@@ -56,9 +56,14 @@ def pref_on():
     # Need to see the row and its subtitle; scrolling does not modify it.
     def shown():
         ls=labels()
-        if 'Resume after restart' in ls: return 'On' in ls
+        if 'Resume after restart' in ls and 'On' in ls: return True
+        if 'Resume after restart' in ls and 'Off' in ls: raise AssertionError('Resume preference reset')
         m=re.search(r'(\d+)x(\d+)',sh('wm','size'))
-        w,h=map(int,m.groups()); sh('input','swipe',str(w//2),str(h*4//5),str(w//2),str(h//3),'350')
+        w,h=map(int,m.groups())
+        # The new menu may show only the row title at the viewport bottom.
+        # Scroll further until the subtitle is visible, not just the title.
+        end=h*2//3 if 'Resume after restart' in ls else h//3
+        sh('input','swipe',str(w//2),str(h*4//5),str(w//2),str(end),'350')
         return False
     wait(shown)
     sh('input','keyevent','KEYCODE_BACK')
