@@ -56,11 +56,19 @@ public class AppearanceDeviceTest {
                 SystemClock.sleep(1500);
                 scenario.onActivity(a -> {
                     assertTrue(a.getResources().getConfiguration().fontScale>=1.9f);
-                    for (String label : new String[]{"Waylog","Stopped","Timeline","Replay","Insights","Start tracking","Export"}) {
+                    for (String label : new String[]{"Waylog","Stopped","Timeline","Replay","Insights","Tracking controls","Start tracking","Export","Map and navigation"}) {
                         android.widget.TextView t=find(a.screen.root,label);
                         assertNotNull(label,t);
                         assertTextLayout(t);
                     }
+                    for(String description : new String[]{"Zoom in","Zoom out","Layers"}) {
+                        android.view.View button=findDescription(a.screen.root,description);
+                        assertNotNull(description,button);
+                        assertTrue(description,button.isShown() && button.getWidth()>0 && button.getHeight()>0);
+                    }
+                    assertTrue(a.screen.expedition.isShown());
+                    assertTrue(findDescription(a.screen.root,"Zoom in").isClickable());
+                    assertTrue(findDescription(a.screen.root,"Zoom out").isClickable());
                     android.widget.TextView ready=find(a.screen.root,"Ready to track");
                     // Existing synthetic device tests may leave history; when the empty
                     // summary is visible, inspect its complete actual layout too.
@@ -85,6 +93,14 @@ public class AppearanceDeviceTest {
         if(v instanceof android.widget.TextView t && text.contentEquals(t.getText()))return t;
         if(v instanceof android.view.ViewGroup group)for(int i=0;i<group.getChildCount();i++){
             var t=find(group.getChildAt(i),text); if(t!=null)return t;
+        }
+        return null;
+    }
+
+    private static android.view.View findDescription(android.view.View v,String description) {
+        if(description.contentEquals(v.getContentDescription()==null?"":v.getContentDescription()))return v;
+        if(v instanceof android.view.ViewGroup group)for(int i=0;i<group.getChildCount();i++){
+            var item=findDescription(group.getChildAt(i),description); if(item!=null)return item;
         }
         return null;
     }

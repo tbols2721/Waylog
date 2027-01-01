@@ -102,12 +102,12 @@ final class TrackerView {
             });
         }
         LinearLayout content = root;
+        final android.widget.ScrollView largeScroll = largeText ? new android.widget.ScrollView(a) : null;
         if (largeText) {
             // Keep map, status, and actions reachable without shrinking the user's font.
-            android.widget.ScrollView scroll = new android.widget.ScrollView(a);
             content = ui.stack(true);
-            scroll.addView(content, MATCH_PARENT, WRAP_CONTENT);
-            root.addView(scroll, MATCH_PARENT, MATCH_PARENT);
+            largeScroll.addView(content, MATCH_PARENT, WRAP_CONTENT);
+            root.addView(largeScroll, MATCH_PARENT, MATCH_PARENT);
         }
         LinearLayout bar = ui.stack(false);
         bar.setPadding(ui.dp(20), 0, ui.dp(5), 0);
@@ -146,10 +146,15 @@ final class TrackerView {
         if (largeText) content.addView(second,ui.row(WRAP_CONTENT));
         ui.rule(content,0);
 
+        TextView controlsLink = largeText ? ui.button("Tracking controls",0,SKY,BLUE) : null;
+        if (largeText) {
+            reflow(controlsLink); controlsLink.setMinHeight(ui.dp(48));
+            content.addView(controlsLink,ui.row(WRAP_CONTENT));
+        }
         LinearLayout body = ui.stack(!split);
         content.addView(body, largeText ? ui.row(WRAP_CONTENT) : new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
         FrameLayout panel = new FrameLayout(a);
-        body.addView(panel, largeText ? ui.row(265) : split ? ui.flex(MATCH_PARENT) : new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
+        body.addView(panel, largeText ? ui.row(340) : split ? ui.flex(MATCH_PARENT) : new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
         map = new MapView(a, new CloseupTileProvider(a));
         map.setContentDescription("Route map");
         map.setMultiTouchControls(true);
@@ -252,9 +257,16 @@ final class TrackerView {
                 new LinearLayout.LayoutParams(ui.dp(310), MATCH_PARENT) : ui.row(WRAP_CONTENT);
         if (!split && !largeText) card.topMargin = ui.dp(-20);
         body.addView(sheet, card);
+        if (largeText) controlsLink.setOnClickListener(v -> {
+            android.graphics.Rect bounds=new android.graphics.Rect();
+            sheet.getDrawingRect(bounds);
+            largeScroll.offsetDescendantRectToMyCoords(sheet,bounds);
+            largeScroll.smoothScrollTo(0,bounds.top);
+        });
         guidance=ui.button("",0,SKY,BLUE);
         guidance.setVisibility(View.GONE);
-        sheet.addView(guidance,ui.row(44));
+        if (largeText) { reflow(guidance); guidance.setMinHeight(ui.dp(48)); }
+        sheet.addView(guidance,ui.row(largeText ? WRAP_CONTENT : 44));
         summary = ui.stack(true);
         sheet.addView(summary, ui.row(largeText ? WRAP_CONTENT : 108));
         overview = ui.stack(true);
@@ -323,18 +335,28 @@ final class TrackerView {
         selection.addView(coord, ui.row(largeText ? WRAP_CONTENT : 52));
         summary.addView(selection, ui.row(largeText ? WRAP_CONTENT : MATCH_PARENT));
 
-        playback=ui.stack(false);
+        playback=ui.stack(largeText);
         play=ui.button("Play",0,BLUE,WHITE);
         rate=ui.button("10×",0,CLOUD,INK);
         done=ui.button("End",0,CLOUD,INK);
         scrub=new android.widget.SeekBar(a);
         scrub.setContentDescription("Replay position");
-        playback.addView(play,ui.dp(72),ui.dp(48));
-        playback.addView(scrub,ui.flex(48));
-        playback.addView(rate,ui.dp(65),ui.dp(48));
-        playback.addView(done,ui.dp(59),ui.dp(48));
+        if (largeText) {
+            for (TextView button : new TextView[]{play,rate,done}) {
+                reflow(button); button.setMinHeight(ui.dp(48));
+            }
+            playback.addView(play,ui.row(WRAP_CONTENT));
+            playback.addView(scrub,ui.row(48));
+            playback.addView(rate,ui.row(WRAP_CONTENT));
+            playback.addView(done,ui.row(WRAP_CONTENT));
+        } else {
+            playback.addView(play,ui.dp(72),ui.dp(48));
+            playback.addView(scrub,ui.flex(48));
+            playback.addView(rate,ui.dp(65),ui.dp(48));
+            playback.addView(done,ui.dp(59),ui.dp(48));
+        }
         playback.setVisibility(View.GONE);
-        sheet.addView(playback,ui.row(56));
+        sheet.addView(playback,ui.row(largeText ? WRAP_CONTENT : 56));
 
         LinearLayout buttons = ui.stack(largeText);
         record = ui.button("", R.drawable.ic_record, BLUE, WHITE);
@@ -353,6 +375,12 @@ final class TrackerView {
         } else save.setMarginStart(ui.dp(12));
         buttons.addView(export, save);
         sheet.addView(buttons, ui.row(largeText ? WRAP_CONTENT : 62));
+        if (largeText) {
+            TextView back=ui.button("Map and navigation",0,SKY,BLUE);
+            reflow(back); back.setMinHeight(ui.dp(48));
+            sheet.addView(back,ui.row(WRAP_CONTENT));
+            back.setOnClickListener(v -> largeScroll.smoothScrollTo(0,0));
+        }
     }
 
     void applyZoomLimit() {
