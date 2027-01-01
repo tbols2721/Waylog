@@ -2,7 +2,7 @@
 
 Open **ios/Waylog.xcodeproj** using Xcode 16.4 or newer on a Mac. Keep the extracted folder together. The project shares **viewer/data** with Android and uses **examples/simulated-route.json** as a test fixture. See the [platform feature map](https://github.com/tbols2721/Waylog/blob/main/docs/user-guide.md) and [privacy and permission guide](https://github.com/tbols2721/Waylog/blob/main/docs/privacy-and-permissions.md) in the source repository (these guides are not part of the iPhone-source ZIP).
 
-The source Help update adds **Settings → Help & guide** and **Explore → Help & guide**. See [in-app help](https://github.com/tbols2721/Waylog/blob/main/docs/in-app-help.md). It is not part of the published 2.3.1 release; use a source build containing the feature or a later released build.
+The 2.3.2 source update adds **Settings → Help & guide** and **Explore → Help & guide**. See [in-app help](https://github.com/tbols2721/Waylog/blob/main/docs/in-app-help.md). It is not part of the published 2.3.1 baseline; use the 2.3.2 source or later release ZIP. The ZIP is Xcode source, not a signed installable iPhone application.
 
 ## Try it
 

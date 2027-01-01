@@ -4,7 +4,7 @@ Baseline [Waylog 2.3.1](https://github.com/tbols2721/Waylog/releases/tag/v2.3.1)
 
 ## Android
 
-Application ID `app.waylog.tracker`, min SDK26, target SDK36, release version 2.3.1 (code12); debug builds use a distinct application ID. The [Gradle app module](../app/build.gradle) declares dependencies, build settings and version. The [manifest](../app/src/main/AndroidManifest.xml) declares app components and optional permissions.
+Application ID `app.waylog.tracker`, min SDK26, target SDK36, source target version 2.3.2 (code13; previous verified release 2.3.1/code12); debug builds use a distinct application ID. The [Gradle app module](../app/build.gradle) declares dependencies, build settings and version. The [manifest](../app/src/main/AndroidManifest.xml) declares app components and optional permissions.
 
 | Surface | Source in app/src/main/java/app/waylog/tracker/ |
 |---|---|
@@ -24,7 +24,7 @@ Sensor capture is not another route-recording service. Each Android lab has its 
 
 ## iPhone
 
-[Sources](../ios/Waylog/) use SwiftUI, Core Location and native MapKit; iOS 17 minimum. Marketing version2.3.1, build4 in the [Xcode project](../ios/Waylog.xcodeproj/project.pbxproj). Location route rows are stored in local SQLite. Device-only Keychain entries protect selected sensitive settings and credentials. Optional HealthKit requires a dedicated capability/build flag described in [iPhone setup](../ios/README.md).
+[Sources](../ios/Waylog/) use SwiftUI, Core Location and native MapKit; iOS 17 minimum. Source target marketing version 2.3.2, build5 (previous verified 2.3.1/build4) in the [Xcode project](../ios/Waylog.xcodeproj/project.pbxproj). Location route rows are stored in local SQLite. Device-only Keychain entries protect selected sensitive settings and credentials. Optional HealthKit requires a dedicated capability/build flag described in [iPhone setup](../ios/README.md).
 
 | Surface | Source |
 |---|---|

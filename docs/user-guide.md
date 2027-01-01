@@ -14,7 +14,7 @@ Install an Android update over your existing signed installation. Do not uninsta
 
 ## In-app instructions
 
-In source builds containing the Help increment, open **More options → Help & guide** (Android) or **Settings → Help & guide** (iPhone). Search by feature name and open an article. Android also has topic shortcuts under Data & privacy and Spatial & safety; iPhone Explore has a Help & guide entry. The guide reads a bundled offline catalog, not your history or personal files. The published 2.3.1 baseline predates this change; check the installed version. See [in-app Help details](in-app-help.md).
+In 2.3.2 source builds and later releases containing the Help increment, open **More options → Help & guide** (Android) or **Settings → Help & guide** (iPhone). Search by feature name and open an article. Android also has topic shortcuts under Data & privacy and Spatial & safety; iPhone Explore has a Help & guide entry. The guide reads a bundled offline catalog, not your history or personal files. The published 2.3.1 baseline predates this change; check the installed version. See [in-app Help details](in-app-help.md).
 
 ## Where to find each feature
 
