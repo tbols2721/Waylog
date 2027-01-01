@@ -1,7 +1,9 @@
-Waylog 2.1.0 local web interface
+Waylog local desktop web interface
+This viewer is packaged from the same source commit as its GitHub release.
 
 Extract the whole ZIP. Keep the HTML and JavaScript files together.
-The viewer runs on your computer. There is no public Waylog website.
+The viewer runs on your computer. There is no hosted Waylog service. For the source-repository user guide:
+https://github.com/tbols2721/Waylog/blob/main/docs/user-guide.md
 
 For street maps, use Python 3.9 or newer and a recent browser.
   Windows        Run Waylog.bat or type py -3 Waylog.py

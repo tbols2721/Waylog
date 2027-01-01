@@ -34,7 +34,4 @@ Android screenshot script now selects Flight Deck, checks persisted value and
 header pixel color, relaunches and captures at 2× system font scale, then
 restores Light/System. iPhone native XCTest checks new Preference and dark
 scheme, plus relaunch and an accessibility text-size launch, capturing test
-attachments. These native tests have not yet run on the Spark host: no
-appropriate Android SDK platforms/emulator or Xcode. CI must compile and run
-the exact candidate and review actual captures before release. No mockups or
-unverified device screenshots are presented as real.
+attachments. Hosted [Android](https://github.com/tbols2721/Waylog/actions/runs/53165383395) and [iPhone](https://github.com/tbols2721/Waylog/actions/runs/53165383228) checks succeeded on exact source e0b823c10977e350067a1e8e81cbc86e342924d5 for [2.3.1](https://github.com/tbols2721/Waylog/releases/tag/v2.3.1); local Spark was not the native test environment. This records simulator/emulator evidence, not physical display, real route accuracy, TalkBack or VoiceOver certification.

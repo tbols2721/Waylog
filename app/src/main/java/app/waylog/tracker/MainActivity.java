@@ -516,6 +516,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
 
     private void menu() {
         Ui.Sheet sheet=ui.new Sheet("Waylog");
+        sheet.option("Help & guide","Learn how to use Waylog offline",0,false,()->new HelpGuide(this,this::menu).show(""));
         sheet.option("Appearance", Appearance.selected(this).title, 0, false, this::appearance);
         sheet.option("Measurement units", Units.current().title, 0, false, this::measurementUnits);
         sheet.option("Explore","Movement, advanced GPS, history and ’80s mode",R.drawable.ic_explore,false,field::show);
@@ -537,6 +538,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
 
     private void spatialSafety() {
         Ui.Sheet sheet=ui.new Sheet("Spatial & safety", this::menu);
+        sheet.option("Help for indoor labs","Steps and limitations",0,false,()->new HelpGuide(this,this::spatialSafety).show("Android beta labs"));
         sheet.line("Indoor surveys · Android beta", true);
         sheet.line("Build and inspect a private indoor map. Survey only places and fixed devices you have permission to survey. Each mode starts only when you choose it.", false);
         sheet.option("Camera scan","Capture depth and preview a local 3D point cloud",R.drawable.ic_explore,false,

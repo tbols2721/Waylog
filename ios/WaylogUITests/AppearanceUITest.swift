@@ -2,6 +2,47 @@ import XCTest
 import CoreLocation
 
 final class AppearanceUITest: XCTestCase {
+    func testHelpSearchAndBackWithoutTracking() {
+        continueAfterFailure=false
+        let app=XCUIApplication()
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName","UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let settings=app.buttons["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout:10))
+        settings.tap()
+        app.buttons["Help & guide"].tap()
+        let input=app.textFields["helpQuery"]
+        XCTAssertTrue(input.waitForExistence(timeout:10))
+        input.tap();input.typeText("home export")
+        // Dismiss keyboard through the list drag; preserve typed query.
+        app.swipeUp()
+        let privacy=app.buttons["help.privacy"]
+        for _ in 0..<5 where !privacy.isHittable { app.swipeUp() }
+        XCTAssertTrue(privacy.isHittable)
+        privacy.tap()
+        XCTAssertTrue(app.navigationBars["Private zones and Home"].waitForExistence(timeout:10))
+        app.navigationBars["Private zones and Home"].buttons.firstMatch.tap()
+        // The real XXXL failure hierarchy showed the Guide and its filtered
+        // places/privacy/viewer cells. SwiftUI retains list position, so its
+        // virtualized search row is offscreen until the user scrolls back.
+        let guide=app.navigationBars["Help & guide"]
+        XCTAssertTrue(guide.waitForExistence(timeout:10))
+        XCTAssertTrue(privacy.exists)
+        for _ in 0..<6 where !input.isHittable { app.swipeDown() }
+        XCTAssertTrue(input.isHittable)
+        XCTAssertEqual(input.value as? String,"home export")
+        guide.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout:10))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(settings.waitForExistence(timeout:10))
+        let controls=app.buttons["Tracking controls"]
+        XCTAssertTrue(controls.isHittable)
+        controls.tap()
+        XCTAssertTrue(app.buttons["Start tracking"].isHittable)
+        XCTAssertFalse(app.buttons["Stop tracking"].exists)
+    }
+
+
     func testRecordingProfileReuseDoesNotStartGPS() {
         continueAfterFailure=false
         let app=XCUIApplication()

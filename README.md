@@ -4,6 +4,10 @@
 
 Waylog records your personal GPS history on Android 8.0 or later and iPhone with iOS 17 or later. Review trips on your phone or in a local desktop browser. Recording and manual exports work without an account or map API key.
 
+Start with the [user guide and feature map](docs/user-guide.md), [privacy and permissions](docs/privacy-and-permissions.md), or the [platform-specific iPhone guide](ios/README.md). The [source architecture map](docs/architecture.md) explains components; the [pipeline runbook](PIPELINE.md) explains builds and signed releases. The published release as of 2027-01-01 is [2.3.1](https://github.com/tbols2721/Waylog/releases/tag/v2.3.1); the Android APK is installable, the iPhone archive is Xcode source, and the desktop viewer is a local browser tool.
+
+The 2.3.2 source update adds searchable offline instructions: **More options → Help & guide** (Android), **Settings → Help & guide** (iPhone). Android also adds **Help for privacy & data** and **Help for indoor labs** shortcuts; iPhone adds Help in Explore. See [in-app help](docs/in-app-help.md). This update follows the verified 2.3.1 release baseline. Install the signed 2.3.2 or later APK once it is published, or use a source build containing this feature. Update over your existing installation; do not uninstall.
+
 <p>
   <img src="examples/route.png" alt="Route overview with distance, duration and number of GPS points" width="260">
   <img src="examples/point-details.png" alt="Time, coordinates and accuracy for one selected point on the route" width="260">
@@ -243,16 +247,14 @@ Open **More options → Measurement units** on Android or **Settings → Display
 
 [iPhone CI](.github/workflows/ios.yml) compiles an unsigned device build with HealthKit and runs the standard build and tests on an iPhone simulator. The simulator screenshot uses the sample trip with its date shifted to the day of the run. GitHub retains the screenshot and test results for seven days.
 
-The [release workflow](.github/workflows/release.yml) runs after Android or iPhone CI
-finishes successfully on main. It requires both successful **push** runs for the same
-current main commit. The Android build stores an unsigned candidate separately from the
+The [release workflow](.github/workflows/release.yml) runs after Android CI, iPhone CI
+or the security workflow finishes successfully on main. It requires all three successful **push** runs (Android, iPhone, security) for the same current main commit and verifies the required job inventories. The Android build stores an unsigned candidate separately from the
 debug APK. The release workflow only publishes when the synchronized version is newer
 than the latest stable release. Existing tags and assets are never overwritten.
 
 The release job uses the restricted GitHub Actions environment `waylog-release`.
-Only the existing Android production signing identity can be used. Configure its
-`WAYLOG_RELEASE_KEYSTORE_B64` and `WAYLOG_RELEASE_PASSWORD` environment secrets with
-the existing PKCS12 key (alias `waylog`) and password, using a trusted computer.
+Only the existing Android production signing identity can be used. The owner maintains the existing signing identity in environment secrets named
+`WAYLOG_RELEASE_KEYSTORE_B64` and `WAYLOG_RELEASE_PASSWORD`. No signing setup is needed to install the published APK. Production signing changes are a separate controlled operation.
 Restrict this environment to the main branch. Never commit the key or password, and
 never grant secrets to pull-request builds. Do not generate a replacement key.
 Without these secrets, signing fails closed and the previous release stays available.
@@ -265,10 +267,7 @@ download is source, not a signed IPA. If a draft remains after an interrupted up
 inspect it before retrying; do not overwrite a published version.
 
 For a new release, update the Android versionCode/versionName and all iPhone marketing
-versions; merge to main. Both CI workflows must pass. Re-run **Waylog release** on main
-if the signing environment becomes available after CI passes. The local fallback
-`./scripts/publish-release.sh` requires the Git-ignored `.waylog-signing/` directory,
-Android SDK, GitHub CLI, jq and sha256sum. Keep the original key backed up privately.
+versions via a reviewed pull request. All required Android, iPhone and security checks must pass. The hosted release workflow is the approved publication path. It checks exact main and the latest predecessor before publishing; unchanged-version documentation commits correctly skip publication. Do not use the legacy local publication script: its current checks do not match the hosted exact-artifact/security gate. See the [pipeline runbook](PIPELINE.md) for recovery and signing boundaries.
 Install a newer signed APK over the existing app; uninstalling deletes your history.
 
 ### Offline regions and recording profiles

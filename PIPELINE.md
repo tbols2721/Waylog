@@ -1,11 +1,11 @@
 # Pipeline runbook
 
 **Repository:** Waylog  
-**Scope:** Default branch `main`. Source verified at `7b6e5c474cb8e6b9e469977c928cb55ec1549231` on 2027-01-01. The workflow files linked below are executable authority; this document does not change triggers or authorize releases, signing, installation, or use of real device data.
+**Scope:** Default branch `main`. Source verified at `e0b823c10977e350067a1e8e81cbc86e342924d5` on 2027-01-01. The workflow files linked below are executable authority; this document does not change triggers or authorize releases, signing, installation, or use of real device data.
 
 ## Architecture and independent surfaces
 
-Waylog is a local-first mobile route and sensor application. Android source and Gradle build live in the app module; iPhone source is in `ios`; the desktop viewer lives in `viewer`; the offline Insights plugin has its own tests. [README.md](README.md) and [AGENTS.md](AGENTS.md) describe current features, distribution and privacy boundaries. App route/history, home, sensor and backup records are sensitive. Use only checked-in synthetic routes and fresh disposable emulators. Actual users' trips, radio identifiers, personal addresses, credentials and backup contents do not belong in CI. Simulator behavior is not proof of real-device battery, background, location precision or sensor performance.
+Waylog is a local-first mobile route and sensor application. See the [source architecture map](docs/architecture.md) for exact entry points and platform boundaries. Android source and Gradle build live in the app module; iPhone source is in `ios`; the desktop viewer lives in `viewer`; the offline Insights plugin has its own tests. [README.md](README.md) and [AGENTS.md](AGENTS.md) describe current features, distribution and privacy boundaries. App route/history, home, sensor and backup records are sensitive. Use only checked-in synthetic routes and fresh disposable emulators. Actual users' trips, radio identifiers, personal addresses, credentials and backup contents do not belong in CI. Simulator behavior is not proof of real-device battery, background, location precision or sensor performance.
 
 ## Workflow graph and required contexts
 
@@ -57,6 +57,12 @@ Only publish uses contents write and actions read, environment `waylog-release`.
 | Waylog-iPhone.zip | Waylog-iPhone.zip.sha256 |
 
 Before release creation, check exact current main and unchanged predecessor again. Create a new tag/draft release with six assets, verify draft asset count and current main, then mark that version public/latest. A failure leaves no finalized partial release; do not overwrite existing tags/assets. This workflow does not deploy to Google Play, Apple App Store or a hosted desktop installation. Consumers should verify the published checksums and signer lineage before upgrade. Preserve data and existing app; no uninstallation to test a release.
+
+## Published baseline and legacy script
+
+[Waylog 2.3.1](https://github.com/tbols2721/Waylog/releases/tag/v2.3.1) is the exact baseline release: tag points to the source commit above; the release lists all six expected assets, published 2027-01-01 at 16:42 UTC. Recorded successful main push runs: [Android](https://github.com/tbols2721/Waylog/actions/runs/53165383395), [iPhone](https://github.com/tbols2721/Waylog/actions/runs/53165383228) and [security](https://github.com/tbols2721/Waylog/actions/runs/53165383234). This is published-release evidence, not a new release of subsequent documentation or proof of physical-device behavior.
+
+The existing `scripts/publish-release.sh` is legacy. Do not execute it for normal releases: it rebuilds locally and currently checks Android and iPhone runs without the hosted security, exact run/job and tested-artifact gate. Use the protected hosted workflow. A legacy fallback requires a separately reviewed equivalent security/release design, not a bypass.
 
 ## Secrets management
 

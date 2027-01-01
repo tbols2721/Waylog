@@ -9,13 +9,14 @@ android {
     namespace 'app.waylog.tracker'
     compileSdk 36
     sourceSets.main.assets.srcDir '../viewer/data'
+    sourceSets.main.assets.srcDir '../ios/Waylog/Help'
 
     defaultConfig {
         applicationId 'app.waylog.tracker'
         minSdk 26
         targetSdk 36
-        versionCode 12
-        versionName '2.3.1'
+        versionCode 13
+        versionName '2.3.2'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
 

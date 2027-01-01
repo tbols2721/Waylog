@@ -24,6 +24,8 @@
 		AA601C953B9E13B51C304C79 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 56FAA775FF2DE360DD7B1FF2 /* Foundation.framework */; };
 		CBD9D9CC81B4F0926C14C1E9 /* simulated-route.json in Resources */ = {isa = PBXBuildFile; fileRef = F8FBD4CD0DAF433FFE44D98D /* simulated-route.json */; };
 		D924FD0F94FC0BB063CDC12D /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0F288117A72505F5267FFD8 /* Settings.swift */; };
+		BEE100000000000000000001 /* HelpGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEE100000000000000000002 /* HelpGuide.swift */; };
+		BEE100000000000000000003 /* help-guide.json in Resources */ = {isa = PBXBuildFile; fileRef = BEE100000000000000000004 /* help-guide.json */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -64,6 +66,8 @@
 		E45F88B0705AF6F8FA27EEA3 /* Health.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = Health.entitlements; sourceTree = "<group>"; };
 		F3AFCA855CD4B482ED1FFC54 /* WaylogApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WaylogApp.swift; sourceTree = "<group>"; };
 		F8FBD4CD0DAF433FFE44D98D /* simulated-route.json */ = {isa = PBXFileReference; includeInIndex = 1; name = "simulated-route.json"; path = "../examples/simulated-route.json"; sourceTree = "<group>"; };
+		BEE100000000000000000002 /* HelpGuide.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HelpGuide.swift; sourceTree = "<group>"; };
+		BEE100000000000000000004 /* help-guide.json */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.json; path = "Help/help-guide.json"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -128,6 +132,8 @@
 				4D7166C1AC0B7B9A47BAFD87 /* PrivateArchive.swift */,
 				C17DA56DE035B0381FA04078 /* Recorder.swift */,
 				D0F288117A72505F5267FFD8 /* Settings.swift */,
+				BEE100000000000000000002 /* HelpGuide.swift */,
+				BEE100000000000000000004 /* help-guide.json */,
 				F3AFCA855CD4B482ED1FFC54 /* WaylogApp.swift */,
 				21E2E13A77D1D5A923E93477 /* Info.plist */,
 				E45F88B0705AF6F8FA27EEA3 /* Health.entitlements */,
@@ -280,6 +286,7 @@
 			files = (
 				A8F2AADAE929B2D8D4672E00 /* Assets.xcassets in Resources */,
 				561975458B1644824EF3EC3C /* data in Resources */,
+				BEE100000000000000000003 /* help-guide.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -298,6 +305,7 @@
 				893EA70979B250ECCA880AB0 /* PrivateArchive.swift in Sources */,
 				54C470636161E1AA93E1995A /* Recorder.swift in Sources */,
 				D924FD0F94FC0BB063CDC12D /* Settings.swift in Sources */,
+				BEE100000000000000000001 /* HelpGuide.swift in Sources */,
 				9E6DA534D5C57906D68F33BE /* WaylogApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -342,11 +350,11 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 2.3.1;
+				MARKETING_VERSION = 2.3.2;
 				PRODUCT_BUNDLE_IDENTIFIER = app.waylog.tracker.tests;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
@@ -361,11 +369,11 @@
 			buildSettings = {
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 2.3.1;
+				MARKETING_VERSION = 2.3.2;
 				PRODUCT_BUNDLE_IDENTIFIER = app.waylog.tracker.uitests;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
@@ -436,11 +444,11 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 2.3.1;
+				MARKETING_VERSION = 2.3.2;
 				PRODUCT_BUNDLE_IDENTIFIER = app.waylog.tracker.tests;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
@@ -456,11 +464,11 @@
 			buildSettings = {
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 2.3.1;
+				MARKETING_VERSION = 2.3.2;
 				PRODUCT_BUNDLE_IDENTIFIER = app.waylog.tracker.uitests;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
@@ -540,12 +548,12 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				INFOPLIST_FILE = Waylog/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 2.3.1;
+				MARKETING_VERSION = 2.3.2;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-lsqlite3",
@@ -565,12 +573,12 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				INFOPLIST_FILE = Waylog/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 2.3.1;
+				MARKETING_VERSION = 2.3.2;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-lsqlite3",
