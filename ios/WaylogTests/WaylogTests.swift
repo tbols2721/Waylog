@@ -4,6 +4,37 @@ import CryptoKit
 @testable import Waylog
 
 final class WaylogTests:XCTestCase {
+    func testBoundedRouteImportChecksBytesAndRowsBeforeAppend()throws {
+        let pts=[Point(sessionId:1,timestampMs:1000,latitude:1,longitude:2),Point(sessionId:1,timestampMs:2000,latitude:1,longitude:3)]
+        let data=try JSONEncoder().encode(RouteFile(pts,places:[]))
+        let url=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try data.write(to:url);defer{try? FileManager.default.removeItem(at:url)}
+        XCTAssertEqual(try RouteFile.open(url,maxBytes:data.count,maxPoints:2).count,2)
+        XCTAssertThrowsError(try RouteFile.open(url,maxBytes:data.count-1,maxPoints:2))
+        XCTAssertThrowsError(try RouteFile.read(data,maxBytes:data.count,maxPoints:1))
+        var obj=try XCTUnwrap(JSONSerialization.jsonObject(with:data) as? [String:Any])
+        obj.removeValue(forKey:"pointCount")
+        let undeclared=try JSONSerialization.data(withJSONObject:obj)
+        XCTAssertThrowsError(try RouteFile.read(undeclared,maxPoints:1))
+    }
+    @MainActor func testUnreadablePlaceRulesAreNotAnEmptyPolicy()throws {
+        let suite="WaylogSynthetic."+UUID().uuidString
+        let d=try XCTUnwrap(UserDefaults(suiteName:suite));defer{d.removePersistentDomain(forName:suite)}
+        XCTAssertTrue(try Recorder.savedPlaces(d).isEmpty)
+        let point=Point(sessionId:1,timestampMs:1000,latitude:1,longitude:2)
+        let place=Place(name:"Synthetic",point:point,radius:50,privacy:2,reminder:0)
+        d.set(try JSONEncoder().encode([place]),forKey:"places")
+        XCTAssertEqual(try Recorder.savedPlaces(d).first?.privacy,2)
+        let unreadable=Data("invalid synthetic settings".utf8)
+        d.set(unreadable,forKey:"places")
+        XCTAssertThrowsError(try Recorder.savedPlaces(d))
+        XCTAssertEqual(d.data(forKey:"places"),unreadable)
+        d.set("wrong type",forKey:"places");XCTAssertThrowsError(try Recorder.savedPlaces(d))
+        var invalid=place;invalid.privacy=10
+        d.set(try JSONEncoder().encode([invalid]),forKey:"places")
+        XCTAssertThrowsError(try Recorder.savedPlaces(d))
+    }
+
     func testDayExplorerSeeksGapsAndMeasuresConnectedVisitsOnly() async throws {
         let folder=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)

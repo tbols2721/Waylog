@@ -16,6 +16,8 @@ Getting started
   Choose Open files. Select Waylog JSON, matching .wlg daily files, or a
   Google Timeline JSON export. A successful import replaces the sample and
   previous files. Save your edits before opening a different set of files.
+  Open up to 512 files, 96 MiB and 250,000 points per selection. Split larger
+  exports into smaller date ranges. These limits also apply to archive imports.
 
   Use Timeline for point times and playback. Trips lets you edit names,
   activities, categories, photos and notes, split or merge adjacent segments

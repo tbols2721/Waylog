@@ -76,12 +76,32 @@ final class Recorder: NSObject,ObservableObject,@preconcurrency CLLocationManage
     @Published var latest: Point?
     @Published var guide: Direction?
     @Published var reference: PlannedReference?
-    @Published var places=[Place]() {didSet {store("places",places);inside.removeAll()}}
+    // A damaged existing privacy policy is not equivalent to no saved zones.
+    static func savedPlaces(_ defaults:UserDefaults)throws->[Place] {
+        guard let value=defaults.object(forKey:"places") else {return []}
+        guard let data=value as? Data else {throw LogError.invalid}
+        let sites=try JSONDecoder().decode([Place].self,from:data)
+        guard sites.allSatisfy({CLLocationCoordinate2DIsValid($0.point.coordinate) &&
+            $0.radius.isFinite && $0.radius>0 && (0...2).contains($0.privacy)}) else {throw LogError.invalid}
+        return sites
+    }
+    @Published private(set) var placesUnavailable=false
+    var privacyUnavailable:Bool {homeUnavailable || placesUnavailable}
+    @Published var places=[Place]() {didSet {
+        guard !placesUnavailable else {return}
+        do {defaults.set(try JSONEncoder().encode(places),forKey:"places")}
+        catch {placesUnavailable=true;if recording {stop()}}
+        inside.removeAll()
+    }}
+    func resetUnreadablePlaces() {
+        guard placesUnavailable else {return}
+        defaults.removeObject(forKey:"places");placesUnavailable=false;places=[]
+    }
     @Published private(set) var home:HomePlace?
     @Published private(set) var homeUnavailable=false
     var allPlaces:[Place] {(home.map{[$0.place]} ?? [])+places}
     func exportPlaces() throws -> [Place] {
-        guard !homeUnavailable else {throw LogError.storage}
+        guard !privacyUnavailable else {throw LogError.storage}
         return allPlaces
     }
     func setHome(_ value:HomePlace?) throws {
@@ -123,7 +143,7 @@ final class Recorder: NSObject,ObservableObject,@preconcurrency CLLocationManage
         manager.distanceFilter=kCLDistanceFilterNone
         manager.pausesLocationUpdatesAutomatically=false
         manager.showsBackgroundLocationIndicator=true
-        places=read("places") ?? []
+        do {places=try Self.savedPlaces(defaults)} catch {placesUnavailable=true}
         do {home=try HomePlace.load()} catch {homeUnavailable=true}
         gates=read("gates") ?? []
         countSteps=defaults.bool(forKey:"walk")
@@ -157,7 +177,7 @@ final class Recorder: NSObject,ObservableObject,@preconcurrency CLLocationManage
     }
     func start() {
         guard !recording else {return}
-        guard !homeUnavailable else {problem="Home privacy settings are unavailable. Reopen Waylog.";return}
+        guard !privacyUnavailable else {problem="Privacy settings are unavailable. Check Home and saved places before recording.";return}
         switch manager.authorizationStatus {
         case .notDetermined: pending=true;manager.requestWhenInUseAuthorization()
         case .authorizedWhenInUse,.authorizedAlways:

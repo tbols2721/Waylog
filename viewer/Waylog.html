@@ -590,7 +590,8 @@ $('maps').onclick=()=>{
 };
 function combine(files,name){
   let rows=[];
-  files=files.map(normalizeFile);
+  let remaining=IMPORT_ROWS;
+  files=files.map(file=>{const f=normalizeFile(file,remaining);remaining-=f.points.length;return f});
   for(const file of files){
     if(file.schemaVersion!==1||!Array.isArray(file.points)||file.pointCount!==file.points.length) throw Error();
     for(const p of file.points) rows.push(p);
@@ -614,6 +615,7 @@ $('file').onchange=async e=>{
   if(!files.length) return;
   e.target.value='';
   try{
+    checkFileSelection(files);
     const data=[];
     let password='';
     if(files.some(f=>f.name.toLowerCase().endsWith('.wlg'))){
@@ -627,7 +629,7 @@ $('file').onchange=async e=>{
     for(const file of files) data.push(file.name.toLowerCase().endsWith('.wlg')?
         await readDaily(await file.arrayBuffer(),password):JSON.parse(await file.text()));
     combine(data,files.length===1?files[0].name:files.length+' local files');
-  }catch{notice('Could not open this file. Check the Waylog or Google Timeline file and passphrase.')}
+  }catch{notice('Could not open this file. Check the format and passphrase. Limit: 96 MiB, 512 files and 250,000 points in total.')}
 };
 $('download').onclick=()=>{pause();$('downloadDialog').showModal()};
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
@@ -678,14 +680,17 @@ $('fetch').onclick=async()=>{
   $('fetch').disabled=true;
   const controller=new AbortController();
   request=controller;
+  let archiveRemaining=IMPORT_BYTES;
   async function get(path,raw=false){
     const response=await fetch('https://api.github.com/repos/'+repo+path,{
       method:'GET',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal,
       headers:{Accept:raw?'application/vnd.github.raw+json':'application/vnd.github+json',Authorization:'Bearer '+token}
     });
     if(!response.ok) throw Error();
-    if(path.endsWith('.wlg')) return readDaily(await response.arrayBuffer(),password);
-    return response.json();
+    const data=await boundedBody(response,raw?archiveRemaining:16*1024*1024);
+    if(raw)archiveRemaining-=data.byteLength;
+    if(path.endsWith('.wlg'))return readDaily(data,password);
+    return JSON.parse(new TextDecoder().decode(data));
   }
   try{
     status.className='';status.textContent='Checking repository…';
@@ -702,7 +707,7 @@ $('fetch').onclick=async()=>{
     });
     if(!files.length){status.textContent='No daily files for these dates.';return}
     if(!password&&files.some(f=>f.path.endsWith('.wlg'))){status.textContent='Enter your export passphrase and token to read encrypted days.';return}
-    if(files.reduce((n,f)=>n+f.size,0)>96*1024*1024){status.textContent='Choose fewer days to load under 96 MB.';return}
+    try{checkFileSelection(files)}catch{status.textContent='Choose fewer days (96 MiB and 512 files maximum).';return}
     const data=[];
     for(const f of files){
       status.textContent='Opening file '+(data.length+1)+' of '+files.length+'…';

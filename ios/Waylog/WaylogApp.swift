@@ -153,11 +153,11 @@ struct RouteView:View {
                         try await Task.detached { [store=log.database] in
                             let access=url.startAccessingSecurityScopedResource()
                             defer {if access {url.stopAccessingSecurityScopedResource()}}
-                            let data=try RouteFile.read(Data(contentsOf:url))
+                            let data=try RouteFile.open(url)
                             try await store.append(data)
                         }.value
                         log.load(.all)
-                    } catch {log.problem="Choose a Waylog JSON export."}
+                    } catch {log.problem="Choose a valid Waylog JSON export (up to 32 MiB and 100,000 points)."}
                 }
             }
             .alert("Waylog",isPresented:Binding(get:{log.problem != nil},set:{if !$0 {log.problem=nil}})) {

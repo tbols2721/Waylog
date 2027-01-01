@@ -272,7 +272,7 @@ struct WeatherView:View {
     var body:some View {
         Form {
             Text(point.date.formatted())
-            if log.homeUnavailable || log.allPlaces.contains(where:{$0.privacy != 0 && $0.contains(point)}) {
+            if !mayLoad {
                 Text("Weather is off inside private zones.")
             } else {
                 Toggle("Fahrenheit, mph, inches",isOn:$imperial)
@@ -284,7 +284,11 @@ struct WeatherView:View {
             }
         }.navigationTitle("Weather")
     }
+    private var mayLoad:Bool {
+        !log.privacyUnavailable && !log.allPlaces.contains(where:{$0.privacy != 0 && $0.contains(point)})
+    }
     @MainActor func load() async {
+        guard mayLoad else {return}
         busy=true;defer{busy=false}
         let date=String(ISO8601DateFormatter().string(from:point.date).prefix(10))
         let base=point.date.timeIntervalSinceNow < -8*86400 ? "archive-api.open-meteo.com/v1/archive" : "api.open-meteo.com/v1/forecast"

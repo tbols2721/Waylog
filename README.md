@@ -146,7 +146,7 @@ For a printable abstract route, choose **Export data → Selected period → Tri
 
 Other controls under **Data & privacy** include the following.
 
-- **App lock** uses Android biometrics or device credentials when returning to the app. Private survey screens also require **Unlock Waylog** after a permission prompt or file picker. A survey export waits for that check before writing the selected file. Active tracking and scheduled tasks continue.
+- **App lock** uses Android biometrics or device credentials when returning to the app. Active tracking and scheduled tasks continue.
 - **Encrypted backups** creates a verified, portable personal archive in a folder you choose. The first backup is a full copy. **Create full archive now** creates another. Files include saved GPS points, private history, place definitions, journal edits, reduced photos and mileage tags. They exclude tokens, passphrases, device settings, battery readings, map files and schedules.
 - With **Incremental backups** enabled, Waylog writes a new full archive weekly and smaller daily files containing new fixes and changed journal data. Unchanged days are skipped. Turn it off to create full archives each day. Keep the full file together with its subsequent changes. The app reads each file back and checks authentication, structure and point count before advancing the backup checkpoint. Android scheduling and low battery can delay backups.
 - **Verify a backup** checks a .waylog file without importing it. **Restore encrypted backup** merges the full archive first, then the changes in order. Missing earlier changes block a later restore. Recovery merges history, preserves existing points and may update matching trip labels. Local deletions are not instructions to erase other backups. Manage old copies in your chosen folder.
@@ -311,7 +311,7 @@ Open **More options → Spatial & safety**. The six modes operate independently,
 - **Camera scan:** [local ARCore point cloud and PLY export](docs/spatial-beta.md).
 - **Indoor motion:** [relative walking path and height estimates](docs/spatial-motion-beta.md).
 - **Radio survey:** [view measured 2D/3D local radio observation stations for selected fixed Wi-Fi and Bluetooth devices](docs/radio-survey.md), export JSON or a station-only PLY cloud, and optionally estimate a fixed RTT anchor from noncoplanar stations. No wall geometry or GPS recording.
-- **Sensor Lab:** [capture and retain raw motion/orientation/environment data](docs/sensor-lab.md) in encrypted local archives, with explicit JSONL export.
+- **Sensor Lab:** start with a 30-second motion experiment. Stop GPS tracking, open **More options → Spatial & safety → Sensor Lab**, choose **Motion**, keep **25 Hz · balanced**, tap **Start recording**, confirm, then tap **Stop recording**. Your encrypted session appears under **3 · Saved sessions**. Tap **Review session** for its counts and duration. Use **Export JSONL** to analyze it locally. See the [Sensor Lab quick start, sensor reference and Python analysis guide](docs/sensor-lab.md).
 - **Cellular Lab:** [retain cell observations reported by this phone](docs/cellular-lab.md) in encrypted local archives, with explicit JSONL export. No tower-position inference or GPS capture.
 - **Privacy monitor:** short or continuous optional observation; see below.
 
