@@ -70,6 +70,7 @@ jobs:
             echo "Version already published; no release."
             exit 0
           fi
+          python3 -B scripts/changelog.py --check
           tag="v$(sed -n 's/^version=//p' <<< "$info")"
           set +e
           git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null
@@ -140,7 +141,8 @@ jobs:
           [[ "$(gh api "repos/$REPO/commits/main" --jq .sha)" == "$COMMIT" ]] || { echo "Main changed; do not publish stale release"; exit 1; }
           [[ "$(gh api "repos/$REPO/releases/latest" --jq .tag_name)" == "$PREVIOUS" ]] || { echo "Previous release changed; rerun gates"; exit 1; }
           tag="v$VERSION"
-          gh release create "$tag" --repo "$REPO" --target "$COMMIT" --draft --generate-notes \
+          python3 -B scripts/changelog.py --release-notes "$VERSION" > "$RUNNER_TEMP/waylog-release-notes.md"
+          gh release create "$tag" --repo "$REPO" --target "$COMMIT" --draft --notes-file "$RUNNER_TEMP/waylog-release-notes.md" \
             --title "Waylog $VERSION for Android, iPhone and desktop" \
             build/distribution/Waylog.apk build/distribution/Waylog.apk.sha256 \
             build/distribution/Waylog-viewer.zip build/distribution/Waylog-viewer.zip.sha256 \

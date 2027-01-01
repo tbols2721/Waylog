@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).parent
-FILES = {"/": "Waylog.html", "/files.js": "files.js", "/review.js": "review.js", "/atlas.js": "atlas.js"}
+FILES = {"/": "Waylog.html", "/whats-new.html": "whats-new.html", "/files.js": "files.js", "/review.js": "review.js", "/atlas.js": "atlas.js"}
 for script in ["explore.js", "poster.js", "data/historyEvents.js", *[f"data/world{year}.js"
                for year in (1800, 1900, 1914, 1945, 1960, 2000)]]:
     FILES["/" + script] = script
@@ -22,7 +22,7 @@ class Viewer(BaseHTTPRequestHandler):
             return
         page = (ROOT / FILES[self.path]).read_bytes()
         self.send_response(200)
-        self.send_header("Content-Type", ("text/html" if self.path == "/" else "text/javascript") + "; charset=utf-8")
+        self.send_header("Content-Type", ("text/html" if self.path in {"/", "/whats-new.html"} else "text/javascript") + "; charset=utf-8")
         self.send_header("Content-Length", str(len(page)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Frame-Options", "DENY")

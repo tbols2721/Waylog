@@ -517,6 +517,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity i
     private void menu() {
         Ui.Sheet sheet=ui.new Sheet("Waylog");
         sheet.option("Help & guide","Learn how to use Waylog offline",0,false,()->new HelpGuide(this,this::menu).show(""));
+        sheet.option("What's new","Versioned changes, available offline",0,false,()->Changelog.show(this,this::menu));
         sheet.option("Appearance", Appearance.selected(this).title, 0, false, this::appearance);
         sheet.option("Measurement units", Units.current().title, 0, false, this::measurementUnits);
         sheet.option("Explore","Movement, advanced GPS, history and ’80s mode",R.drawable.ic_explore,false,field::show);
