@@ -24,6 +24,13 @@ public class PowerTest {
         readings.edit().clear().commit();
     }
 
+    @Test public void bootReceiverIgnoresMissingActionBeforeAccessingContext() {
+        // A missing action must be rejected even before consulting any app state.
+        BootReceiver receiver = new BootReceiver();
+        receiver.onReceive(null, null);
+        receiver.onReceive(null, new android.content.Intent());
+    }
+
     @Test @SdkSuppress(minSdkVersion = 31)
     public void preciseGpsIsNeverBatchedOrDistanceFiltered() {
         for (int seconds : new int[]{1, 5, 7, 30, 90, 299, 300}) {
