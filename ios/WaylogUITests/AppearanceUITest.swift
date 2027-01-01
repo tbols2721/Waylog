@@ -21,13 +21,25 @@ final class AppearanceUITest: XCTestCase {
         XCTAssertTrue(privacy.isHittable)
         privacy.tap()
         XCTAssertTrue(app.navigationBars["Private zones and Home"].waitForExistence(timeout:10))
-        app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(input.waitForExistence(timeout:10))
+        app.navigationBars["Private zones and Home"].buttons.firstMatch.tap()
+        // The real XXXL failure hierarchy showed the Guide and its filtered
+        // places/privacy/viewer cells. SwiftUI retains list position, so its
+        // virtualized search row is offscreen until the user scrolls back.
+        let guide=app.navigationBars["Help & guide"]
+        XCTAssertTrue(guide.waitForExistence(timeout:10))
+        XCTAssertTrue(privacy.exists)
+        for _ in 0..<6 where !input.isHittable { app.swipeDown() }
+        XCTAssertTrue(input.isHittable)
         XCTAssertEqual(input.value as? String,"home export")
-        app.navigationBars.buttons.firstMatch.tap()
+        guide.buttons.firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout:10))
         app.buttons["Done"].tap()
-        XCTAssertTrue(app.buttons["Start tracking"].waitForExistence(timeout:10))
+        XCTAssertTrue(settings.waitForExistence(timeout:10))
+        let controls=app.buttons["Tracking controls"]
+        XCTAssertTrue(controls.isHittable)
+        controls.tap()
+        XCTAssertTrue(app.buttons["Start tracking"].isHittable)
+        XCTAssertFalse(app.buttons["Stop tracking"].exists)
     }
 
 
