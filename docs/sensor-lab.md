@@ -12,7 +12,8 @@ This is **not** a GPS recorder, a room scanner, a calibrated measurement instrum
 4. Tap **Start recording** in **Recording**, read the privacy warning and tap **Start**.
 5. Keep the screen open. Leave the phone flat and still for 10 seconds. Lift it, gently rotate it once, and put it down. Wait for the remainder of 30 seconds.
 6. Tap **Stop recording**. Wait for Waylog to finish saving the encrypted session.
-7. Tap **Go to saved sessions**. Find your new entry under **3 · Saved sessions**. Choose **Export JSONL**, confirm, and use the Android file picker to save the file to a folder you control.
+7. Tap **Go to saved sessions**. Find your new entry under **3 · Saved sessions**. Tap **Review session** to check the sample count, rate, duration and sensor list. Tap **Close** when finished.
+8. To analyze the individual readings, choose **Export JSONL**, confirm, and use the Android file picker to save the file to a folder you control.
 
 What to expect:
 
@@ -32,7 +33,7 @@ What to expect:
 
 Expand **Customize sensors** to see sensor descriptions and individual selections. **Select all supported (except steps)** selects every available non-step sensor. **Clear sensor selections** removes all choices. Start with a small set; unavailable sensor types are indicated and cannot produce readings.
 
-Use **10 Hz · smaller files** for a slower experiment, **25 Hz · balanced** for general motion, or **50 Hz · more detail** when you want finer time detail. These are requested rates. They do not force an Android sensor to sample at that rate. Environmental, proximity and step sensors may report only when a value changes or an event occurs. Leave such a sensor time to respond; a stable value can produce few new readings.
+The selection summary at the top and in setup shows which sensors are selected. Tap **Back to recording** when you have finished setup. Use **10 Hz · smaller files** for a slower experiment, **25 Hz · balanced** for general motion, or **50 Hz · more detail** when you want finer time detail. These are requested rates. They do not force an Android sensor to sample at that rate. Environmental, proximity and step sensors may report only when a value changes or an event occurs. Leave such a sensor time to respond; a stable value can produce few new readings.
 
 ### Sensor reference
 
@@ -70,6 +71,12 @@ Motion and environmental readings do not need location access for Sensor Lab. St
 Recording starts only after you select sensors, tap Start and confirm. Check the top **Recording** status during capture. It shows elapsed time, samples, the number of sensors that have reported at least one accepted reading, the age of the most recent reading, unavailable sensors, rejected callbacks and estimated gaps. It also estimates the archive size in KiB, including data still being finalized. A count is not a reading of every sensor: it is the total number of accepted samples. An unavailable sensor cannot supply samples; a sensor that reports on changes or on events can be registered successfully yet remain quiet. Wait for the final saved status after Stop. If the list remains empty, check whether any selected sensors registered, whether GPS is still active, and whether the relevant permission was granted.
 
 Leaving or locking the screen, or losing focus, stops the foreground recording; it never starts again automatically after reopening or reboot. Start another session explicitly. Saved sessions stay separate from GPS history, Home privacy zones, mileage and backups. They contain raw readings, not a computed walk, room map or location estimate.
+
+### Review a saved recording
+
+Under **3 · Saved sessions**, each entry shows its save date, saved or interrupted status and approximate encrypted file size. Tap **Review session**. Waylog opens **Session details** after it authenticates the encrypted data. For a completed session, the dialog shows the number of authenticated sample rows, requested rate, duration, end reason, selected sensors and the recorded count for each sensor. It also labels any sensor that did not register. Tap **Close** to return to the session list.
+
+An interrupted archive can show the authenticated total sample count, requested rate and selected sensors. If the final authenticated summary is unavailable, the duration and final per-sensor statistics are unavailable too. Review does not create a plaintext copy or show the individual readings. It reads bounded authenticated chunks in the background. Use **Export JSONL** for detailed analysis.
 
 ### Storage and privacy
 
