@@ -25,8 +25,10 @@ final class SensorLabCapture implements SensorEventListener {
     private boolean finished;
     private SensorArchive.Writer archive;
     private File file;
-    private long allSamples,firstFlush,firstDisplay,anchorNs,anchorUtc;
+    private long allSamples,firstFlush,anchorNs,anchorUtc;
     private int notRegistered;
+    private long lastArrival;
+    private final Runnable display=new Runnable(){public void run(){if(accepting&&!finished){showProgress();worker.postDelayed(this,1000);}}};
     private String issue;
     static final class Stats {
         final int id;
@@ -86,10 +88,18 @@ final class SensorLabCapture implements SensorEventListener {
                 if(!stats.registered)notRegistered++;
             }
             if(notRegistered==selection.size()){finish("No selected sensors could register");return;}
-            firstFlush=firstDisplay=SystemClock.elapsedRealtime();
+            firstFlush=SystemClock.elapsedRealtime();
             if(!accepting){finish("Stopped before capture");return;}
-            update("Recording · "+(selection.size()-notRegistered)+" sensors · "+notRegistered+" unavailable",false);
+            showProgress();worker.postDelayed(display,1000);
         }catch(Exception e){issue="Unable to initialize sensor archive or key";finish(issue);}
+    }
+    private void showProgress(){
+        long now=SystemClock.elapsedRealtimeNanos(),elapsed=Math.max(0,(now-anchorNs)/1_000_000_000L);
+        String latest=lastArrival==0?"Waiting for the first reading":String.format(Locale.US,"Last reading %.1f s ago",(now-lastArrival)/1e9);
+        long rejected=0,gaps=0;int responding=0;
+        for(Stats stat:selected.values()){rejected+=stat.rejected;gaps+=stat.gaps;if(stat.count>0)responding++;}
+        update(String.format(Locale.US,"Recording · %d:%02d elapsed\n%d raw samples · %d/%d sensors reporting\n%s · %d unavailable\n%d rejected callbacks · %d estimated gaps\n%d KiB saved",
+            elapsed/60,elapsed%60,allSamples,responding,selection.size(),latest,notRegistered,rejected,gaps,archive.bytes()/1024),false);
     }
     @Override public void onSensorChanged(SensorEvent event){
         if(!accepting||finished)return;
@@ -108,15 +118,15 @@ final class SensorLabCapture implements SensorEventListener {
             if(stats.count==0)stats.first=stamp;
             long expected=Math.max(1_000_000_000L/hz,Math.max(0L,stats.sensor.getMinDelay())*1000L);
             if(stats.count>0&&stats.sensor.getReportingMode()==Sensor.REPORTING_MODE_CONTINUOUS&&stamp-stats.last>3*expected)stats.gaps++;
-            stats.last=stamp;stats.count++;allSamples++;
+            stats.last=stamp;stats.count++;allSamples++;lastArrival=nowNs;
             long now=SystemClock.elapsedRealtime();
             if(now-firstFlush>=2000){archive.flushChunk();firstFlush=now;}
-            if(now-firstDisplay>=1000){firstDisplay=now;update("Recording · "+allSamples+" raw samples · "+archive.bytes()/1024+" KiB",false);}
+
         }catch(Exception e){issue="Sensor archive write failed; authenticated chunks retained";stop(issue);}
     }
     @Override public void onAccuracyChanged(Sensor s,int accuracy) { /* Raw event accuracy saved with every reading. */ }
     private void finish(String reason) {
-        if(finished)return;finished=true;accepting=false;manager.unregisterListener(this);
+        if(finished)return;finished=true;accepting=false;worker.removeCallbacks(display);manager.unregisterListener(this);
         String message=reason;
         if(archive!=null){
             try{

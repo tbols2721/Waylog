@@ -30,6 +30,61 @@ public class SensorLabDeviceTest {
         }
         assertEquals(before,store.sessions().length);assertEquals(gps,app.store.lastId());
     }
+    private static android.widget.TextView text(android.view.View root,String label){
+        if(root instanceof android.widget.TextView t&&t.getText().toString().equals(label))return t;
+        if(root instanceof android.view.ViewGroup g)for(int i=0;i<g.getChildCount();i++){
+            android.widget.TextView t=text(g.getChildAt(i),label);if(t!=null)return t;
+        }
+        return null;
+    }
+    private static void click(SensorLabActivity a,String label){
+        android.widget.TextView t=text(a.getWindow().getDecorView(),label);assertNotNull(label,t);assertTrue(label+" enabled",t.isEnabled());assertTrue(t.performClick());
+    }
+    private static void dialogClick(String label)throws InterruptedException{
+        var automation=InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        long end=android.os.SystemClock.elapsedRealtime()+8000;
+        while(android.os.SystemClock.elapsedRealtime()<end){
+            var root=automation.getRootInActiveWindow();
+            if(root!=null)for(var n:root.findAccessibilityNodeInfosByText(label)){
+                if(label.contentEquals(n.getText())&&n.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))return;
+            }
+            Thread.sleep(200);
+        }
+        fail("Could not click dialog action "+label);
+    }
+    @Test public void quickStartActivityRecordsReviewsAndExportConfirmation()throws Exception{
+        Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        SensorManager m=c.getSystemService(SensorManager.class);
+        assumeNotNull(m.getDefaultSensor(Sensor.TYPE_ACCELEROMETER));
+        SensorLabStore store=new SensorLabStore(c);Set<File> before=new HashSet<>(Arrays.asList(store.sessions()));
+        try(ActivityScenario<SensorLabActivity> scenario=ActivityScenario.launch(new Intent(c,SensorLabActivity.class))){
+            scenario.onActivity(a->{
+                assertFalse(a.recording());
+                click(a,"Customize sensors");click(a,"Clear sensor selections");
+                assertFalse(text(a.getWindow().getDecorView(),"Start recording").isEnabled());
+                click(a,"Motion");assertTrue(text(a.getWindow().getDecorView(),"Start recording").isEnabled());
+                click(a,"Hide custom sensors");click(a,"Start recording");
+            });
+            dialogClick("Start");
+            Thread.sleep(3500);
+            scenario.onActivity(a->{assertTrue(a.recording());click(a,"Stop recording");});
+            long end=android.os.SystemClock.elapsedRealtime()+15000;
+            File saved=null;
+            while(android.os.SystemClock.elapsedRealtime()<end){
+                for(File f:store.sessions())if(!before.contains(f)&&f.getName().endsWith(".wls"))saved=f;
+                if(saved!=null&&!SensorLabCapture.occupied())break;
+                Thread.sleep(200);
+            }
+            assertNotNull("Encrypted retained session",saved);
+            scenario.onActivity(a->{assertFalse(a.recording());click(a,"Go to saved sessions");click(a,"Export JSONL");});
+            dialogClick("Cancel");
+            ByteArrayOutputStream data=new ByteArrayOutputStream();store.export(saved,data);
+            String[] lines=data.toString("UTF-8").split("\\n");
+            JSONObject first=new JSONObject(lines[0]),last=new JSONObject(lines[lines.length-1]);
+            assertEquals(25,first.getInt("requestedHz"));
+            assertEquals("summary",last.getString("kind"));assertTrue(last.getLong("sampleCount")>0);
+        }finally{for(int i=0;SensorLabCapture.occupied()&&i<30;i++)Thread.sleep(200);for(File f:store.sessions())if(!before.contains(f))store.delete(f);}
+    }
     @Test public void actualNativeAccelerometerSamplesAreRetainedEncryptedAndExported()throws Exception {
         Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
         SensorManager m=c.getSystemService(SensorManager.class);
