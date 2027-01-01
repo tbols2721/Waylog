@@ -63,6 +63,9 @@ jobs:
     needs: source
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    # Gate the entire candidate snapshot, including unchanged source, not just the PR diff.
+    env:
+      CODEQL_ACTION_DIFF_INFORMED_QUERIES: 'false'
     strategy:
       fail-fast: false
       matrix:
