@@ -98,7 +98,7 @@ final class SensorLabCapture implements SensorEventListener {
         String latest=lastArrival==0?"Waiting for the first reading":String.format(Locale.US,"Last reading %.1f s ago",(now-lastArrival)/1e9);
         long rejected=0,gaps=0;int responding=0;
         for(Stats stat:selected.values()){rejected+=stat.rejected;gaps+=stat.gaps;if(stat.count>0)responding++;}
-        update(String.format(Locale.US,"Recording · %d:%02d elapsed\n%d raw samples · %d/%d sensors reporting\n%s · %d unavailable\n%d rejected callbacks · %d estimated gaps\n%d KiB saved",
+        update(String.format(Locale.US,"Recording · %d:%02d elapsed\n%d raw samples · %d/%d sensors reporting\n%s · %d unavailable\n%d rejected callbacks · %d estimated gaps\n%d KiB captured (approx.)",
             elapsed/60,elapsed%60,allSamples,responding,selection.size(),latest,notRegistered,rejected,gaps,archive.bytes()/1024),false);
     }
     @Override public void onSensorChanged(SensorEvent event){

@@ -457,6 +457,34 @@ public class ExchangeTest {
         assertEquals(2,store.load(all,null).count);
     }
 
+    @Test public void timelineWorkBudgetCountsDuplicatesAndRollsBackToExistingHistory() throws Exception {
+        String row="{\"timestampMs\":\"1800000000000\",\"latitudeE7\":420000000,\"longitudeE7\":-870000000}";
+        String row2=row.replace("1800000000000","1800000001000");
+        String good="{\"locations\":["+row+","+row2+"]}";
+        assertEquals(2,TimelineImport.merge(store,new StringReader(good),good.length(),128,2));
+        String row3=row.replace("1800000000000","1800000002000");
+        String tooMany="{\"locations\":["+row3+","+row+","+row+"]}";
+        try {TimelineImport.merge(store,new StringReader(tooMany),tooMany.length(),128,2);fail();}
+        catch(IOException expected){assertEquals(2,store.load(all,null).count);}
+        String invalid="{\"locations\":["+row3+",{\"timestampMs\":\"0\",\"latitudeE7\":420000000}]}";
+        try {TimelineImport.merge(store,new StringReader(invalid),invalid.length(),128,1);fail();}
+        catch(IOException expected){assertEquals(2,store.load(all,null).count);}
+        assertEquals(1,TimelineImport.merge(store,new StringReader("{\"locations\":["+row3+"]}")));
+        assertEquals(3,store.load(all,null).count);
+    }
+
+    @Test public void timelineAcceptsTwoThousandOrdinaryRecords() throws Exception {
+        StringBuilder input=new StringBuilder("{\"locations\":[");
+        for(int i=0;i<2000;i++){
+            if(i>0)input.append(',');
+            input.append("{\"timestampMs\":").append(1801000000000L+i*1000L)
+                .append(",\"latitudeE7\":420000000,\"longitudeE7\":-870000000}");
+        }
+        input.append("]}");
+        assertEquals(2000,TimelineImport.merge(store,new StringReader(input.toString())));
+        assertEquals(2000,store.load(all,null).count);
+    }
+
     @Test public void dailyCipherAuthenticatesAndroidPayload() throws Exception {
         String password="synthetic daily pass";
         ByteArrayOutputStream bytes=new ByteArrayOutputStream();
