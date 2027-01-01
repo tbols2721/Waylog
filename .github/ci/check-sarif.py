@@ -1,5 +1,5 @@
 """Require complete CodeQL output and block high-severity security results."""
-import json, sys
+import json, sys, re
 from pathlib import Path
 
 def resolve(items, index, field, value):
@@ -90,7 +90,22 @@ def check(root):
                     continue
                 score=float(raw)
                 if not 0 <= score <= 10: raise ValueError("Invalid security severity")
-                if score>=7: blocked.add((rule["id"],score))
+                if score>=7:
+                    blocked.add((rule["id"],score))
+                    if __name__=="__main__":
+                        for loc in result.get("locations",[]):
+                            place=loc.get("physicalLocation",{})
+                            artifact=place.get("artifactLocation",{})
+                            uri=artifact.get("uri")
+                            if uri is None and type(artifact.get("index")) is int:
+                                ix=artifact["index"]
+                                artifacts=run.get("artifacts",[])
+                                if 0<=ix<len(artifacts):
+                                    uri=artifacts[ix].get("location",{}).get("uri")
+                            line=place.get("region",{}).get("startLine")
+                            if (isinstance(uri,str) and re.fullmatch(r"[A-Za-z0-9_.@/%+\-]{1,500}",uri)
+                                and not uri.startswith("/") and type(line) is int and line>0):
+                                print(f"Blocking CodeQL location: {rule['id']} {uri}:{line}")
     return count,sorted(blocked)
 if __name__=="__main__":
     try:
