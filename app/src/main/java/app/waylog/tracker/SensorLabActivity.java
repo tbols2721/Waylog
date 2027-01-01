@@ -25,7 +25,7 @@ public final class SensorLabActivity extends Activity {
     private final LinkedHashMap<Sensor,CheckBox> choices=new LinkedHashMap<>();
     private LinearLayout body,archives,custom;
     private ScrollView page;
-    private TextView selection,customButton,motion,orientation,environment;
+    private TextView selection,setupSelection,customButton,motion,orientation,environment;
     private boolean applyingPreset;
     private String preset="Motion";
     private TextView status,start,stop,quota;
@@ -59,6 +59,7 @@ public final class SensorLabActivity extends Activity {
         motion=button(body,"Motion",()->applyPreset("Motion"));
         orientation=button(body,"Orientation",()->applyPreset("Orientation"));
         environment=button(body,"Environment",()->applyPreset("Environment"));
+        setupSelection=ui.text("",15,Ui.INK,true);body.addView(setupSelection);
         heading(body,"2 · Choose a sample rate",19);
         rate=new Spinner(this,Spinner.MODE_DROPDOWN);
         ArrayAdapter<String> rates=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"10 Hz · smaller files","25 Hz · balanced","50 Hz · more detail"}){
@@ -70,7 +71,7 @@ public final class SensorLabActivity extends Activity {
             }
         };
         rate.setAdapter(rates);rate.setSelection(1);rate.setContentDescription("Requested sampling rate");body.addView(rate,ui.row(50));
-        paragraph(body,"Hz means requested readings per second. Actual rates vary. Some sensors send data only when a value changes or an event occurs. Scroll back to Recording to start.");
+        paragraph(body,"Hz means requested readings per second. Actual rates vary. Some sensors send data only when a value changes or an event occurs. Use Back to recording when ready.");
         customButton=button(body,"Customize sensors",()->{boolean show=custom.getVisibility()!=View.VISIBLE;custom.setVisibility(show?View.VISIBLE:View.GONE);customButton.setText(show?"Hide custom sensors":"Customize sensors");});
         custom=card(body);custom.setVisibility(View.GONE);
         button(custom,"Select all supported (except steps)",()->{if(capture==null&&!busy){for(var e:choices.entrySet())e.getValue().setChecked(!SensorCatalog.step(e.getKey().getType()));}});
@@ -94,6 +95,7 @@ public final class SensorLabActivity extends Activity {
             }
             if(!missing.isEmpty())paragraph(custom,"Not exposed by Android on this phone: "+String.join(", ",missing)+".");
         }
+        button(body,"Back to recording",()->page.smoothScrollTo(0,0));
         heading(body,"3 · Saved sessions",19);
         paragraph(body,"Review saved recordings below. Export JSONL for analysis on your computer; the export is plaintext and may reveal movement or surroundings.");
         quota=ui.text("",14,Ui.MUTED,false);body.addView(quota);
@@ -134,6 +136,7 @@ public final class SensorLabActivity extends Activity {
         ArrayList<String> names=new ArrayList<>();
         for(var e:choices.entrySet())if(e.getValue().isChecked())names.add(SensorCatalog.label(e.getKey().getType()));
         selection.setText(preset+" · "+names.size()+" selected"+(names.isEmpty()?" · Choose a different preset or custom sensors.":"\n"+String.join(", ",names)));
+        if(setupSelection!=null)setupSelection.setText(selection.getText());
         for(TextView t:new TextView[]{motion,orientation,environment})if(t!=null){
             boolean selected=t.getText().toString().equals(preset);t.setSelected(selected);t.setTextColor(selected?Ui.BLUE:Ui.INK);
         }
@@ -165,6 +168,7 @@ public final class SensorLabActivity extends Activity {
             String date=DateFormat.getDateTimeInstance().format(new Date(file.lastModified()));
             group.addView(ui.text(date+" · "+(file.getName().endsWith(".partial")?"Interrupted / partial":"Saved")+" · "+Math.max(1,file.length()/1024)+" KiB",14,Ui.INK,true));
             paragraph(group,file.getName().endsWith(".partial")?"Only authenticated complete chunks can be exported.":"Export creates a readable copy; the encrypted original stays here.");
+            button(group,"Review session",()->reviewSession(file));
             button(group,"Export JSONL",()->chooseExport(file));
             button(group,"Delete session",()->new AlertDialog.Builder(this).setTitle("Permanently delete sensor session?")
                     .setMessage("Exported copies are not deleted. This cannot be undone.")
@@ -215,6 +219,23 @@ public final class SensorLabActivity extends Activity {
         if(Prefs.prefs(this).getBoolean("lock",false)&&!filePicker&&!permissionPrompt)finish();
     }
     @Override protected void onDestroy(){if(capture!=null)capture.stop("Activity destroyed");super.onDestroy();}
+    private void reviewSession(File file){
+        if(!visible||capture!=null||busy||SensorLabCapture.occupied())return;
+        busy=true;refresh();
+        status.setText("Verifying saved session…");
+        new Thread(()->{
+            String result;
+            try{result=store.preview(file);}
+            catch(Exception e){result="Could not verify this session. No data was changed.";}
+            final String summary=result;
+            runOnUiThread(()->{
+                busy=false;
+                if(isDestroyed()||isFinishing())return;
+                refresh();status.setText("Ready · no recording");
+                if(visible&&hasWindowFocus())new AlertDialog.Builder(this).setTitle("Session details").setMessage(summary).setPositiveButton("Close",null).show();
+            });
+        },"Waylog-SensorPreview").start();
+    }
     private void chooseExport(File file){
         if(!visible||capture!=null||busy||SensorLabCapture.occupied())return;
         new AlertDialog.Builder(this).setTitle("Export sensitive raw sensor data?")

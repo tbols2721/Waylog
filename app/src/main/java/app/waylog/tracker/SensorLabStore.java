@@ -45,6 +45,57 @@ final class SensorLabStore {
         return f;
     }
     synchronized boolean delete(File f) {return f.getParentFile().equals(dir)&&f.delete();}
+    /** Authenticated metadata preview. Reads one bounded chunk at a time, never stores raw values. */
+    String preview(File f)throws Exception {
+        final class Metadata extends OutputStream {
+            org.json.JSONObject header,summary;
+            long samples;
+            @Override public void write(int b)throws IOException{throw new IOException("Expected framed chunk");}
+            @Override public void write(byte[] b,int off,int len)throws IOException{
+                String chunk=new String(b,off,len,java.nio.charset.StandardCharsets.UTF_8);
+                for(String line:chunk.split("\\n")){
+                    if(line.startsWith("{\"kind\":\"sample\"")){samples++;continue;}
+                    if(line.isEmpty())continue;
+                    try{
+                        org.json.JSONObject object=new org.json.JSONObject(line);
+                        if("session".equals(object.optString("kind")))header=object;
+                        else if("summary".equals(object.optString("kind")))summary=object;
+                    }catch(org.json.JSONException e){throw new IOException("Invalid session metadata",e);}
+                }
+            }
+        }
+        Metadata m=new Metadata();SensorArchive.ReadResult check;
+        try(InputStream in=new FileInputStream(f)){check=SensorArchive.read(in,m,key(false),id(f));}
+        if(m.header==null||check.chunks==0)throw new IOException("Missing authenticated metadata");
+        if(f.getName().endsWith(".wls")&&(!check.complete||check.truncated||m.summary==null))throw new IOException("Saved session incomplete");
+        if(check.complete&&m.summary!=null&&m.summary.getLong("sampleCount")!=m.samples)throw new IOException("Sample count does not match authenticated summary");
+        StringBuilder result=new StringBuilder(f.getName().endsWith(".partial")?"Interrupted archive · authenticated chunks only":"Saved encrypted recording");
+        result.append("\n").append(m.samples).append(" authenticated sample rows");
+        result.append("\nRequested rate: ").append(m.header.getInt("requestedHz")).append(" Hz");
+        if(m.summary!=null&&check.complete){
+            long seconds=Math.max(0,(m.summary.getLong("stopElapsedRealtimeNs")-m.header.getLong("anchorElapsedRealtimeNs"))/1_000_000_000L);
+            result.append(String.format(java.util.Locale.US,"\nDuration: %d:%02d",seconds/60,seconds%60));
+            result.append("\nEnd: ").append(m.summary.optString("reason","Unknown"));
+        }else result.append("\nDuration unavailable (no authenticated final summary)");
+        org.json.JSONArray catalog=m.header.getJSONArray("sensorCatalog");
+        result.append("\n\nSelected sensors");
+        for(int i=0;i<catalog.length();i++){
+            org.json.JSONObject item=catalog.getJSONObject(i);
+            result.append("\n").append(SensorCatalog.label(item.getInt("type")));
+            if(m.summary!=null&&check.complete){
+                org.json.JSONArray stats=m.summary.optJSONArray("stats");
+                if(stats!=null)for(int j=0;j<stats.length();j++){
+                    org.json.JSONObject row=stats.getJSONObject(j);
+                    if(row.getInt("sensorId")==item.getInt("sensorId")){
+                        result.append(" · ").append(row.optLong("sampleCount")).append(" readings");
+                        if(!row.optBoolean("registered"))result.append(" (unavailable)");
+                        break;
+                    }
+                }
+            }
+        }
+        return result.toString();
+    }
     void export(File f,OutputStream target)throws Exception {
         SecretKey k=key(false);
         // First verify every complete chunk before sending data to a provider.

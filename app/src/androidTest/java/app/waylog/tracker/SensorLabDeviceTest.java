@@ -46,7 +46,7 @@ public class SensorLabDeviceTest {
         while(android.os.SystemClock.elapsedRealtime()<end){
             var root=automation.getRootInActiveWindow();
             if(root!=null)for(var n:root.findAccessibilityNodeInfosByText(label)){
-                if(label.contentEquals(n.getText())&&n.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))return;
+                if(n.getText()!=null&&label.contentEquals(n.getText())&&n.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))return;
             }
             Thread.sleep(200);
         }
@@ -76,7 +76,10 @@ public class SensorLabDeviceTest {
                 Thread.sleep(200);
             }
             assertNotNull("Encrypted retained session",saved);
-            scenario.onActivity(a->{assertFalse(a.recording());click(a,"Go to saved sessions");click(a,"Export JSONL");});
+            scenario.onActivity(a->{assertFalse(a.recording());click(a,"Go to saved sessions");click(a,"Review session");});
+            dialogClick("Close");
+            assertTrue(store.preview(saved).contains("authenticated sample rows"));assertTrue(store.preview(saved).contains("Accelerometer"));
+            scenario.onActivity(a->click(a,"Export JSONL"));
             dialogClick("Cancel");
             ByteArrayOutputStream data=new ByteArrayOutputStream();store.export(saved,data);
             String[] lines=data.toString("UTF-8").split("\\n");
@@ -115,6 +118,10 @@ public class SensorLabDeviceTest {
             JSONObject end=new JSONObject(lines[lines.length-1]);assertEquals("summary",end.getString("kind"));
             assertEquals(count,end.getLong("sampleCount"));
             assertTrue(end.getJSONArray("stats").getJSONObject(0).has("estimatedCadenceGaps"));
+            assertTrue(store.preview(files[0]).contains(count+" authenticated sample rows"));
+            File partial=new File(fixture,SensorLabStore.id(files[0])+".partial");assertTrue(files[0].renameTo(partial));
+            try(RandomAccessFile raf=new RandomAccessFile(partial,"rw")){raf.setLength(raf.length()-10);}
+            String recovery=store.preview(partial);assertTrue(recovery.contains("Interrupted archive"));assertTrue(recovery.contains("Duration unavailable"));
         }finally{capture.stop("Fixture cleanup");done.await(15,TimeUnit.SECONDS);for(File f:store.sessions())store.delete(f);fixture.delete();}
     }
 }
