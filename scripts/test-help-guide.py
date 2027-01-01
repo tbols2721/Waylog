@@ -23,6 +23,17 @@ class HelpGuideTest(unittest.TestCase):
             self.assertTrue(all(isinstance(s,str) and 0<len(s)<=600 for s in row["steps"]))
             self.assertNotIn("https://",json.dumps(row))
         self.assertEqual({a["id"] for a in articles if "ios" in a["platforms"]}&{"sensor","monitor","smart","radio"},set())
+    def test_verified_platform_limits(self):
+        rows={a["id"]:a for a in json.loads(ASSET.read_bytes())["articles"]}
+        self.assertIn("if notifications are denied",rows["start"]["steps"][2])
+        self.assertIn("Enable GPS recording notifications",rows["smart"]["steps"][0])
+        self.assertIn("not a paired vehicle",rows["insights"]["limits"])
+        self.assertIn("no live cross-device tracking",rows["trouble"]["limits"])
+        self.assertIn("not a signed installable app",rows["trouble"]["limits"])
+        self.assertIn("including Flight Deck",rows["appearance"]["steps"][2])
+        for limit in ("64 MiB","512 MiB","256 sessions"):
+            self.assertIn(limit,rows["sensor"]["limits"])
+        self.assertIn("30 saved aggregate reports",rows["monitor"]["limits"])
     def test_actual_bundle_paths(self):
         self.assertIn("sourceSets.main.assets.srcDir '../ios/Waylog/Help'",(ROOT/"app/build.gradle").read_text())
         project=(ROOT/"ios/Waylog.xcodeproj/project.pbxproj").read_text()

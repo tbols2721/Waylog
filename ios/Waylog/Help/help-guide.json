@@ -12,8 +12,8 @@
       "path": "Main map → Start tracking",
       "steps": [
         "Turn on location. Tap Start tracking and allow Precise location while using the app.",
-        "Wait for a GPS fix. Lock the screen or leave the map if you wish. Android shows a tracking notification; iPhone shows a location indicator.",
-        "Return and tap Stop tracking. On Android you can also stop from the notification."
+        "Wait for a GPS fix. Lock the screen or leave the map if you wish. On Android, allow notifications if you want a visible tracking notification with a Stop control. iPhone shows a location indicator.",
+        "Return and tap Stop tracking. On Android, you can also stop from the notification when enabled; if notifications are denied, reopen Waylog."
       ],
       "limits": "Actual GPS delivery depends on signal, permissions and operating system. Force-stop or losing authorization interrupts recording. Five seconds is a target, not a guarantee.",
       "keywords": "gps location start stop background permission"
@@ -49,7 +49,7 @@
         "Blank map: cached or unavailable imagery does not mean GPS history was deleted. Try a saved period or Android offline region.",
         "No imported points: use All time, check format and timestamps, and split large files. Do not uninstall to troubleshoot."
       ],
-      "limits": "GPS, network imagery and sensing are different systems. Never assume a missing reading means absence. Back up important history before changing or removing the app.",
+      "limits": "GPS, network imagery and sensing are different systems. Never assume a missing reading means absence. Back up important history before changing or removing the app. Waylog has no live cross-device tracking or Together sharing; use deliberate local exports or optional encrypted daily exports. The iPhone release ZIP is Xcode source, not a signed installable app.",
       "keywords": "help problems blank map missing points gps error"
     },
     {
@@ -93,7 +93,7 @@
       ],
       "path": "More options → Smart recording",
       "steps": [
-        "Stop ordinary tracking first. Tap Smart recording, then Arm. A visible notification stays on while armed.",
+        "Stop ordinary tracking first. Enable GPS recording notifications, then tap Smart recording and Arm. A visible notification stays on while armed.",
         "Movement can start a trip; a rest of about two minutes returns to waiting. Stop from the app or notification.",
         "For manual recording only, More options → Resume after restart offers optional recovery with the required background location permission."
       ],
@@ -207,10 +207,10 @@
       "path": "Main map → Insights",
       "steps": [
         "Choose a period to see speeds, distance and activity estimates. Open Mileage inbox under Travel insights.",
-        "Review unclassified completed trips and explicitly save Business, Personal or Unclassified, purpose and vehicle if needed.",
+        "Review unclassified completed trips and explicitly save Business, Personal or Unclassified, purpose and an optional manually configured vehicle label.",
         "Open Timeline → a trip → Edit trip & notes to rename, correct activity, attach a reduced photo, split or merge."
       ],
-      "limits": "Suggestions never automatically set tax tags. GPS cannot reliably distinguish transit from driving. Split/merge changes journal boundaries but preserves GPS fixes; a changed trip start can need review.",
+      "limits": "Vehicle is a local journal label, not a paired vehicle or automatic recording mode. Suggestions never automatically set tax tags. GPS cannot reliably distinguish transit from driving. Split/merge changes journal boundaries but preserves GPS fixes; a changed trip start can need review.",
       "keywords": "mileage business tax journal notes activity photo split merge"
     },
     {
@@ -242,7 +242,7 @@
       "steps": [
         "Choose Appearance: System, Light, Dark or Flight Deck. System follows the phone.",
         "Choose Measurement units: Metric (km, km/h, m) or Standard (mi, mph, ft).",
-        "The separate ’80s mode is in Explore. Choose standard Appearance to turn it off."
+        "The separate ’80s mode is in Explore. Choosing any Appearance option, including Flight Deck, turns off neon mode."
       ],
       "limits": "Units change display values only. Stored GPS coordinates, exports and privacy rules retain their underlying units. Weather has separate units.",
       "keywords": "dark light flight deck theme miles kilometers metric standard"
@@ -455,7 +455,7 @@
         "After about 30 seconds tap Stop recording. Find the encrypted capture in 3 · Saved sessions.",
         "Open Review session for counts/duration. Export JSONL explicitly for local analysis, or delete the session if no longer needed."
       ],
-      "limits": "A requested rate is not a measured rate; unavailable sensors and dropped events are possible. Keep captures private. Plain JSONL is not encrypted, and can expose motion/environment information.",
+      "limits": "A requested rate is not a measured rate; unavailable sensors and dropped events are possible. Encrypted storage allows up to 64 MiB per session, 512 MiB total and 256 sessions. Capture stops at a limit; older sessions are not automatically deleted. Plain JSONL is not encrypted and can expose motion/environment information.",
       "keywords": "accelerometer gyro pressure jsonl sensor recording sample"
     },
     {
@@ -471,7 +471,7 @@
         "Review aggregate counts, source availability and freshness. Stop or clear to erase ephemeral observation keys.",
         "Save aggregate report on this phone only if needed. Review or delete saved reports separately."
       ],
-      "limits": "Counts are not evidence of surveillance; silence is not evidence of safety. No GPS coordinates or identifying device data are stored by this feature. Saved aggregate reports are app-private plain JSON, excluded from backups. Continuous mode does not resume after force-stop or reboot.",
+      "limits": "Counts are not evidence of surveillance; silence is not evidence of safety. No GPS coordinates or identifying device data are stored by this feature. Up to 30 saved aggregate reports are app-private plain JSON, not separately encrypted and excluded from backups. Continuous mode does not resume after force-stop or reboot.",
       "keywords": "nearby privacy passive aggregate radio safety unknown tracker"
     }
   ]
