@@ -1,6 +1,8 @@
 # Waylog for iPhone
 
-Open **ios/Waylog.xcodeproj** using Xcode 16.4 or newer on a Mac. Keep the extracted folder together. The project shares **viewer/data** with Android and uses **examples/simulated-route.json** as a test fixture.
+Open **ios/Waylog.xcodeproj** using Xcode 16.4 or newer on a Mac. Keep the extracted folder together. The project shares **viewer/data** with Android and uses **examples/simulated-route.json** as a test fixture. See the [platform feature map](https://github.com/tbols2721/Waylog/blob/main/docs/user-guide.md) and [privacy and permission guide](https://github.com/tbols2721/Waylog/blob/main/docs/privacy-and-permissions.md) in the source repository (these guides are not part of the iPhone-source ZIP).
+
+The source Help update adds **Settings → Help & guide** and **Explore → Help & guide**. See [in-app help](https://github.com/tbols2721/Waylog/blob/main/docs/in-app-help.md). It is not part of the published 2.3.1 release; use a source build containing the feature or a later released build.
 
 ## Try it
 
@@ -21,13 +23,13 @@ GitHub distributes the Xcode project. A simulator build cannot be installed on a
 - **Weather** sends a rounded location and UTC date to [Open-Meteo](https://open-meteo.com/) only after you request it. The public endpoint is for personal, noncommercial use. Weather is disabled inside private zones.
 - **Steps & Health** can count steps with the phone during GPS recording when Motion & Fitness is available. Local step counts stay out of JSON and GitHub files. Apple Health is an optional build feature. For a team with HealthKit access, add **HealthKit** under Signing & Capabilities, select **Waylog/Health.entitlements** as the Code Signing Entitlements file and add **WAYLOG_HEALTH** to Active Compilation Conditions. Then rebuild. Health data is read only on request. Denied or missing data appears as a dash. The app never writes to Apple Health or uploads those readings.
 - **Data** exports the selected period or all history as Waylog JSON. Keep exports private. Use the [desktop viewer](../viewer/README.txt) locally. **Settings → Encrypted daily GitHub export** is optional. Use a private repository and a token limited to Contents read/write there. The token and passphrase are stored in the device Keychain. Completed days from activation are checked on app launch and while recording. The schedule depends on iOS giving the app execution time. Use **Check now** to retry. An upload already in flight may finish if you disable it. The private destination is checked before writing. File contents are encrypted with the same WAYLOG02 format as Android. Dates in file names remain visible. Store your passphrase separately.
-- This first iPhone release focuses on GPS recording, exploration and transfer. The Android app also has additional backup, import, editing, and retention options. iPhone history deletion keeps places, checkpoints and existing exports.
+- The iPhone implementation focuses on GPS recording, exploration and transfer. Android additionally supports full/incremental encrypted recovery archives, timed GPX/KML/KMZ/CSV history imports and undo, journal editing/mileage review, retention schedules, smart recording, offline Mapsforge regions, and the Android-only Spatial & safety betas. These are not iPhone features in the current release. iPhone history deletion keeps places, checkpoints and existing exports.
 
 Historical map and event data sources and terms are in [SOURCES.txt](../viewer/data/SOURCES.txt). The test fixture contains only simulated GPS data.
 
 ## Appearance
 
-Settings → Display → Appearance offers System (default), Light and Dark. The choice stays local. The standard map uses the native color scheme; satellite imagery keeps its colors. ’80s neon mode is still available in Explore and uses its own dark style. Choosing a standard appearance turns it off.
+Settings → Display → Appearance offers System (default), Light, Dark and Flight Deck. Flight Deck is a local visual-only charcoal/olive/green palette; it does not change recording or map accuracy. The choice stays local. The standard map uses the native color scheme; satellite imagery keeps its colors. ’80s neon mode is still available in Explore and uses its own dark style. Choosing any appearance turns it off. At accessibility text sizes the controls and map area scroll, with Tracking controls and Map and navigation jumps. See the [appearance guide](../docs/flight-deck.md).
 
 ## Selective history deletion
 

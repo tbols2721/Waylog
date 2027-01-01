@@ -1,6 +1,6 @@
 # Waylog Spatial & Safety — architecture and implementation plan
 
-Status: development beta, 2026-12-31. Android first. This is an indoor mapping and awareness platform, not an operationally certified emergency navigation, surveillance detection or life-safety system.
+Status: Android personal-use beta, reviewed against 2.3.1 on 2027-01-01. The implemented six entries are summarized below; the public-service sections are a parked architecture and validation plan, not advertised features. This is an indoor mapping and awareness platform, not an operationally certified emergency navigation, surveillance detection or life-safety system.
 
 ## Product direction
 

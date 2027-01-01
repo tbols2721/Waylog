@@ -1,5 +1,7 @@
 # Waylog performance and battery checks
 
+Historical test record for versions 1.6.1–1.7.0. These measured results have not been re-benchmarked on 2.3.1; do not interpret them as current physical-device measurements. See [current release checks](PIPELINE.md), the [user guide](docs/user-guide.md) and the GPS & battery in-app panel for present behavior.
+
 ## Battery estimates in 1.7.0
 
 The charge ring shows the most recent Android battery percentage. Runtime uses remaining charge divided by total drain at the selected interval. We round to five minutes. The estimate for tracking alone subtracts an unplugged, tracking-off baseline measured on the same device. Its share is the difference divided by total drain. The current interval’s estimated cost multiplies that difference by unplugged hours since the last interval change or tracking start.
