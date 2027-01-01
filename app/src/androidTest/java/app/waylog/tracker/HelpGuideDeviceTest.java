@@ -94,7 +94,7 @@ public class HelpGuideDeviceTest {
         boolean offline=prefs.getBoolean("offline",false);
         try {
             prefs.edit().putBoolean("offline",true).commit();
-            try(var scenario=ActivityScenario.launch(new Intent(context,MainActivity.class))) {
+            try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(new Intent(context,MainActivity.class))) {
                 if(largeText)scenario.onActivity(a->assertTrue(a.getResources().getConfiguration().fontScale>=1.9f));
                 click("More options");
                 click("Help & guide");
