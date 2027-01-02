@@ -104,3 +104,65 @@ private struct HelpArticleView: View {
             .navigationBarTitleDisplayMode(.inline)
     }
 }
+
+/// Bounded, bundled public notes only; no file import, personal data or network.
+struct ChangeCatalog: Decodable {
+    struct Release: Decodable, Identifiable {
+        let version: String
+        let date: String
+        let changes: [Change]
+        var id: String { version }
+    }
+    struct Change: Decodable {
+        let kind: String
+        let platforms: [String]
+        let text: String
+    }
+    let schema: Int
+    let releases: [Release]
+
+    static func load(bundle: Bundle = .main) throws -> [Release] {
+        guard let url=bundle.url(forResource:"changelog",withExtension:"json"),
+              let version=bundle.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let file=try FileHandle(forReadingFrom:url)
+        defer { try? file.close() }
+        guard let bytes=try file.read(upToCount:65537),bytes.count<=65536 else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        let catalog=try JSONDecoder().decode(ChangeCatalog.self,from:bytes)
+        guard catalog.schema==1,(1...100).contains(catalog.releases.count),
+              catalog.releases.first?.version==version,
+              Set(catalog.releases.map(\.version)).count==catalog.releases.count,
+              catalog.releases.allSatisfy({ (1...40).contains($0.changes.count) }) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        return catalog.releases.compactMap { release in
+            let changes=release.changes.filter { $0.platforms.contains("ios") }
+            return changes.isEmpty ? nil : Release(version:release.version,date:release.date,changes:changes)
+        }
+    }
+}
+
+struct ChangelogView: View {
+    private let releases=(try? ChangeCatalog.load()) ?? []
+    var body: some View {
+        List {
+            Section {
+                Text("Changes in this iPhone build. Works offline. Dates record changes, not the publication time.")
+            }
+            if releases.isEmpty {
+                Text("The bundled changelog is unavailable or has no iPhone entries in this build.")
+            }
+            ForEach(releases) { release in
+                Section("\(release.version) · \(release.date)") {
+                    ForEach(Array(release.changes.enumerated()),id:\.offset) { _, change in
+                        Text("\(change.kind) · \(change.text)")
+                    }
+                }
+            }
+            Section { Text("Older versions are not exhaustively listed.").font(.footnote) }
+        }.navigationTitle("What's new")
+    }
+}

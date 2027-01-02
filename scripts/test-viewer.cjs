@@ -44,6 +44,25 @@ async function test() {
     });
     await page.goto(url);
     assert.equal(await loc('points').innerText(), '17');
+    const notesRequests=[];
+    // Popup requests are captured at the context before opening, and nonlocal
+    // popup traffic fails closed. Existing page-scoped controlled routes remain.
+    await page.context().route('**/*',route=>{
+      notesRequests.push(route.request().url());
+      return route.request().url()===url+'whats-new.html' ? route.continue() : route.abort();
+    });
+    const popupPromise=page.waitForEvent('popup');
+    await page.getByRole('link',{name:"What's new",exact:true}).click();
+    const notes=await popupPromise;
+    await notes.waitForLoadState('load');
+    assert.equal(notes.url(),url+'whats-new.html');
+    assert.equal(await notes.getByRole('heading',{level:1}).innerText(),"What's new in Waylog");
+    assert.match(await notes.locator('main').innerText(),/Desktop viewer changes/);
+    assert(!((await notes.locator('main').innerText()).includes("Spatial & safety")));
+    assert.deepEqual(notesRequests,[url+'whats-new.html']);
+    await page.context().unroute('**/*');
+    await notes.close();
+    assert.equal(await loc('points').innerText(), '17');
     // Small synthetic budgets verify exact/off-by-one limits without stressing the browser.
     const bounds=await page.evaluate(async()=>{
       const reject=f=>{try{f();return false}catch{return true}};

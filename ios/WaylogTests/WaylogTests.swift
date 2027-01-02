@@ -4,6 +4,14 @@ import CryptoKit
 @testable import Waylog
 
 final class WaylogTests:XCTestCase {
+    func testBundledChangelogMatchesCurrentVersion() throws {
+        let releases=try ChangeCatalog.load()
+        XCTAssertEqual(releases.first?.version, Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String)
+        XCTAssertTrue(releases.contains{ $0.version=="2.3.3" && $0.changes.contains{ $0.text.contains("What's new") } })
+        XCTAssertTrue(releases.contains{ $0.version=="2.3.2" && $0.changes.contains{ $0.text.contains("Explore as well as Settings") } })
+        XCTAssertFalse(releases.flatMap(\.changes).contains{ $0.text.contains("Spatial & safety") })
+    }
+
     func testBundledHelpSearchIsPlatformSpecific() throws {
         let entries = try HelpCatalog.load()
         XCTAssertEqual(entries.count, 16)

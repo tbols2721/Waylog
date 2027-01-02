@@ -6,7 +6,9 @@ Waylog records your personal GPS history on Android 8.0 or later and iPhone with
 
 Start with the [user guide and feature map](docs/user-guide.md), [privacy and permissions](docs/privacy-and-permissions.md), or the [platform-specific iPhone guide](ios/README.md). The [source architecture map](docs/architecture.md) explains components; the [pipeline runbook](PIPELINE.md) explains builds and signed releases. The published release as of 2027-01-01 is [2.3.1](https://github.com/tbols2721/Waylog/releases/tag/v2.3.1); the Android APK is installable, the iPhone archive is Xcode source, and the desktop viewer is a local browser tool.
 
-The 2.3.2 source update adds searchable offline instructions: **More options → Help & guide** (Android), **Settings → Help & guide** (iPhone). Android also adds **Help for privacy & data** and **Help for indoor labs** shortcuts; iPhone adds Help in Explore. See [in-app help](docs/in-app-help.md). This update follows the verified 2.3.1 release baseline. Install the signed 2.3.2 or later APK once it is published, or use a source build containing this feature. Update over your existing installation; do not uninstall.
+Waylog 2.3.2 added searchable offline instructions: **More options → Help & guide** (Android), **Settings → Help & guide** (iPhone). Android also adds **Help for privacy & data** and **Help for indoor labs** shortcuts; iPhone adds Help in Explore. See [in-app help](docs/in-app-help.md). The [signed 2.3.2 APK](https://github.com/tbols2721/Waylog/releases/tag/v2.3.2) includes this feature. Update over your existing installation; do not uninstall.
+
+From 2.3.3 source builds, open **More options → What's new** (Android), **Settings → What's new** (iPhone) or **What's new** (desktop viewer). The bundled notes work offline. See the [changelog](CHANGELOG.md) and [maintenance guide](docs/changelog.md). Availability as a signed release depends on the release pipeline.
 
 <p>
   <img src="examples/route.png" alt="Route overview with distance, duration and number of GPS points" width="260">

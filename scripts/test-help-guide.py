@@ -48,7 +48,7 @@ class HelpGuideTest(unittest.TestCase):
         self.assertIn('path = "Help/help-guide.json"',project)
         self.assertIn('BEE100000000000000000003 /* help-guide.json in Resources */,',project)
         self.assertIn('BEE100000000000000000001 /* HelpGuide.swift in Sources */,',project)
-        self.assertEqual(list(ASSET.parent.iterdir()),[ASSET])
+        self.assertEqual(set(ASSET.parent.iterdir()),{ASSET,ASSET.parent/'changelog.json'})
         self.assertEqual(sum("android" in a["platforms"] for a in json.loads(ASSET.read_bytes())["articles"]),29)
         self.assertEqual(sum("ios" in a["platforms"] for a in json.loads(ASSET.read_bytes())["articles"]),16)
 if __name__=="__main__": unittest.main()

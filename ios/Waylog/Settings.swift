@@ -13,7 +13,10 @@ struct SettingsView:View {
     var body:some View {
         NavigationStack {
             Form {
-                Section { NavigationLink("Help & guide"){HelpGuideView()} }
+                Section {
+                    NavigationLink("Help & guide"){HelpGuideView()}
+                    NavigationLink("What's new"){ChangelogView()}
+                }
                 Section("Display") {
                     Picker("Appearance", selection:Binding(get:{appearance},set:{appearance=$0;neon=false})) {
                         ForEach(Appearance.allCases,id:\.self) {mode in Text(mode.title).tag(mode)}

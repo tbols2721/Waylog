@@ -26,6 +26,16 @@ public class HelpGuideDeviceTest {
         assertFalse(entries.stream().anyMatch(a->a.matches("zzzznoresults")));
     }
 
+    @Test public void bundledChangelogMatchesInstalledVersion() throws Exception {
+        Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        var releases=Changelog.load(context);
+        assertEquals(context.getPackageManager().getPackageInfo(context.getPackageName(),0).versionName,releases.get(0).version());
+        assertTrue(releases.stream().anyMatch(r->"2.3.3".equals(r.version()) && r.changes().stream().anyMatch(v->v.contains("What's new"))));
+        assertTrue(releases.stream().anyMatch(r->"2.3.2".equals(r.version()) &&
+                r.changes().stream().anyMatch(c->c.contains("Data & privacy"))));
+        assertFalse(releases.stream().flatMap(r->r.changes().stream()).anyMatch(c->c.contains("Open Help & guide from Explore")));
+    }
+
     private static AccessibilityNodeInfo find(AccessibilityNodeInfo node,String text) {
         if(node==null)return null;
         if(text.contentEquals(node.getText()==null?"":node.getText()) ||
@@ -97,6 +107,11 @@ public class HelpGuideDeviceTest {
             try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(new Intent(context,MainActivity.class))) {
                 if(largeText)scenario.onActivity(a->assertTrue(a.getResources().getConfiguration().fontScale>=1.9f));
                 click("More options");
+                click("What's new");
+                waitFor("What's new");
+                waitFor("Changes in this Android build. Works offline. Dates record changes, not the publication time.");
+                click("Back");
+                waitFor("Waylog");
                 click("Help & guide");
                 var input=waitFor("Search help");
                 Bundle args=new Bundle();

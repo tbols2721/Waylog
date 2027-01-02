@@ -10,7 +10,20 @@ final class AppearanceUITest: XCTestCase {
         let settings=app.buttons["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout:10))
         settings.tap()
-        app.buttons["Help & guide"].tap()
+        let changes=app.buttons["What's new"]
+        XCTAssertTrue(changes.waitForExistence(timeout:10))
+        for _ in 0..<5 where !changes.isHittable { app.swipeUp() }
+        XCTAssertTrue(changes.isHittable)
+        changes.tap()
+        let whatsNew=app.navigationBars["What's new"]
+        XCTAssertTrue(whatsNew.waitForExistence(timeout:10))
+        XCTAssertTrue(app.staticTexts["Changes in this iPhone build. Works offline. Dates record changes, not the publication time."].exists)
+        whatsNew.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout:10))
+        let help=app.buttons["Help & guide"]
+        for _ in 0..<5 where !help.isHittable { app.swipeDown() }
+        XCTAssertTrue(help.isHittable)
+        help.tap()
         let input=app.textFields["helpQuery"]
         XCTAssertTrue(input.waitForExistence(timeout:10))
         input.tap();input.typeText("home export")

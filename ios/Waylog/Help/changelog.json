@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "releases": [
+    {
+      "version": "2.3.3",
+      "date": "2027-01-01",
+      "changes": [
+        {"kind": "Added", "platforms": ["android", "ios", "viewer"], "text": "Read versioned changes offline in What's new."},
+        {"kind": "Improved", "platforms": ["android", "ios", "viewer"], "text": "Release notes and the in-app changelog now use the same reviewed change records."}
+      ]
+    },
+    {
+      "version": "2.3.2",
+      "date": "2027-01-01",
+      "changes": [
+        {"kind": "Added", "platforms": ["android", "ios"], "text": "Search offline help by feature, with steps, actual menu paths and important limitations."},
+        {"kind": "Added", "platforms": ["android"], "text": "Find contextual help in Data & privacy and Spatial & safety."},
+        {"kind": "Added", "platforms": ["ios"], "text": "Open Help & guide from Explore as well as Settings."},
+        {"kind": "Improved", "platforms": ["android", "ios", "viewer"], "text": "Repository user guides document features and platform differences, permissions, privacy and retention."}
+      ]
+    },
+    {
+      "version": "2.3.1",
+      "date": "2027-01-01",
+      "changes": [
+        {"kind": "Added", "platforms": ["android", "ios"], "text": "Choose the accessible Flight Deck appearance with charcoal and green controls."},
+        {"kind": "Improved", "platforms": ["android", "ios", "viewer"], "text": "The repository documents the build and release process and enforces source security checks."}
+      ]
+    }
+  ]
+}

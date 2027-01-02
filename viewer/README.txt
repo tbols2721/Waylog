@@ -15,6 +15,7 @@ assets. Keep the terminal open while using it. Press Ctrl+C there to stop it.
 For an offline route view, open Waylog.html directly without Python.
 
 Getting started
+  What's new opens versioned desktop changes in a separate local tab.
   Choose Open files. Select Waylog JSON, matching .wlg daily files, or a
   Google Timeline JSON export. A successful import replaces the sample and
   previous files. Save your edits before opening a different set of files.
